@@ -14,17 +14,17 @@ export const CLOSE_MS = 12_000;
 export const DEFAULTS = { cash: 500, target: 1000, rounds: 12, seconds: 45 };
 export const TURN_TIMES = [0, 15, 30, 45, 60, 90];
 export const SETTINGS = { cash: [100, 10_000], target: [101, 50_000], rounds: [1, 30] } as const;
-export type Settings = typeof DEFAULTS;
-export type Stock = { price: number; momentum: number; supply: number };
+export type Settings = typeof DEFAULTS & { news?: 'standard' | 'calm' | 'volatile' };
+export type Stock = { price: number; momentum: number; supply: number; traveller?: number; total?: number };
 export type Player = { id: string; name: string; cash: number; lots: number[] };
 export type PublicPlayer = Player & { wealth: number; online: boolean; awaySince: number | null };
 export type Turn = { id: string; player: string; deadline: number | null };
-export type Roll = { company: number; movement: number };
+export type Roll = { company: number; movement: number; die?: number; stop?: number };
 export type Result = { winners: string[]; reason: 'target' | 'rounds'; wealth: number; rounds: number };
 export type Summary = {
   round: number;
-  event: { name: string; company: number; movement: number; applied: number[] };
-  stocks: { old: number; price: number; momentum: number; dividend: number }[];
+  event: { name: string; company: number; movement: number; applied: number[]; selected?: number[]; called?: number[] };
+  stocks: { old: number; price: number; momentum: number; dividend: number; pegMove?: number; rate?: number }[];
   players: { id: string; before: number; after: number; payout: number }[];
 };
 export type Activity = {
@@ -35,6 +35,7 @@ export type Activity = {
 export type Snapshot = {
   code: string; revision: number; now: number; phase: 'lobby' | 'playing' | 'closing' | 'finished';
   settings: Settings; host: string; you: string; players: PublicPlayer[]; stocks: Stock[];
+  order?: string[];
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
   result: Result | null; activity: Activity[]; sequence: number; match: string | null;
 };

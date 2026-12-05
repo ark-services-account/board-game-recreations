@@ -2,16 +2,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { act, advance, createRoom, settingsFrom, verifyInventory, MOVES, OFFLINE_MS } from '../src/game.ts';
 import type { Seat, Changes, Random } from '../src/game.ts';
-import { CLOSE_MS, DEFAULTS, GRACE_MS, wealth } from '../src/shared.ts';
+import { CLOSE_MS, DEFAULTS, GRACE_MS, wealth, initialStocks } from '../src/shared.ts';
+import { moveTraveller, pegResult, spotStop, TRACK, TOP } from '../src/track.ts';
+import { newsDeck, resolveNews } from '../src/news.ts';
 
 const NOW = 100_000;
 const makeSeat = (id: string): Seat => ({ id, name: id, cash: 500, lots: [0, 0, 0, 0, 0], digest: id, lastSeen: NOW });
-const fresh = (seats = 2, settings = {}) => {
+const fresh = (seats = 2, settings = {}, legacy = true) => {
   const room = createRoom('ABCDE2', makeSeat('A'), NOW);
   room.players.push(...Array.from({ length: seats - 1 }, (_, i) => makeSeat(String.fromCharCode(66 + i))));
   room.settings = { ...DEFAULTS, ...settings };
   const changes: Changes = { ledger: [], activity: [] };
   act(room, room.players[0], { type: 'start', revision: room.revision }, 'start', NOW, changes, max => max - 1);
+  if (legacy) {
+    room.stocks = initialStocks();
+    room.deck = Array.from({ length: 10 }, (_, i) => i);
+  }
   assert.equal(room.turn?.player, 'A');
   return { room, changes };
 };
@@ -30,6 +36,64 @@ test('whole-lot buy and sale conserve inventory and post separate fees', () => {
     ['buy', 'buy', -300], ['buy', 'fee', -2], ['sell', 'sell', 200], ['sell', 'fee', -2],
   ]);
   verifyInventory(room);
+});
+
+test('track rolls select one company, skip both halts and close immediately on breakout', () => {
+  const { room, changes } = fresh(4, { target: 10_000 }, false);
+  assert.equal(room.stocks[2].supply, 5);
+  room.deck = [99];
+  const actor = room.players[0];
+  const trade = { type: 'trade' as const, turn: room.turn!.id, company: 2, side: 'buy' as const, cash: 500, price: 105 };
+  assert.throws(() => act(room, actor, { ...trade, quantity: 6 }, 'oversupply', NOW, changes), /fewer lots/);
+  act(room, actor, { ...trade, quantity: 1 }, 'buy', NOW, changes);
+  assert.equal(actor.cash, 393);
+  assert.equal(room.stocks[2].supply, 4);
+  const rng = (max: number) => max === 5 ? 2 : 5;
+  for (let i = 0; i < 4; i++) {
+    const turn = room.turn!;
+    const player = room.players.find(seat => seat.id === turn.player)!;
+    act(room, player, { type: 'roll', turn: turn.id }, 'roll', NOW, changes, rng);
+    assert.equal(changes.activity.filter(item => item.roll).at(-1)?.roll?.die, 6);
+    if (i < 3) {
+      assert.equal(room.phase, 'playing');
+      assert.equal(room.stocks[2].traveller, spotStop(100) + (i + 1) * 6);
+      assert.equal(room.stocks[0].traveller, spotStop(100));
+    }
+  }
+  assert.equal(room.phase, 'closing');
+  assert.equal(room.summary?.stocks[2].pegMove, 2);
+  assert.equal(room.summary?.stocks[2].dividend, 20);
+  assert.equal(actor.cash, 413);
+  assert.equal(room.stocks[2].price, 120);
+  assert.equal(room.stocks[0].price, 80);
+  assert.ok(room.stocks.every(stock => stock.traveller === spotStop(stock.price)));
+  verifyInventory(room);
+  TRACK.forEach((label, i) => {
+    if (label === 'Halt') assert.equal(moveTraveller(i - 1, 1), i + 1);
+  });
+  assert.deepEqual(pegResult({ price: 100, supply: 5, momentum: 0, traveller: 10 }), { movement: -1, rate: 0 });
+  assert.deepEqual(pegResult({ price: 100, supply: 5, momentum: 0, traveller: TOP - 1 }), { movement: 1, rate: 20 });
+});
+
+test('all 100 headlines preserve the input, respect caps and choose distinct companies', () => {
+  const indices = newsDeck();
+  assert.equal(indices.length, 100);
+  assert.equal(newsDeck('calm').length, 98);
+  assert.ok(newsDeck('volatile').length < 100);
+  const stocks = initialStocks();
+  stocks.forEach((stock, i) => { stock.momentum = i * 2 - 4; });
+  const before = structuredClone(stocks);
+  for (const index of indices) {
+    const outcome = resolveNews(index, stocks, max => max - 1);
+    assert.equal(new Set(outcome.selected).size, outcome.selected.length);
+    assert.ok(outcome.applied.every((delta, i) => Math.abs(stocks[i].momentum + delta) <= 4));
+    assert.deepEqual(stocks, before);
+  }
+  assert.deepEqual(resolveNews(40, stocks, () => 0).selected, [0, 1]);
+  const ties = initialStocks();
+  assert.deepEqual(resolveNews(67, ties, max => max - 1).selected, [4, 3]);
+  assert.deepEqual(resolveNews(89, stocks, () => 0).applied, [0, -2, -2, -2, -2]);
+  assert.deepEqual(resolveNews(99, stocks, () => 0).selected, []);
 });
 
 test('orders reject excess holdings, cash, supply and fractional lots', () => {

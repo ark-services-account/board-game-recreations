@@ -1,6 +1,14 @@
 # Market Floor
 
-Market Floor is a private browser party game for 2–8 players. On the home screen, **Create Game** opens a lobby and **Join Game** accepts a code or an invite. **How to Play** is in the top bar. The host can adjust starting cash, target wealth, maximum rounds and turn time under **Match settings** in the lobby. A rematch uses the same code.
+Market Floor is a private browser party game for 2–8 players. On the home screen, **Create Game** opens a lobby and **Join Game** accepts a code or an invite. **How to Play** is in the top bar. The host can adjust starting cash, target wealth, maximum rounds, turn time and news intensity under **Match settings** in the lobby. A rematch uses the same code.
+
+## The board
+
+- Tap a company lane to see its spot price, separate buy and sell prices, traveller stop and available shares. Tap any player to see their portfolio. Each company has as many shares as there are seated players, plus one. Buying costs spot plus £5 per share, selling pays spot minus £5 per share, and each confirmed order costs £2.
+- Opening number rolls set the order, with ties shuffled. Each turn ends with a uniformly chosen company colour and a six-sided die. The selected traveller advances by the number shown and passes a halt if it would land on one. Play continues around the table until a traveller reaches Breakout, above 20%.
+- At close, a breakout raises its parent two £10 stops. A dividend stop raises the parent one stop and pays 5%, 10% or 20% of the previous spot per share, rounded down. A traveller below the dividend stops drops the parent one stop, or two if it never moved.
+- The market news card is drawn from a shuffled deck without replacement. An unmoved or Watch traveller has zero news momentum. Movement below Watch is negative and improves as the traveller climbs. The 5%, 10%, 20% and Breakout bands give +1, +2, +3 and +4. News uses those pre-card values, applies changes within the −4 to +4 cap, and adds its applied movement to the peg result. The net price movement is limited to four stops each way, with a spot range of £20–£200. Each positive point applied by the card adds £3 per share. Travellers return to the new parent stops.
+- Matches already underway when the track rules shipped finish using their original rules. The redesigned playable board uses native browser controls and does not require WebGL.
 
 ## Run locally
 
@@ -21,7 +29,7 @@ npm run test:browser
 MARKET_LIVE_URL=https://flutter.arkservices.app npm run test:browser
 ```
 
-The local browser test creates three independent Chromium contexts, including a touch viewport and a context with WebGL disabled. It exercises copied invites, settings, keyboard actions, the 3D and 2D boards, buy and sell orders, loss of connection, process restart on the same SQLite file, consistency through two market closes, winners and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
+The local browser test creates three independent Chromium contexts, including a touch viewport and a context with WebGL disabled. It exercises copied invites, settings, keyboard actions, tap-to-trade, player portfolios, buy and sell orders, loss of connection, process restart on the same SQLite file, consistency through two market closes, winners and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
 
 ## Server guarantees
 

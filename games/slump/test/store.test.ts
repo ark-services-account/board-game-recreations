@@ -39,19 +39,19 @@ test('duplicate order, roll versus deadline, settlement and restart have transac
     const read = () => store.get(a.code, a.token).room;
     store.command(a.code, a.token, 'start', { type: 'start', revision: read().revision }, NOW);
     const first = read().turn!;
-    const buy = { type: 'trade' as const, turn: first.id, company: 0, side: 'buy' as const, quantity: 1, cash: 500, price: 100 };
+    const buy = { type: 'trade' as const, turn: first.id, company: 4, side: 'buy' as const, quantity: 1, cash: 500, price: 105 };
     store.command(a.code, a.token, 'one-order', buy, NOW + 1);
     const revision = read().revision;
     store.command(a.code, a.token, 'one-order', buy, NOW + 2);
     assert.equal(read().revision, revision);
-    assert.equal(read().players[0].cash, 398);
+    assert.equal(read().players[0].cash, 393);
     assert.throws(() => store.command(a.code, a.token, 'one-order', { ...buy, quantity: 2 }, NOW + 2), /already used/);
     const expectDeck = read().deck;
     store.close();
     store = new RoomStore(file, max => max - 1);
     assert.deepEqual(read().deck, expectDeck);
     assert.deepEqual(read().turn, first);
-    assert.equal(read().players[0].lots[0], 1);
+    assert.equal(read().players[0].lots[4], 1);
     assert.throws(() => store.command(a.code, a.token, 'roll-at-deadline', { type: 'roll', turn: first.id }, first.deadline!), /turn has ended/);
     store.tick(first.deadline!);
     assert.equal(store.history(read()).filter(item => item.roll).length, 1);
@@ -61,6 +61,11 @@ test('duplicate order, roll versus deadline, settlement and restart have transac
     store.command(a.code, b.token, 'early-roll', { type: 'roll', turn: second.id }, second.deadline! - 1);
     store.tick(second.deadline!);
     store.command(a.code, b.token, 'early-roll', { type: 'roll', turn: second.id }, second.deadline!);
+    assert.equal(store.history(read()).filter(item => item.roll).length, 2);
+    for (const [i, seat] of [a, b].entries()) {
+      const turn = read().turn!;
+      store.command(a.code, seat.token, 'finish-roll-' + i, { type: 'roll', turn: turn.id }, turn.deadline! - 1);
+    }
     assert.equal(read().phase, 'closing');
     assert.equal(store.history(read()).filter(item => item.type === 'close').length, 1);
     const closing = read();
@@ -80,4 +85,25 @@ test('duplicate order, roll versus deadline, settlement and restart have transac
     store.close();
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('a new seat can join a rematch lobby and its fresh match gets one more share', () => {
+  const store = new RoomStore(':memory:', max => max - 1);
+  try {
+    const a = store.enter('Ada', null, '', NOW);
+    const b = store.enter('Ben', a.code, '', NOW);
+    const read = () => store.get(a.code, a.token).room;
+    store.command(a.code, a.token, 'settings', { type: 'settings', revision: read().revision,
+      settings: { cash: 500, target: 10_000, rounds: 1, seconds: 0 } }, NOW);
+    store.command(a.code, a.token, 'start', { type: 'start', revision: read().revision }, NOW);
+    for (const [i, seat] of [a, b, a, b].entries()) {
+      store.command(a.code, seat.token, 'roll-' + i, { type: 'roll', turn: read().turn!.id }, NOW);
+    }
+    assert.equal(read().phase, 'finished');
+    store.command(a.code, a.token, 'rematch', { type: 'rematch', revision: read().revision }, NOW);
+    store.enter('Cleo', a.code, '', NOW);
+    assert.ok(read().stocks.every(stock => stock.total === 3));
+    store.command(a.code, a.token, 'start-2', { type: 'start', revision: read().revision }, NOW);
+    assert.ok(read().stocks.every(stock => stock.total === 4 && stock.supply === 4));
+  } finally { store.close(); }
 });

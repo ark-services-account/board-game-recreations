@@ -58,24 +58,25 @@ async function match(pages: Page[], contexts: BrowserContext[], base: string, co
     if (phase === 'lobby') continue;
     const me = all[index].players.find(player => player.id === all[index].you)!;
     const page = pages[index];
-    await expect(page.getByTestId('cash')).toHaveText('£' + me.cash.toLocaleString('en-GB'));
-    await expect(page.getByTestId('wealth')).toHaveText('£' + me.wealth.toLocaleString('en-GB'));
+    await expect(page.locator('#main').getByTestId('cash')).toHaveText('£' + me.cash.toLocaleString('en-GB'));
+    await expect(page.locator('#main').getByTestId('wealth')).toHaveText('£' + me.wealth.toLocaleString('en-GB'));
     if (phase === 'playing') await expect(page.getByTestId('turn-status')).toHaveText(
       all[index].turn?.player === me.id ? 'Your turn' : all[index].players.find(p => p.id === all[index].turn?.player)!.name + '’s turn');
+    if (phase === 'playing') await expect(page.locator('.seat[aria-current="true"]')).toHaveAttribute('data-value', all[0].turn!.player);
     for (const [slot, stock] of all[index].stocks.entries()) {
       await expect(page.getByTestId('price-' + slot)).toHaveText('£' + stock.price);
-      await expect(page.getByTestId('holding-' + slot)).toHaveText(String(me.lots[slot]));
     }
   }
   return all;
 }
 
 async function buy(page: Page, lots: number) {
-  await page.getByLabel('Lots', { exact: true }).fill(String(lots));
+  await page.getByRole('button', { name: 'Trade shares' }).click();
+  await page.getByLabel('Quantity', { exact: true }).fill(String(lots));
   await page.getByRole('button', { name: 'Review buy' }).press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Confirm buy' })).toBeVisible();
-  await expect(dialog.getByText('£' + (600 - lots * 100 - 2))).toBeVisible();
+  await expect(dialog.getByText('£' + (600 - lots * 105 - 2))).toBeVisible();
   await dialog.getByRole('button', { name: 'Confirm buy' }).press('Enter');
   await expect(dialog).toBeHidden();
 }
@@ -92,6 +93,7 @@ async function freePort() {
 }
 
 test('three browsers trade, restart mid-turn, close two rounds and rematch', async ({ browser }, testInfo) => {
+  test.setTimeout(150_000);
   test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local restart test');
   const directory = mkdtempSync(join(tmpdir(), 'market-floor-browser-'));
   const port = await freePort();
@@ -152,6 +154,7 @@ test('three browsers trade, restart mid-turn, close two rounds and rematch', asy
     await host.getByLabel('Target wealth (£)').fill('10000');
     await host.getByLabel('Maximum rounds').fill('2');
     await host.getByLabel('Turn time').selectOption('0');
+    await host.getByLabel('Market news').selectOption('calm');
     await host.getByRole('button', { name: 'Save settings' }).click();
     await expect(second.getByLabel('Starting cash (£)')).toHaveValue('600');
     await expect(phone.getByLabel('Turn time')).toHaveValue('0');
@@ -163,60 +166,74 @@ test('three browsers trade, restart mid-turn, close two rounds and rematch', asy
       await expect(page.getByText('Live', { exact: true })).toBeVisible();
       await expect(page.getByText('Connecting to the exchange…')).toHaveCount(0);
     }
-    await expect(host.locator('#board-slot canvas')).toBeVisible();
-    expect(await host.locator('#board-slot canvas').evaluate((canvas: HTMLCanvasElement) =>
-      Boolean(canvas.getContext('webgl2') && canvas.width && canvas.height))).toBe(true);
-    await host.getByRole('button', { name: 'Orbit', exact: true }).press('Enter');
-    await expect(host.getByRole('button', { name: 'Orbit', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await host.getByRole('button', { name: 'Zoom in' }).press('Enter');
-    await host.getByRole('button', { name: 'Reset view' }).press('Enter');
+    await expect(host.getByTestId('trading-board')).toBeVisible();
+    await expect(host.locator('.parent-peg[data-peg]')).toHaveCount(5);
+    await expect(host.locator('.traveller-peg[data-peg]')).toHaveCount(5);
     await host.screenshot({ path: testInfo.outputPath('exchange.png') });
-    await testInfo.attach('3D exchange', { path: testInfo.outputPath('exchange.png'), contentType: 'image/png' });
-    await expect(second.getByRole('button', { name: '3D view' })).toBeVisible();
+    await testInfo.attach('Desktop exchange', { path: testInfo.outputPath('exchange.png'), contentType: 'image/png' });
+    await expect(second.getByTestId('trading-board')).toBeVisible();
     await expect(second.locator('#board-slot canvas')).toHaveCount(0);
     await expect(second.getByRole('button', { name: 'Reduced motion' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(phone.getByRole('button', { name: '3D view' })).toBeVisible();
-    await phone.getByRole('button', { name: /QLL Quill Circuit/ }).tap();
+    await expect(phone.getByTestId('trading-board')).toBeVisible();
+    await phone.getByRole('button', { name: /Quill Circuit,.*4 shares/ }).tap();
     await expect(phone.getByRole('heading', { name: 'Quill Circuit' })).toBeVisible();
+    for (const value of ['£100', '£105', '£95', '4 / 4']) {
+      await expect(phone.getByRole('dialog').locator('.stats').getByText(value, { exact: true }).first()).toBeVisible();
+    }
     expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await phone.screenshot({ path: testInfo.outputPath('touch.png') });
+    await phone.screenshot({ path: testInfo.outputPath('touch.png'), scale: 'css' });
     await testInfo.attach('Touch exchange', { path: testInfo.outputPath('touch.png'), contentType: 'image/png' });
+    const bounds = (await phone.getByRole('dialog').boundingBox())!;
+    expect(bounds.y).toBeGreaterThan(30);
+    await phone.touchscreen.tap(8, Math.floor(bounds.y / 2));
+    await expect(phone.getByRole('dialog')).toBeHidden();
+    await phone.getByRole('button', { name: /Ada portfolio/ }).tap();
+    await expect(phone.getByRole('heading', { name: 'Ada’s portfolio' })).toBeVisible();
+    await dismiss(phone);
+    await phone.setViewportSize({ width: 320, height: 640 });
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await phone.setViewportSize({ width: 390, height: 664 });
 
     const ids = (await Promise.all(contexts.map(ctx => state(ctx, base, code)))).map(room => room.you);
     const opener = ids.indexOf(first.turn!.player);
     const actor = pages[opener];
-    await actor.getByRole('button', { name: /BRK Bracken Rail/ }).press('Enter');
+    await actor.getByRole('button', { name: /Bracken Rail,/ }).press('Enter');
     await buy(actor, 2);
-    await expect(actor.getByTestId('cash')).toHaveText('£398');
+    await expect(actor.getByTestId('cash')).toHaveText('£388');
     await match(pages, contexts, base, code, 'playing');
     for (const page of pages) await expect(page.getByText(/bought 2 × BRK/)).toBeVisible();
 
     await contexts[opener].setOffline(true);
     await actor.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(actor.getByText('Reconnecting', { exact: true })).toBeVisible();
-    await expect(actor.getByRole('button', { name: 'Roll & End Turn' })).toBeDisabled();
+    await expect(actor.getByRole('button', { name: 'Roll dice' })).toBeDisabled();
     await stop();
     await start();
     await contexts[opener].setOffline(false);
     await actor.reload();
     await expect(actor.getByText('Live', { exact: true })).toBeVisible();
-    await expect(actor.getByTestId('holding-0')).toHaveText('2');
+    await actor.getByRole('button', { name: 'Your portfolio', exact: true }).click();
+    await expect(actor.getByRole('dialog').getByTestId('holding-0')).toHaveText('2');
+    await dismiss(actor);
     const recovered = await match(pages, contexts, base, code, 'playing');
     expect(recovered[0].turn?.id).toBe(first.turn?.id);
     expect(recovered[2].you).toBe(mobile.you);
+    await actor.getByRole('button', { name: /Bracken Rail,/ }).click();
+    await actor.getByRole('button', { name: 'Trade shares' }).click();
     await actor.getByRole('button', { name: 'Sell', exact: true }).click();
     await actor.getByRole('button', { name: 'Review sell' }).click();
     await actor.getByRole('button', { name: 'Confirm sell' }).click();
-    await expect(actor.getByTestId('cash')).toHaveText('£496');
+    await expect(actor.getByTestId('cash')).toHaveText('£481');
     await match(pages, contexts, base, code, 'playing');
 
     for (let round = 1; round <= 2; round++) {
-      for (let turn = 0; turn < 3; turn++) {
+      for (let turn = 0; turn < 95; turn++) {
         const current = await state(contexts[0], base, code);
         expect(current.round).toBe(round);
+        if (current.phase !== 'playing') break;
         if (round === 2 && turn === 0) expect(current.turn?.player).not.toBe(first.turn?.player);
         const mover = pages[ids.indexOf(current.turn!.player)];
-        const roll = mover.getByRole('button', { name: 'Roll & End Turn' });
+        const roll = mover.getByRole('button', { name: 'Roll dice' });
         await expect(roll).toBeEnabled();
         await roll.press('Enter');
         await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(current.turn!.id);
@@ -246,7 +263,7 @@ test('three browsers trade, restart mid-turn, close two rounds and rematch', asy
     await expect(host.getByTestId('cash')).toHaveText('£600');
     const rematch = await match(pages, contexts, base, code, 'playing');
     expect(rematch[0].result).toBeNull();
-    expect(rematch[0].stocks.every(stock => stock.price === 100 && stock.supply === 24)).toBe(true);
+    expect(rematch[0].stocks.every(stock => stock.price === 100 && stock.supply === 4)).toBe(true);
     expect(exceptions).toEqual([]);
   } finally {
     await Promise.all(contexts.map(ctx => ctx.close()));
@@ -269,11 +286,12 @@ test('two independent browser sessions see the same production trade', async ({ 
     for (const page of pages) await expect(page.getByRole('heading', { name: 'The exchange' })).toBeVisible();
     const initial = await match(pages, contexts, base!, code, 'playing');
     const active = pages[initial.findIndex(p => p.you === p.turn!.player)];
+    await active.getByRole('button', { name: /Bracken Rail,/ }).click();
     await buy(active, 1);
     for (const page of pages) await expect(page.getByText(/bought 1 × BRK/)).toBeVisible();
     const final = await match(pages, contexts, base!, code, 'playing');
-    expect(final[0].stocks[0].supply).toBe(23);
-    expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(498);
+    expect(final[0].stocks[0].supply).toBe(2);
+    expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(493);
   } finally {
     await Promise.all(contexts.map(ctx => ctx.close()));
   }

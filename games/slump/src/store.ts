@@ -187,7 +187,7 @@ export class RoomStore {
   snapshot(room: Room, you: string, now: number): Snapshot {
     const { code, revision, phase, settings, host, stocks, round, turn, nextAt, summary, result, sequence, match } = room;
     return {
-      code, revision, now, phase, settings, host, you, stocks, round, turn, nextAt, summary, result, sequence, match,
+      code, revision, now, phase, settings, host, you, stocks, round, turn, nextAt, summary, result, sequence, match, order: room.order,
       activity: this.history(room),
       players: room.players.map(player => ({
         id: player.id, name: player.name, cash: player.cash, lots: player.lots,
