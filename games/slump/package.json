@@ -1,0 +1,25 @@
+{
+  "name": "market-floor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "node src/server.ts",
+    "test": "node --test test/game.test.ts test/store.test.ts",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "three": "0.184.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/node": "24.12.0",
+    "@types/three": "0.184.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
+  }
+}
