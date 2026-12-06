@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { act, advance, createRoom, GameError, online, awaySince, verifyInventory, OFFLINE_MS } from './game.ts';
+import { act, advance, createRoom, GameError, online, awaySince, upgrade, verifyInventory, OFFLINE_MS } from './game.ts';
 import type { Changes, Random, Room, Seat } from './game.ts';
 import { CODE_ALPHABET, COMPANIES, DEFAULTS, wealth } from './shared.ts';
 import type { Activity, Command, Snapshot } from './shared.ts';
@@ -63,7 +63,9 @@ export class RoomStore {
   private read(code: string): Room {
     const row = this.db.prepare('SELECT state FROM rooms WHERE code = ?').get(code);
     if (!row) throw new GameError('This room is unavailable. Check the invite code.', 404);
-    return JSON.parse(String(row.state)) as Room;
+    const room = JSON.parse(String(row.state)) as Room;
+    if (upgrade(room)) room.revision++;
+    return room;
   }
 
   private seat(room: Room, token: string) {

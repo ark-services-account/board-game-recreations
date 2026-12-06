@@ -1,14 +1,17 @@
-# Market Floor
+# Boom & Slump
 
-Market Floor is a private browser party game for 2–8 players. On the home screen, **Create Game** opens a lobby and **Join Game** accepts a code or an invite. **How to Play** is in the top bar. The host can adjust starting cash, target wealth, maximum rounds, turn time and news intensity under **Match settings** in the lobby. A rematch uses the same code.
+Boom & Slump (code folder `market-floor`, served at flutter.arkservices.app) is a private browser stock-market board game for 2 to 8 players. The home page has **Create Game** and **Join Game**. **How to Play** is in the top bar. The host sets starting cash, target wealth, maximum rounds and an optional turn time (off by default) under **Match settings** in the lobby. A rematch reuses the same code.
 
-## The board
+## The rules
 
-- Tap a company lane to see its spot price, separate buy and sell prices, traveller stop and available shares. Tap any player to see their portfolio. Each company has as many shares as there are seated players, plus one. Buying costs spot plus £5 per share, selling pays spot minus £5 per share, and each confirmed order costs £2.
-- Opening number rolls set the order, with ties shuffled. Each turn ends with a uniformly chosen company colour and a six-sided die. The selected traveller advances by the number shown and passes a halt if it would land on one. Play continues around the table until a traveller reaches Breakout, above 20%.
-- At close, a breakout raises its parent two £10 stops. A dividend stop raises the parent one stop and pays 5%, 10% or 20% of the previous spot per share, rounded down. A traveller below the dividend stops drops the parent one stop, or two if it never moved.
-- The market news card is drawn from a shuffled deck without replacement. An unmoved or Watch traveller has zero news momentum. Movement below Watch is negative and improves as the traveller climbs. The 5%, 10%, 20% and Breakout bands give +1, +2, +3 and +4. News uses those pre-card values, applies changes within the −4 to +4 cap, and adds its applied movement to the peg result. The net price movement is limited to four stops each way, with a spot range of £20–£200. Each positive point applied by the card adds £3 per share. Travellers return to the new parent stops.
-- Matches already underway when the track rules shipped finish using their original rules. The redesigned playable board uses native browser controls and does not require WebGL.
+- Six companies (lanes A to F) start at £100 (Par). Each company has one more share certificate than there are players.
+- Each lane runs Bankrupt, £10 to £200, a market news row, then 5%, 5%, 5%, 10%, Slump, 10%, 10%, Slump, 20%. Market news spots (the C marks) sit at £80, £130 and on the news row.
+- On your turn, tap a company to fan out its certificates. Free ones have **Buy**, yours have **Sell**, and other players' are greyed out with the owner's name. Trades happen at the board price with a £2 fee, and you confirm each one on the card first.
+- **Roll dice & end turn** throws a colour die (one company, no market-wide face) and a 1 to 6 die. The company's traveller peg moves up that many rows. Landing exactly on a slump drops it six rows. Landing on a news spot draws a card (`src/news.ts`) that moves pegs or pays a shareholder bonus.
+- When a traveller reaches 20%, the market closes. Every share pays £5, £10 or £20 by the row its traveller is on. Prices then move: 20% gives +£20, a dividend row +£10, lower −£10 (−£20 if never rolled), and a traveller pushed below its price peg pulls the price down to it. A company at Bankrupt cancels its shares and relists at £100. Travellers reset to their price pegs.
+- Wealth is cash plus shares at the board price. The richest player wins when someone reaches the target or the last round closes. Ties share the win.
+- The client shows a 5-second turn banner and vibrates on Android when it is your turn (iPhone browsers do not support vibration, so they get a sound and a tab-title marker). The 3D board (Three.js) throws real 3D dice; the flat board, used without WebGL or on request, uses CSS 3D dice.
+- Rooms saved under the earlier Market Floor rules go back to their lobby with their seats kept (`upgrade` in `src/game.ts`).
 
 ## Run locally
 
@@ -29,7 +32,7 @@ npm run test:browser
 MARKET_LIVE_URL=https://flutter.arkservices.app npm run test:browser
 ```
 
-The local browser test creates three independent Chromium contexts, including a touch viewport and a context with WebGL disabled. It exercises copied invites, settings, keyboard actions, tap-to-trade, player portfolios, buy and sell orders, loss of connection, process restart on the same SQLite file, consistency through two market closes, winners and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
+The local browser test creates three independent Chromium contexts: a desktop with the 3D board, a reduced-motion context with WebGL disabled (flat board), and an iPhone-sized touch context. It exercises copied invites, settings, the certificate fan, buying and selling from cards, the turn banner, player portfolios, loss of connection, process restart on the same SQLite file, the 3D dice, consistency through two market closes, winners and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
 
 ## Server guarantees
 

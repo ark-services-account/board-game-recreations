@@ -1,221 +1,616 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { COMPANIES, initialStocks } from './shared.ts';
-import type { Stock } from './shared.ts';
+import type { Roll, Stock } from './shared.ts';
+import { NEWS_STOPS, PRICE_TOP, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
 
-const cameraPosition = new THREE.Vector3(9, 14, 18);
-const target = new THREE.Vector3(0, 0, 0.1);
-const laneX = (index: number) => (index - 2) * 2.12;
-const priceZ = (price: number) => 2.17 - (price - 20) / 280 * 4.65;
-const momentumZ = (momentum: number) => 2.17 - (momentum + 4) / 8 * 4.65;
+// Board geometry in world units. Lanes run along z; the top of the track is furthest from the camera.
+const LANE = 1;
+const SIDE = 1.5;
+const ROW = 0.42;
+const HEAD = 1.0;
+const FOOT = 0.6;
+const WIDTH = SIDE * 2 + LANE * COMPANIES.length;
+const LENGTH = HEAD + ROW * (TOP + 1) + FOOT;
+const Z0 = -LENGTH / 2;
+const SURFACE = 0.32;
+const PX = 110;
+export const laneX = (i: number) => (i - (COMPANIES.length - 1) / 2) * LANE;
+const stopZ = (stop: number) => Z0 + HEAD + (TOP - stop + 0.5) * ROW;
+const PRICE_DX = -0.24;
+const TRAVEL_DX = 0.24;
 
-function faceTexture(index: number) {
-  const company = COMPANIES[index];
+function boardTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 300;
-  canvas.height = 1040;
+  canvas.width = WIDTH * PX;
+  canvas.height = LENGTH * PX;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#1a2421';
-  g.fillRect(0, 0, 300, 1040);
-  g.strokeStyle = company.colour;
-  g.lineWidth = 4;
-  g.strokeRect(7, 7, 286, 1026);
-  g.globalAlpha = 0.17;
-  g.fillStyle = company.colour;
-  g.fillRect(7, 7, 286, 136);
-  g.globalAlpha = 1;
-  g.textBaseline = 'middle';
+  const X = (x: number) => (x + WIDTH / 2) * PX;
+  const Y = (z: number) => (z - Z0) * PX;
+  g.fillStyle = '#efe5cc';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  // Side columns
+  for (const left of [true, false]) {
+    const x0 = left ? 0 : X(laneX(COMPANIES.length - 1) + LANE / 2);
+    g.fillStyle = '#1e4a37';
+    g.fillRect(x0, 0, SIDE * PX, canvas.height);
+  }
   g.textAlign = 'center';
-  g.fillStyle = company.colour;
-  g.font = 'bold 49px system-ui';
-  g.fillText(company.symbol, 58, 69);
-  g.font = 'bold 42px system-ui';
-  g.fillText(company.ticker, 182, 55);
-  g.font = 'bold 20px system-ui';
-  g.fillText(company.name.toUpperCase(), 182, 96);
-  const y = (z: number) => (z + 3.45) / 6.9 * canvas.height;
-  g.strokeStyle = '#557067';
-  g.lineWidth = 3;
-  for (const x of [106, 224]) {
+  g.textBaseline = 'middle';
+  for (let stop = 0; stop <= TOP; stop++) {
+    const y = Y(stopZ(stop));
+    const label = TRACK[stop];
+    const band = label.includes('%');
+    const slump = isSlump(stop);
+    for (const left of [true, false]) {
+      const cx = left ? SIDE * PX / 2 : canvas.width - SIDE * PX / 2;
+      if (band || slump || label === 'News' || stop === 10) {
+        g.fillStyle = slump ? '#7d1f1a' : band ? '#b8862b' : label === 'News' ? '#2c6a52' : '#2c6a52';
+        g.fillRect(cx - SIDE * PX / 2 + 6, y - ROW * PX / 2 + 3, SIDE * PX - 12, ROW * PX - 6);
+      }
+      g.fillStyle = band ? '#1b1b14' : '#f4ecd6';
+      const text = label === 'News' ? 'MARKET NEWS' : label === 'Bankrupt' ? 'BANKRUPT' : stop === 10 ? 'PAR 100'
+        : slump ? 'SLUMP' : left || !band ? label.toUpperCase() : label + ' · £' + label.replace('%', '');
+      g.font = (text.length > 7 ? '700 21px' : '700 27px') + ' Georgia, serif';
+      g.fillText(text, cx, y + 1);
+    }
+    // Row rule
+    g.strokeStyle = '#00000022';
+    g.lineWidth = 2;
     g.beginPath();
-    g.moveTo(x, y(-2.48));
-    g.lineTo(x, y(2.17));
+    g.moveTo(SIDE * PX, y + ROW * PX / 2);
+    g.lineTo(canvas.width - SIDE * PX, y + ROW * PX / 2);
     g.stroke();
   }
-  g.font = '19px monospace';
-  g.textAlign = 'right';
-  for (let price = 20; price <= 300; price += 10) {
-    const p = y(priceZ(price));
-    const major = price === 20 || price % 50 === 0;
-    g.fillStyle = major ? '#d4e2da' : '#607b70';
-    g.fillRect(106 - (major ? 20 : 10), p, major ? 40 : 20, 2);
-    if (major) g.fillText(String(price), 81, p);
+  // Separators between price track, news row and the dividend rows
+  for (const stop of [PRICE_TOP, PRICE_TOP + 1]) {
+    g.fillStyle = '#1b1b14';
+    g.fillRect(0, Y(stopZ(stop)) - ROW * PX / 2 - 3, canvas.width, 6);
   }
-  for (let momentum = -4; momentum <= 4; momentum++) {
-    const p = y(momentumZ(momentum));
-    g.fillStyle = momentum > 0 ? '#85dabb' : momentum < 0 ? '#eea2a0' : '#fff0cd';
-    g.fillRect(208, p, 32, 2);
-    g.fillText(momentum > 0 ? '+' + momentum : String(momentum), 199, p);
-  }
-  g.textAlign = 'center';
-  g.fillStyle = '#d4e2da';
-  g.font = 'bold 18px monospace';
-  g.fillText('PRICE', 103, 943);
-  g.fillText('MOVE', 226, 943);
+  COMPANIES.forEach((firm, i) => {
+    const x0 = X(laneX(i) - LANE / 2) + 5;
+    const w = LANE * PX - 10;
+    g.fillStyle = firm.colour;
+    g.fillRect(x0, Y(Z0 + HEAD) - 4, w, (TOP + 1) * ROW * PX + 8);
+    // header and footer
+    g.fillStyle = firm.colour;
+    g.fillRect(x0, 10, w, HEAD * PX - 20);
+    g.fillRect(x0, canvas.height - FOOT * PX + 8, w, FOOT * PX - 16);
+    g.fillStyle = firm.ink;
+    g.font = '700 40px Georgia, serif';
+    g.fillText(firm.letter, X(laneX(i)), 40);
+    g.font = '700 34px system-ui, sans-serif';
+    g.fillText(firm.symbol, X(laneX(i)), 84);
+    g.font = '700 34px Georgia, serif';
+    g.fillText(firm.letter, X(laneX(i)), canvas.height - FOOT * PX / 2);
+    for (let stop = 0; stop <= TOP; stop++) {
+      const y = Y(stopZ(stop));
+      const cx = X(laneX(i));
+      g.globalAlpha = 0.22;
+      g.fillStyle = '#000';
+      if (stop % 2 === 0 && !isSlump(stop)) g.fillRect(x0, y - ROW * PX / 2, w, ROW * PX);
+      g.globalAlpha = 1;
+      if (isSlump(stop)) {
+        g.fillStyle = '#00000055';
+        g.fillRect(x0, y - ROW * PX / 2, w, ROW * PX);
+        g.strokeStyle = firm.ink;
+        g.fillStyle = firm.ink;
+        g.lineWidth = 5;
+        for (const dx of [-17, 17]) {
+          g.beginPath();
+          g.moveTo(cx + dx, y - 15);
+          g.lineTo(cx + dx, y + 9);
+          g.stroke();
+          g.beginPath();
+          g.moveTo(cx + dx - 9, y + 6);
+          g.lineTo(cx + dx + 9, y + 6);
+          g.lineTo(cx + dx, y + 18);
+          g.closePath();
+          g.fill();
+        }
+      } else if (NEWS_STOPS.includes(stop)) {
+        g.strokeStyle = firm.ink;
+        g.lineWidth = 8;
+        g.beginPath();
+        g.arc(cx, y, 15, Math.PI * 0.28, Math.PI * 1.72);
+        g.stroke();
+      } else {
+        for (const dx of [PRICE_DX, TRAVEL_DX]) {
+          g.fillStyle = '#00000088';
+          g.beginPath();
+          g.arc(cx + dx * PX, y, 5.5, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function faceTexture(draw: (g: CanvasRenderingContext2D) => void, background: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = background;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#00000030';
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, 122, 122);
+  draw(g);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
 
-export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void) {
+// three.js box faces: +x, -x, +y, -y, +z, -z. Opposite faces of the number die add up to 7.
+const FACE_NORMALS = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0),
+  new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)];
+const PIP_FACES = [1, 6, 2, 5, 3, 4];
+const PIPS: Record<number, [number, number][]> = {
+  1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+};
+
+function makeDice(scene: THREE.Scene) {
+  const size = 0.72;
+  const geometry = new THREE.BoxGeometry(size, size, size);
+  const numberMats = PIP_FACES.map(value => new THREE.MeshStandardMaterial({ roughness: 0.35, map: faceTexture(g => {
+    g.fillStyle = value === 1 ? '#c0281f' : '#1b1b1b';
+    for (const [x, y] of PIPS[value]) {
+      g.beginPath();
+      g.arc(64 + x * 32, 64 + y * 32, value === 1 ? 17 : 12, 0, Math.PI * 2);
+      g.fill();
+    }
+  }, '#fbf8f0') }));
+  const colourMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.35, map: faceTexture(g => {
+    g.fillStyle = firm.ink;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 62px system-ui, sans-serif';
+    g.fillText(firm.symbol, 64, 58);
+    g.font = '700 22px Georgia, serif';
+    g.fillText(firm.letter, 64, 106);
+  }, firm.colour) }));
+  const numberDie = new THREE.Mesh(geometry, numberMats);
+  const colourDie = new THREE.Mesh(geometry, colourMats);
+  for (const die of [numberDie, colourDie]) {
+    die.castShadow = true;
+    die.visible = false;
+    scene.add(die);
+  }
+  const yaw = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const finalFor = (face: number) => {
+    const q = new THREE.Quaternion().setFromUnitVectors(FACE_NORMALS[face], up);
+    yaw.setFromAxisAngle(up, (Math.random() - 0.5) * 1.2);
+    return yaw.clone().multiply(q);
+  };
+  type Throw = { mesh: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; final: THREE.Quaternion; axis: THREE.Vector3; spin: number };
+  let throws: Throw[] = [];
+  let t0 = 0;
+  const DURATION = 1700;
+  const HOLD = 6000;
+  const temp = new THREE.Quaternion();
+  return {
+    duration: DURATION,
+    throw(company: number, die: number, now: number) {
+      t0 = now;
+      const near = -Z0;
+      throws = [
+        { mesh: colourDie, start: new THREE.Vector3(-2.6, 4.2, near + 2.5), end: new THREE.Vector3(-0.75, 0, stopZ(4)), final: finalFor(company), axis: new THREE.Vector3(1, 0.3, -0.4).normalize(), spin: Math.PI * (5 + Math.random() * 2) },
+        { mesh: numberDie, start: new THREE.Vector3(2.4, 4.6, near + 2.8), end: new THREE.Vector3(0.85, 0, stopZ(3)), final: finalFor(PIP_FACES.indexOf(die)), axis: new THREE.Vector3(0.8, -0.2, 0.6).normalize(), spin: Math.PI * (6 + Math.random() * 2) },
+      ];
+      for (const t of throws) { t.mesh.visible = true; t.mesh.scale.setScalar(1); }
+    },
+    frame(now: number) {
+      if (!throws.length) return false;
+      const elapsed = now - t0;
+      const t = Math.min(1, elapsed / DURATION);
+      // Height: a drop then two smaller bounces.
+      const bounce = (u: number) => u < 0.38 ? 1 - (u / 0.38) ** 2
+        : u < 0.64 ? 0.22 * (1 - ((u - 0.51) / 0.13) ** 2)
+        : u < 0.8 ? 0.06 * (1 - ((u - 0.72) / 0.08) ** 2) : 0;
+      const travel = 1 - (1 - t) ** 3;
+      const remaining = Math.max(0, 1 - t / 0.92);
+      const angle = remaining ** 2.2;
+      for (const item of throws) {
+        const { mesh, start, end, final, axis, spin } = item;
+        mesh.position.set(
+          THREE.MathUtils.lerp(start.x, end.x, travel),
+          SURFACE + 0.36 + Math.max(0, bounce(t)) * start.y + 0.28 * Math.min(1, angle * 6),
+          THREE.MathUtils.lerp(start.z, end.z, travel),
+        );
+        temp.setFromAxisAngle(axis, spin * angle);
+        mesh.quaternion.copy(final).multiply(temp);
+        if (elapsed > DURATION + HOLD) mesh.scale.setScalar(Math.max(0.001, 1 - (elapsed - DURATION - HOLD) / 300));
+      }
+      if (elapsed > DURATION + HOLD + 300) {
+        for (const { mesh } of throws) mesh.visible = false;
+        throws = [];
+      }
+      return true;
+    },
+    clear() {
+      for (const { mesh } of throws) mesh.visible = false;
+      throws = [];
+    },
+  };
+}
+
+type Segment = { from: number; to: number; start: number; dur: number; hop: boolean };
+type Peg = { group: THREE.Group; x: number; base: number; segments: Segment[] };
+
+export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, demo = false) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
   host.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 90);
-  camera.position.copy(cameraPosition);
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 200);
+  const target = new THREE.Vector3(0, 0, 0.4);
+  const tilt = 0.98;
+  let distance = 24;
+  const place = () => camera.position.set(target.x, target.y + Math.sin(tilt) * distance, target.z + Math.cos(tilt) * distance);
+  place();
+  camera.lookAt(target);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(target);
   controls.enableRotate = false;
   controls.enablePan = false;
   controls.enableZoom = false;
-  controls.minZoom = 0.8;
-  controls.maxZoom = 1.6;
-  controls.minPolarAngle = 0.22;
-  controls.maxPolarAngle = 1.15;
-  controls.update();
-  scene.add(new THREE.HemisphereLight(0xfff2d9, 0x80958d, 3.0));
-  const key = new THREE.DirectionalLight(0xffe4a5, 2.6);
-  key.position.set(-5, 9, 5);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x7effce, 1.4);
-  rim.position.set(6, 3, -9);
-  scene.add(rim);
-
-  function piece(geometry: THREE.BufferGeometry, colour: THREE.ColorRepresentation, x: number, y: number, z: number, metalness = 0) {
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.43, metalness }));
-    mesh.position.set(x, y, z);
-    scene.add(mesh);
-    return mesh;
+  controls.minPolarAngle = 0.15;
+  controls.maxPolarAngle = 1.25;
+  controls.minDistance = 8;
+  controls.maxDistance = 60;
+  controls.enableDamping = true;
+  if (demo) {
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.6;
   }
-  piece(new THREE.BoxGeometry(11.4, 0.29, 7.78), 0x24312b, 0, -0.32, 0.06);
-  piece(new THREE.BoxGeometry(11.22, 0.14, 7.58), 0xa98a50, 0, -0.14, 0.06, 0.27);
-  piece(new THREE.BoxGeometry(11.16, 0.13, 7.52), 0x2c3831, 0, -0.065, 0.06);
-  const screws = new THREE.CylinderGeometry(0.066, 0.066, 0.035, 12);
-  for (const x of [-5.46, 5.46]) for (const z of [-3.53, 3.66]) piece(screws, 0xd4ae66, x, 0.02, z, 0.32);
-  const surfaces: THREE.Mesh[] = [];
-  const highlights: THREE.Mesh[] = [];
-  const pegs = COMPANIES.map((company, index) => {
-    const x = laneX(index);
-    highlights.push(piece(new THREE.BoxGeometry(2.04, 0.055, 7.04), company.colour, x, 0.02, 0));
-    const tile = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 6.9), new THREE.MeshBasicMaterial({ map: faceTexture(index) }));
-    tile.rotation.x = -Math.PI / 2;
-    tile.position.set(x, 0.053, 0);
-    tile.userData.index = index;
-    surfaces.push(tile);
-    scene.add(tile);
-    const peg = piece(new THREE.CylinderGeometry(0.135, 0.222, 0.43, 18), company.colour, x - 0.286, 0.29, priceZ(100), 0.2);
-    const cap = piece(new THREE.CylinderGeometry(0.119, 0.141, 0.06, 18), 0xf4e8d2, x - 0.286, 0.529, priceZ(100), 0.2);
-    const diamond = piece(new THREE.OctahedronGeometry(0.225), company.colour, x + 0.48, 0.24, momentumZ(0), 0.22);
-    diamond.scale.y = 1.3;
-    return { peg, cap, diamond };
+  controls.update();
+
+  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a4a3f, 1.9));
+  const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
+  sun.position.set(-6, 14, 7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 10, bottom: -10, near: 1, far: 40 });
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+
+  const material = (colour: THREE.ColorRepresentation, roughness = 0.55, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color: colour, roughness, metalness });
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), material(0x1d4a35, 0.95));
+  table.rotation.x = -Math.PI / 2;
+  table.receiveShadow = true;
+  scene.add(table);
+  const wood = material(0x6b3f22, 0.5);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 0.5, SURFACE - 0.02, LENGTH + 0.5), wood);
+  body.position.y = (SURFACE - 0.02) / 2;
+  body.castShadow = body.receiveShadow = true;
+  scene.add(body);
+  for (const [w, d, x, z] of [[WIDTH + 0.7, 0.3, 0, Z0 - 0.2], [WIDTH + 0.7, 0.3, 0, -Z0 + 0.2],
+    [0.3, LENGTH + 0.1, -WIDTH / 2 - 0.2, 0], [0.3, LENGTH + 0.1, WIDTH / 2 + 0.2, 0]]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), material(0x4a2a15, 0.42));
+    rail.position.set(x, SURFACE + 0.04, z);
+    rail.castShadow = rail.receiveShadow = true;
+    scene.add(rail);
+  }
+  const faceMap = boardTexture();
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, LENGTH), new THREE.MeshStandardMaterial({ map: faceMap, roughness: 0.7 }));
+  face.rotation.x = -Math.PI / 2;
+  face.position.y = SURFACE;
+  face.receiveShadow = true;
+  scene.add(face);
+
+  // Raised slump arrows and brass news tokens
+  const arrowShape = new THREE.Shape();
+  arrowShape.moveTo(-0.05, 0.12).lineTo(0.05, 0.12).lineTo(0.05, -0.02).lineTo(0.11, -0.02).lineTo(0, -0.14).lineTo(-0.11, -0.02).lineTo(-0.05, -0.02).closePath();
+  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.04, bevelEnabled: false });
+  const arrowMat = material(0xb3261e, 0.4);
+  const brass = material(0xc9a046, 0.3, 0.75);
+  const cGeo = new THREE.TorusGeometry(0.12, 0.028, 10, 28, Math.PI * 1.45);
+  COMPANIES.forEach((_, i) => {
+    for (let stop = 0; stop <= TOP; stop++) {
+      if (isSlump(stop)) {
+        for (const dx of [-0.16, 0.16]) {
+          const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+          arrow.rotation.x = -Math.PI / 2;
+          arrow.position.set(laneX(i) + dx, SURFACE + 0.001, stopZ(stop) + 0.0);
+          arrow.castShadow = true;
+          scene.add(arrow);
+        }
+      }
+      if (NEWS_STOPS.includes(stop)) {
+        const c = new THREE.Mesh(cGeo, brass);
+        c.rotation.x = -Math.PI / 2;
+        c.rotation.z = Math.PI * 0.275;
+        c.position.set(laneX(i), SURFACE + 0.03, stopZ(stop));
+        c.castShadow = true;
+        scene.add(c);
+      }
+    }
   });
 
+  // Lane highlight
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(LANE * 0.98, 0.02, ROW * (TOP + 1) + HEAD),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
+  glow.position.set(0, SURFACE + 0.012, Z0 + (ROW * (TOP + 1) + HEAD) / 2);
+  glow.visible = false;
+  scene.add(glow);
+
+  // Pegs: a squat disc-topped price peg and a tall pawn-shaped traveller, different shapes so colour is not needed.
+  const priceGeo = new THREE.CylinderGeometry(0.14, 0.17, 0.3, 20);
+  const priceCap = new THREE.CylinderGeometry(0.2, 0.2, 0.07, 24);
+  const travelGeo = new THREE.ConeGeometry(0.17, 0.62, 20);
+  const travelHead = new THREE.SphereGeometry(0.13, 20, 14);
+  const pegs: { price: Peg; traveller: Peg }[] = COMPANIES.map((firm, i) => {
+    const mat = material(firm.colour, 0.35, 0.05);
+    const trim = material(firm.ink === '#ffffff' ? 0xf7f1e1 : 0x22262b, 0.3);
+    const price = new THREE.Group();
+    const stem = new THREE.Mesh(priceGeo, mat);
+    stem.position.y = 0.13;
+    const cap = new THREE.Mesh(priceCap, trim);
+    cap.position.y = 0.33;
+    price.add(stem, cap);
+    const traveller = new THREE.Group();
+    const cone = new THREE.Mesh(travelGeo, mat);
+    cone.position.y = 0.31;
+    const head = new THREE.Mesh(travelHead, trim);
+    head.position.y = 0.68;
+    traveller.add(cone, head);
+    for (const group of [price, traveller]) {
+      group.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = true; });
+      scene.add(group);
+    }
+    return {
+      price: { group: price, x: laneX(i) + PRICE_DX, base: 10, segments: [] },
+      traveller: { group: traveller, x: laneX(i) + TRAVEL_DX, base: 10, segments: [] },
+    };
+  });
+
+  // Piles of unsold certificates at the head of each lane.
+  const certGeo = new THREE.BoxGeometry(0.62, 0.025, 0.44);
+  const certMats = COMPANIES.map(firm => {
+    const map = faceTexture(g => {
+      g.fillStyle = '#f7f0dc';
+      g.fillRect(14, 14, 100, 100);
+      g.fillStyle = firm.colour === '#f2eee2' ? '#9b8f6c' : firm.colour;
+      g.font = '700 46px system-ui';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(firm.symbol, 64, 66);
+    }, firm.colour === '#f2eee2' ? '#9b8f6c' : firm.colour);
+    return [material(0xe9dfc6), material(0xe9dfc6), new THREE.MeshStandardMaterial({ map, roughness: 0.8 }), material(0xe9dfc6), material(0xe9dfc6), material(0xe9dfc6)];
+  });
+  const piles: THREE.Group[] = COMPANIES.map((_, i) => {
+    const pile = new THREE.Group();
+    pile.position.set(laneX(i), 0, Z0 - 0.75);
+    pile.userData.index = i;
+    scene.add(pile);
+    return pile;
+  });
+  function stackPile(i: number, count: number) {
+    const pile = piles[i];
+    if (pile.children.length === count) return;
+    pile.clear();
+    for (let k = 0; k < count; k++) {
+      const card = new THREE.Mesh(certGeo, certMats[i]);
+      card.position.set((k % 2 ? 0.02 : -0.02), 0.013 + k * 0.03, (k % 3 - 1) * 0.015);
+      card.rotation.y = (k % 3 - 1) * 0.06;
+      card.castShadow = true;
+      card.userData.index = i;
+      pile.add(card);
+    }
+  }
+
+  const dice = makeDice(scene);
   let stocks = initialStocks();
   let selected = -1;
   let reduced = false;
   let frame = 0;
-  let previous = performance.now();
   let dirty = true;
-  let animation = true;
+  let busyUntil = 0;
+  let pending: Stock[] | null = null;
   controls.addEventListener('change', () => { dirty = true; });
 
-  function draw(now: number) {
-    frame = requestAnimationFrame(draw);
-    const step = reduced ? 1 : 1 - Math.exp(-Math.min(now - previous, 50) * 0.012);
-    previous = now;
-    if (!host.isConnected || !host.clientWidth || (!dirty && !animation)) return;
-    animation = false;
-    pegs.forEach(({ peg, cap, diamond }, index) => {
-      const stock = stocks[index];
-      const p = priceZ(stock.price);
-      const m = momentumZ(stock.momentum);
-      peg.position.z = THREE.MathUtils.lerp(peg.position.z, p, step);
-      cap.position.z = peg.position.z;
-      diamond.position.z = THREE.MathUtils.lerp(diamond.position.z, m, step);
-      animation ||= Math.abs(peg.position.z - p) > 0.003 || Math.abs(diamond.position.z - m) > 0.003;
-      highlights[index].visible = selected === index;
+  const ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  function stopAt(peg: Peg, now: number) {
+    let current = peg.base;
+    let y = 0;
+    for (const s of peg.segments) {
+      if (now < s.start) break;
+      const t = Math.min(1, (now - s.start) / s.dur);
+      current = THREE.MathUtils.lerp(s.from, s.to, ease(t));
+      y = s.hop ? Math.sin(Math.PI * t) * 0.32 : 0;
+    }
+    return { stop: current, y };
+  }
+  function settled(peg: Peg) {
+    return peg.segments.length ? peg.segments[peg.segments.length - 1].to : peg.base;
+  }
+  function slide(peg: Peg, to: number, start: number, dur = 420) {
+    const from = settled(peg);
+    if (from === to) return;
+    peg.segments.push({ from, to, start, dur: reduced ? 1 : dur, hop: false });
+  }
+  function hops(peg: Peg, to: number, start: number) {
+    let at = start;
+    let from = settled(peg);
+    const step = reduced ? 1 : 150;
+    const dir = Math.sign(to - from);
+    while (from !== to) {
+      const next = from + dir;
+      peg.segments.push({ from, to: next, start: at, dur: step, hop: true });
+      from = next;
+      at += step;
+    }
+    return at;
+  }
+  function apply(next: Stock[], start: number) {
+    stocks = next;
+    pegs.forEach((peg, i) => {
+      slide(peg.price, stopOf(next[i].price), start, 600);
+      slide(peg.traveller, next[i].traveller, start, 600);
+      stackPile(i, next[i].supply);
     });
+    dirty = true;
+  }
+  function placePeg(peg: Peg, now: number) {
+    const { stop, y } = stopAt(peg, now);
+    peg.group.position.set(peg.x, SURFACE + y, stopZ(stop));
+    const last = peg.segments.at(-1);
+    if (last && now >= last.start + last.dur) {
+      peg.base = last.to;
+      peg.segments = [];
+      return false;
+    }
+    return peg.segments.length > 0;
+  }
+
+  function draw() {
+    frame = requestAnimationFrame(draw);
+    if (!host.isConnected || !host.clientWidth) return;
+    const now = performance.now();
+    let moving = controls.update();
+    for (const peg of pegs) {
+      moving = placePeg(peg.price, now) || moving;
+      moving = placePeg(peg.traveller, now) || moving;
+    }
+    moving = dice.frame(now) || moving;
+    if (pending && now >= busyUntil) {
+      const next = pending;
+      pending = null;
+      apply(next, now);
+    }
+    glow.visible = selected >= 0;
+    if (selected >= 0) glow.position.x = laneX(selected);
+    if (!dirty && !moving && !demo) return;
     renderer.render(scene, camera);
     dirty = false;
   }
-  const resize = new ResizeObserver(() => {
+
+  function fit() {
     if (!host.clientWidth || !host.clientHeight) return;
     renderer.setSize(host.clientWidth, host.clientHeight, false);
-    const ratio = host.clientWidth / host.clientHeight;
-    const height = Math.max(9.3, 13.5 / ratio);
-    camera.left = -height * ratio / 2;
-    camera.right = height * ratio / 2;
-    camera.top = height / 2;
-    camera.bottom = -height / 2;
+    camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
+    const corners = [[-WIDTH / 2 - 0.4, Z0 - 1.3], [WIDTH / 2 + 0.4, Z0 - 1.3], [-WIDTH / 2 - 0.4, -Z0 + 0.4], [WIDTH / 2 + 0.4, -Z0 + 0.4]]
+      .map(([x, z]) => new THREE.Vector3(x, 0, z));
+    let low = 6;
+    let high = 90;
+    for (let k = 0; k < 24; k++) {
+      distance = (low + high) / 2;
+      place();
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      const fits = corners.every(c => {
+        const p = c.clone().project(camera);
+        return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.96;
+      });
+      if (fits) high = distance; else low = distance;
+    }
+    distance = high;
+    place();
+    controls.target.copy(target);
+    controls.update();
     dirty = true;
-  });
+  }
+  const resize = new ResizeObserver(fit);
   resize.observe(host);
+
   const pointer = new THREE.Vector2();
   const ray = new THREE.Raycaster();
   let down: { x: number; y: number } | undefined;
   renderer.domElement.addEventListener('pointerdown', event => { down = { x: event.clientX, y: event.clientY }; });
   renderer.domElement.addEventListener('pointerup', event => {
-    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 7) return;
+    if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 8) return;
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects(surfaces)[0];
-    if (hit) select(hit.object.userData.index as number);
+    const hit = ray.intersectObjects([face, ...piles], true)[0];
+    if (!hit) return;
+    const pile = hit.object.userData.index;
+    if (typeof pile === 'number') return select(pile);
+    const lane = Math.round(hit.point.x / LANE + (COMPANIES.length - 1) / 2);
+    if (lane >= 0 && lane < COMPANIES.length && Math.abs(hit.point.x - laneX(lane)) <= LANE / 2) select(lane);
   });
   frame = requestAnimationFrame(draw);
+  apply(stocks, 0);
+
   return {
+    /** New confirmed state. Waits for any dice animation to finish first. */
     update(next: Stock[], index: number, lessMotion: boolean) {
-      stocks = next;
       selected = index;
       reduced = lessMotion;
       dirty = true;
+      if (performance.now() < busyUntil) { pending = next; return; }
+      if (next !== stocks) apply(next, performance.now());
+    },
+    /** Throw the dice and walk the pegs through a roll. Returns how long it takes in ms. */
+    play(roll: Roll, before: Stock[], after: Stock[], lessMotion: boolean) {
+      reduced = lessMotion;
+      const now = performance.now();
+      if (reduced) {
+        apply(after, now);
+        return 0;
+      }
+      dice.clear();
+      pegs.forEach((peg, i) => {
+        for (const p of [peg.price, peg.traveller]) { p.base = settled(p); p.segments = []; }
+        slide(peg.price, stopOf(before[i].price), now, 1);
+        slide(peg.traveller, before[i].traveller, now, 1);
+      });
+      dice.throw(roll.company, roll.die, now);
+      let at = now + dice.duration;
+      const t = pegs[roll.company].traveller;
+      at = hops(t, roll.slump ? roll.to + SLUMP_DROP : roll.to, at);
+      if (roll.slump) { slide(t, roll.to, at + 150, 650); at += 800; }
+      if (roll.news) {
+        at += 900;
+        for (const move of roll.news.moves) slide(pegs[move.company].traveller, move.to, at, 700);
+        if (roll.news.moves.length) at += 750;
+      }
+      busyUntil = at + 250;
+      pending = after;
+      dirty = true;
+      return busyUntil - now;
     },
     zoom(step: number) {
-      camera.zoom = THREE.MathUtils.clamp(camera.zoom + step, 0.8, 1.6);
+      camera.zoom = THREE.MathUtils.clamp(camera.zoom + step, 0.7, 2.4);
       camera.updateProjectionMatrix();
       dirty = true;
     },
-    orbit(value: boolean) { controls.enableRotate = value; },
+    orbit(value: boolean) {
+      controls.enableRotate = value;
+      controls.enableZoom = value;
+      renderer.domElement.style.touchAction = value ? 'none' : '';
+    },
     reset() {
-      camera.position.copy(cameraPosition);
       camera.zoom = 1;
-      controls.target.copy(target);
-      controls.update();
       camera.updateProjectionMatrix();
-      dirty = true;
+      fit();
     },
     destroy() {
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
-      const geometries = new Set<THREE.BufferGeometry>();
-      const materials = new Set<THREE.Material>();
       scene.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
-        geometries.add(object.geometry);
-        materials.add(object.material as THREE.Material);
-      });
-      geometries.forEach(geometry => geometry.dispose());
-      materials.forEach(material => {
-        if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
-        material.dispose();
+        object.geometry.dispose();
+        for (const m of Array.isArray(object.material) ? object.material : [object.material]) {
+          (m as THREE.MeshStandardMaterial).map?.dispose();
+          m.dispose();
+        }
       });
       renderer.dispose();
       renderer.domElement.remove();

@@ -1,17 +1,20 @@
-import { COMPANIES, FEE, GRACE_MS, LOTS, SETTINGS, TURN_TIMES, displayCode, money, signed } from './shared.ts';
-import type { Activity, Settings, Snapshot, Summary } from './shared.ts';
-import { TRACK, TOP, buyPrice, sellPrice, spotStop } from './track.ts';
+import { COMPANIES, FEE, GAME_NAME, GRACE_MS, SETTINGS, TURN_TIMES, displayCode, money, signed } from './shared.ts';
+import type { Activity, Settings, Snapshot, Stock, Summary } from './shared.ts';
+import { NEWS_STOPS, TOP, TRACK, dividendAt, isSlump, stopOf } from './track.ts';
 
 export const safe = (value: unknown) => String(value).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const disabled = (value: boolean) => value ? ' disabled' : '';
 const pressed = (value: boolean) => ' aria-pressed="' + value + '"';
-const button = (action: string, label: string, css = 'secondary', lock = false) =>
-  `<button type="button" class="${css}" data-do="${action}"${disabled(lock)}>${label}</button>`;
+const button = (action: string, label: string, css = 'secondary', lock = false, value = '') =>
+  `<button type="button" class="${css}" data-do="${action}"${value ? ` data-value="${safe(value)}"` : ''}${disabled(lock)}>${label}</button>`;
+export const stopName = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop] === 'News' ? 'Market news' : TRACK[stop];
+const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
+const logo = '<span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>';
 
 export function header(code: string, live: boolean, sound: boolean, reduced: boolean) {
   return `<header class="top"><div class="top-inner">
-    <a class="brand" href="/" aria-label="Market Floor home"><span aria-hidden="true" class="mark">▥</span> MARKET FLOOR</a>
+    <a class="brand" href="/" aria-label="${GAME_NAME} home">${logo}<span>${GAME_NAME}</span></a>
     <nav aria-label="Game options">
       ${code ? `<span class="connection ${live ? 'live' : ''}" role="status"><i></i>${live ? 'Live' : 'Reconnecting'}</span>` : ''}
       ${button('guide', 'How to Play', 'quiet')}
@@ -22,9 +25,10 @@ export function header(code: string, live: boolean, sound: boolean, reduced: boo
 
 export function landing(mode: string, code: string, name: string, loading: boolean, boardMode: boolean) {
   return `<main id="main" class="landing">
-    <section class="hero-copy"><p class="kicker">A tabletop market game</p>
-      <h1>Market<br>Floor<span>.</span></h1>
-      <p class="intro">Trade five companies, move the market, and see who leaves the floor with the biggest portfolio.</p>
+    <section class="hero-copy">
+      <p class="kicker">The family stock-market board game</p>
+      <h1>Boom <span>&amp;</span> Slump</h1>
+      <p class="intro">Buy share certificates, roll the dice and ride six companies up the board. Watch out for the slumps.</p>
       <div class="join-tabs" aria-label="Room entry">
         <button data-do="create-mode"${pressed(mode === 'create')}>Create Game</button>
         <button data-do="join-mode"${pressed(mode === 'join')}>Join Game</button>
@@ -32,15 +36,17 @@ export function landing(mode: string, code: string, name: string, loading: boole
       ${mode ? `<form id="entry" class="entry" autocomplete="off">
         ${mode === 'join' ? `<label>Room code<input name="code" placeholder="XXX-XXX" value="${safe(code)}" maxlength="20" autocapitalize="characters" required></label>` : ''}
         <label>Display name<input name="name" value="${safe(name)}" maxlength="24" placeholder="Your name" required></label>
-        <button class="primary"${disabled(loading)}>${loading ? 'Connecting…' : mode === 'join' ? 'Join room' : 'Open lobby'} <span aria-hidden="true">↗</span></button>
-      </form>` : '<p class="small facts">2–8 players <span>·</span> Private invite codes</p>'}
+        <button class="primary"${disabled(loading)}>${loading ? 'Connecting…' : mode === 'join' ? 'Join room' : 'Open lobby'}</button>
+      </form>` : '<p class="facts">2–8 players · Phones, tablets and computers · No sign-up</p>'}
       <p id="message" class="message" role="status"></p>
     </section>
-    <section class="hero-board" aria-label="Market board preview">
-      <div class="hero-label"><span>THE EXCHANGE</span><span>FIVE LISTINGS</span></div>
-      ${boardMode ? '<div id="board-slot" class="hero-canvas"></div>' : `<div class="preview-companies">${COMPANIES.map((c, i) =>
-        `<div class="company-${i}"><span>${c.symbol}</span><strong>${c.name}</strong><small>${c.ticker} · £100</small></div>`).join('')}</div>`}
-      <div class="hero-label hero-bottom"><span>PRICE PEG ○</span><span>MOMENTUM PEG ◇</span></div>
+    <section class="hero-board" aria-label="Board preview">
+      ${boardMode ? '<div id="board-slot" class="hero-canvas"></div>' : `<div class="hero-flat">${flatBoard(null, -1)}</div>`}
+    </section>
+    <section class="steps" aria-label="How it works">
+      <div><b>1</b><h2>Buy certificates</h2><p>Tap a company to fan out its share certificates. Every company has one more certificate than there are players.</p></div>
+      <div><b>2</b><h2>Roll two dice</h2><p>The colour die picks a company and the number die moves its traveller peg up the board. Land on a slump and it drops six rows.</p></div>
+      <div><b>3</b><h2>Cash in at the close</h2><p>When a traveller reaches 20%, the market closes. Shares in the 5%, 10% and 20% rows pay £5, £10 or £20 each.</p></div>
     </section>
   </main>`;
 }
@@ -72,245 +78,226 @@ export function lobby(room: Snapshot, settings: Settings, dirty: boolean, locked
     `<label>${label}<input name="${name}" type="number" min="${SETTINGS[name][0]}" max="${SETTINGS[name][1]}"
       value="${Number.isNaN(settings[name]) ? '' : settings[name]}" required ${host ? '' : 'readonly'}></label>`;
   return `<main id="main" class="room-page">
-    <div class="section-head"><div><p class="kicker">Private room</p><h1>Trading lobby</h1></div>${button('home', 'Back to home', 'quiet')}</div>
+    <div class="section-head"><div><p class="kicker">Private room</p><h1>Lobby</h1></div>${button('home', 'Back to home', 'quiet')}</div>
     ${result(room)}
     <div class="lobby-grid"><section class="panel invite"><p class="kicker">Room code</p><p class="code" data-testid="room-code">${displayCode(room.code)}</p>
       <div class="row">${button('copy-code', 'Copy code')}${button('copy-link', 'Copy invite link')}</div>
-      ${room.summary ? button('latest-close', 'Previous round summary') : ''}
+      ${room.summary ? button('latest-close', 'Last market close') : ''}
       <p class="small">Share the code or link to invite up to 7 friends.</p>
-      <h2>Seats <span class="muted">${room.players.length} / 8</span></h2>${roster(room)}${hostButton(room, now, locked)}</section>
+      <h2>Players <span class="muted">${room.players.length} / 8</span></h2>${roster(room)}${hostButton(room, now, locked)}</section>
     <section class="panel"><h2>Match settings</h2>
       <form id="settings"><div class="settings-grid">
         ${field('cash', 'Starting cash (£)')}${field('target', 'Target wealth (£)')}${field('rounds', 'Maximum rounds')}
         <label>Turn time<select name="seconds"${disabled(!host)}>${TURN_TIMES.map(time =>
-          `<option value="${time}" ${time === settings.seconds ? 'selected' : ''}>${time ? time + ' seconds' : 'Untimed'}</option>`).join('')}</select></label>
-        <label>Market news<select name="news"${disabled(!host)}>${['standard', 'calm', 'volatile'].map(pace =>
-          `<option value="${pace}" ${pace === (settings.news ?? 'standard') ? 'selected' : ''}>${pace[0].toUpperCase() + pace.slice(1)}</option>`).join('')}</select></label>
+          `<option value="${time}" ${time === settings.seconds ? 'selected' : ''}>${time ? time + ' seconds' : 'No time limit'}</option>`).join('')}</select></label>
       </div>${host ? `<div class="row"><button class="secondary"${disabled(locked || !dirty)}>Save settings</button>
         <span id="settings-hint" class="small">${dirty ? 'Save changes before starting.' : ''}</span></div>` : ''}</form>
-      <div class="lobby-start">${host ? `${button('start', 'Start match ↗', 'primary', locked || dirty || room.players.length < 2)}
-        <p class="small">${room.players.length < 2 ? 'Invite at least one more player.' : 'Starting locks settings and seats.'}</p>`
-        : '<p class="small">The host will start the match when the group is ready.</p>'}</div>
+      <p class="small">Each company will have ${room.players.length + 1} share certificates (one more than the number of players).</p>
+      <div class="lobby-start">${host ? `${button('start', 'Start match', 'primary', locked || dirty || room.players.length < 2)}
+        <p class="small">${room.players.length < 2 ? 'Invite at least one more player.' : 'Starting locks the settings and the seats.'}</p>`
+        : '<p class="small">The host will start the match when everyone is in.</p>'}</div>
     </section></div><p id="message" class="message" role="status"></p></main>`;
 }
 
-export function portfolio(room: Snapshot, id = room.you, inDialog = true) {
+export function portfolio(room: Snapshot, id = room.you) {
   const you = room.players.find(p => p.id === id)!;
-  return `<section class="panel portfolio"><h2${inDialog ? ' id="dialog-title"' : ''}>${id === room.you ? 'Your portfolio' : safe(you.name) + '’s portfolio'}</h2>
+  return `<section class="portfolio"><h2 id="dialog-title">${id === room.you ? 'Your portfolio' : safe(you.name) + '’s portfolio'}</h2>
     <div class="balances"><div><span>Cash</span><strong data-testid="cash">${money(you.cash)}</strong></div>
       <div><span>Total wealth</span><strong data-testid="wealth">${money(you.wealth)}</strong></div></div>
     <progress value="${you.wealth}" max="${room.settings.target}" aria-label="Progress towards target wealth"></progress>
     <p class="small target">${money(room.settings.target)} target</p>
-    <table><thead><tr><th scope="col">Company</th><th scope="col">Lots</th><th scope="col">Value</th></tr></thead><tbody>
-      ${COMPANIES.map((c, i) => `<tr class="company-${i}"><th scope="row"><span>${c.symbol}</span> ${c.ticker}</th>
+    <table><thead><tr><th scope="col">Company</th><th scope="col">Shares</th><th scope="col">Value</th></tr></thead><tbody>
+      ${COMPANIES.map((c, i) => `<tr class="firm-${i}"><th scope="row"><span class="chip-dot"></span> ${c.name}</th>
         <td data-testid="holding-${i}">${you.lots[i]}</td><td>${money(you.lots[i] * room.stocks[i].price)}</td></tr>`).join('')}
     </tbody></table></section>`;
 }
 
-export function tradeAmounts(room: Snapshot, company: number, side: 'buy' | 'sell', quantity: number) {
-  const stock = room.stocks[company];
-  const you = room.players.find(p => p.id === room.you)!;
-  const gross = quantity * (side === 'buy' ? buyPrice(stock) : sellPrice(stock));
-  const after = you.cash + gross * (side === 'buy' ? -1 : 1) - FEE;
-  const valid = Number.isInteger(quantity) && quantity > 0 && quantity <= LOTS && after >= 0 &&
-    quantity <= (side === 'buy' ? stock.supply : you.lots[company]);
-  return { gross, after, valid };
-}
+export type Confirm = { company: number; side: 'buy' | 'sell'; card: number } | null;
 
-export function tradePanel(room: Snapshot, company: number, side: 'buy' | 'sell', quantity: number, canTrade: boolean, orderOpen = true) {
+/** The share certificates for one company, fanned out like a hand of cards. */
+export function certificates(room: Snapshot, company: number, canTrade: boolean, confirm: Confirm, front: number) {
   const firm = COMPANIES[company];
   const stock = room.stocks[company];
   const you = room.players.find(p => p.id === room.you)!;
-  const { gross, after, valid } = tradeAmounts(room, company, side, quantity);
+  const cards: { owner: string | null; mine: boolean }[] = [];
+  for (let i = 0; i < stock.supply; i++) cards.push({ owner: null, mine: false });
+  for (let i = 0; i < you.lots[company]; i++) cards.push({ owner: you.name, mine: true });
+  for (const player of room.players) {
+    if (player.id === room.you) continue;
+    for (let i = 0; i < player.lots[company]; i++) cards.push({ owner: player.name, mine: false });
+  }
+  const n = cards.length;
+  const mid = (n - 1) / 2;
+  const owners = room.players.filter(p => p.lots[company] > 0)
+    .map(p => (p.id === room.you ? 'you own ' : safe(p.name) + ' owns ') + p.lots[company]);
+  const cost = stock.price + FEE;
   const traveller = stock.traveller;
-  return `<section id="trade-panel" class="panel trade company-${company}">
-    <div class="company-head"><span class="company-symbol">${firm.symbol}</span><div><h2${traveller === undefined ? '' : ' id="dialog-title"'}>${firm.name}</h2><p class="small">${firm.ticker} · ${firm.sector}</p></div></div>
-    <dl class="stats"><div><dt>Spot price</dt><dd>${money(stock.price)}</dd></div><div><dt>${traveller === undefined ? 'Momentum' : 'Traveller stop'}</dt><dd>${traveller === undefined ? signed(stock.momentum) : TRACK[traveller]}</dd></div>
-    <div><dt>Buy price</dt><dd>${money(buyPrice(stock))}</dd></div><div><dt>Sell price</dt><dd>${money(sellPrice(stock))}</dd></div>
-    <div><dt>Available shares</dt><dd>${stock.supply} / ${stock.total ?? LOTS}</dd></div><div><dt>Your shares</dt><dd>${you.lots[company]}</dd></div></dl>
-    ${traveller === undefined ? '' : `<p class="market-momentum small">News momentum <b>${signed(stock.momentum)}</b></p>`}
-    ${!orderOpen ? canTrade ? button('open-order', 'Trade shares', 'primary') : '<p class="small">Trading opens on your turn.</p>' : `
-    <form id="trade"><div class="row toggle"><button type="button" data-do="buy"${pressed(side === 'buy')}>Buy</button><button type="button" data-do="sell"${pressed(side === 'sell')}>Sell</button></div>
-      <label>Quantity<input name="quantity" inputmode="numeric" type="number" min="1" max="${stock.total ?? LOTS}" value="${Number.isNaN(quantity) ? '' : quantity}" required></label>
-      <dl class="bill"><div><dt>Gross amount</dt><dd id="gross">${quantity > 0 ? money(gross) : '—'}</dd></div><div><dt>Order fee</dt><dd>${money(FEE)}</dd></div>
-        <div><dt>Cash after order</dt><dd id="after">${quantity > 0 ? money(after) : '—'}</dd></div></dl>
-      <button class="primary" id="review"${disabled(!valid || !canTrade)}>Review ${side}</button>
-      <p class="small" id="trade-hint">${!canTrade ? 'Trading opens on your turn.' : valid ? '' : 'Check your cash, holdings and exchange supply.'}</p>
-    </form>`}</section>`;
+  const pay = dividendAt(traveller);
+  return `<section class="certs firm-${company}">
+    <div class="certs-head"><span class="badge" aria-hidden="true">${firm.symbol}</span>
+      <div><h2 id="dialog-title">${firm.name}</h2>
+      <p class="small">Price <b data-testid="cert-price">${money(stock.price)}</b> · Traveller on ${stopName(traveller)}${pay ? ' (pays £' + pay + ' a share at the close)' : ''}</p></div></div>
+    <p class="certs-count" data-testid="cert-count"><b>${stock.supply} of ${stock.total}</b> certificates available${owners.length ? ' · ' + owners.join(' · ') : ''}</p>
+    <div class="fan" data-n="${n}" role="list" aria-label="${firm.name} share certificates">
+      ${cards.map((card, i) => {
+        const x = i - mid;
+        const confirming = confirm && confirm.company === company && confirm.card === i;
+        const state = card.owner === null ? 'free' : card.mine ? 'mine' : 'taken';
+        const action = state === 'free' ? `<button class="corner-btn buy" data-do="cert-buy" data-value="${i}"${disabled(!canTrade || you.cash < cost)}
+            aria-label="Buy certificate ${i + 1} for ${money(stock.price)}">Buy<small>${money(stock.price)}</small></button>`
+          : state === 'mine' ? `<button class="corner-btn sell" data-do="cert-sell" data-value="${i}"${disabled(!canTrade)}
+            aria-label="Sell certificate ${i + 1} for ${money(stock.price)}">Sell<small>${money(stock.price)}</small></button>`
+          : `<span class="corner-owner">${safe(card.owner)}</span>`;
+        return `<div class="cert ${state}${confirming ? ' confirming' : ''}${i === front ? ' front' : ''}" role="listitem" data-x="${x}" data-z="${i === front || confirming ? 50 : i}"
+          aria-label="Certificate ${i + 1} of ${n}, ${state === 'free' ? 'available' : 'owned by ' + safe(card.owner)}">
+          <div class="cert-face">
+            <div class="cert-corner">${action}</div>
+            <div class="cert-ribbon">${firm.name}</div>
+            <div class="cert-seal"><span>${firm.symbol}</span></div>
+            <p class="cert-title">Share Certificate</p>
+            <p class="cert-text">One ordinary share</p>
+            <p class="cert-no">No. ${i + 1} of ${n}</p>
+            ${state === 'taken' ? `<p class="cert-stamp">Owned by ${safe(card.owner)}</p>` : state === 'mine' ? '<p class="cert-stamp mine">Yours</p>' : ''}
+          </div>
+          ${confirming ? `<div class="cert-confirm">
+            <p><b>${confirm!.side === 'buy' ? 'Buy' : 'Sell'} 1 share</b></p>
+            <dl><div><dt>Price</dt><dd>${money(stock.price)}</dd></div><div><dt>Fee</dt><dd>${money(FEE)}</dd></div>
+            <div><dt>Cash after</dt><dd data-testid="cash-after">${money(you.cash + (confirm!.side === 'buy' ? -stock.price : stock.price) - FEE)}</dd></div></dl>
+            <button class="primary" data-do="cert-confirm">Confirm ${confirm!.side}</button>
+            <button class="text-button" data-do="cert-cancel">Cancel</button></div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+    <p class="small certs-hint">${canTrade ? 'Tap Buy or Sell in the corner of a certificate. Each trade costs a £2 fee.'
+      : room.phase === 'playing' ? 'You can buy and sell on your turn.' : 'Trading opens when the next round starts.'}</p>
+  </section>`;
 }
 
 function historyItems(items: Activity[], players: Snapshot['players']) {
-  return items.map(item => `<li><span class="log-round">R${item.round || '–'}</span>
-    <div><p>${safe(item.text)}</p>${item.summary ? `<button class="text-button" data-do="summary" data-value="${item.seq}">View round close</button>
-      <p class="small">${item.summary.stocks.map((s, i) => COMPANIES[i].ticker + ' ' + money(s.old) + ' → ' + money(s.price) +
-        (s.dividend ? ' · ' + money(s.dividend) + '/lot' : '')).join(' / ')}</p>
+  return items.map(item => `<li class="log-${item.type}"><span class="log-round">R${item.round || '–'}</span>
+    <div><p>${safe(item.text)}</p>${item.summary ? `<button class="text-button" data-do="summary" data-value="${item.seq}">View market close</button>
       <p class="small">${item.summary.players.filter(player => player.payout > 0).map(player =>
         safe(players.find(p => p.id === player.id)?.name ?? 'Player') + ' received ' + money(player.payout)).join(' · ') || 'No dividends paid'}</p>` : ''}</div></li>`).join('');
 }
 
-export function matchView(room: Snapshot, older: Activity[], allHistory: boolean, company: number, side: 'buy' | 'sell',
-  quantity: number, locked: boolean, pending: boolean, boardMode: boolean, orbit: boolean, now: number, animate: boolean) {
-  const active = room.players.find(p => p.id === room.turn?.player);
-  const canTrade = !locked && active?.id === room.you && (room.turn?.deadline == null || room.turn.deadline > now);
-  const roll = room.activity.find(item => item.roll)?.roll;
+const laneHead = (i: number) => `<span class="lane-head"><b>${COMPANIES[i].letter}</b><i>${COMPANIES[i].symbol}</i></span>`;
+
+/** The flat board: works without WebGL and on very small screens. */
+export function flatBoard(stocks: Stock[] | null, selected: number) {
+  const rows = Array.from({ length: TOP + 1 }, (_, r) => TOP - r);
+  const rowLabel = (stop: number) => {
+    const label = TRACK[stop];
+    const css = isSlump(stop) ? 'slump' : label.includes('%') ? 'band' : label === 'News' ? 'news' : label === 'Bankrupt' ? 'bust' : stop === 10 ? 'par' : '';
+    const text = label === 'News' ? 'MARKET NEWS' : label === 'Bankrupt' ? 'BUST' : stop === 10 ? 'PAR 100' : label.toUpperCase();
+    return `<span class="row-label ${css}">${text}</span>`;
+  };
+  return `<div class="flat-board" data-testid="trading-board" aria-hidden="true">
+    <div class="flat-col labels"><span class="lane-head"></span>${rows.map(rowLabel).join('')}<span class="lane-foot"></span></div>
+    ${COMPANIES.map((firm, i) => {
+      const stock = stocks?.[i];
+      const parent = stock ? stopOf(stock.price) : 10;
+      const traveller = stock ? stock.traveller : 10;
+      return `<button class="flat-col lane firm-${i}${selected === i ? ' picked' : ''}" data-do="company" data-value="${i}" tabindex="-1">
+        ${laneHead(i)}
+        ${rows.map(stop => `<span class="cell${isSlump(stop) ? ' slump' : ''}${TRACK[stop].includes('%') ? ' band' : ''}${NEWS_STOPS.includes(stop) ? ' news' : ''}">
+          ${isSlump(stop) ? '<em class="arrows">↓↓</em>' : NEWS_STOPS.includes(stop) ? '<em class="c-mark"></em>' : '<em class="hole"></em>'}
+          ${stop === parent ? `<i class="peg price-peg" data-peg="p${i}" data-stop="${stop}"></i>` : ''}
+          ${stop === traveller ? `<i class="peg traveller-peg" data-peg="t${i}" data-stop="${stop}"></i>` : ''}</span>`).join('')}
+        <span class="lane-foot">${firm.letter}</span></button>`;
+    }).join('')}
+    <div class="flat-col labels right"><span class="lane-head"></span>${rows.map(rowLabel).join('')}<span class="lane-foot"></span></div>
+  </div>`;
+}
+
+export function gameView(room: Snapshot, shown: Stock[], older: Activity[], allHistory: boolean, locked: boolean,
+  pending: boolean, now: number, boardMode: boolean, orbit: boolean, selected: number) {
+  const you = room.players.find(player => player.id === room.you)!;
+  const active = room.players.find(player => player.id === room.turn?.player);
+  const yourTurn = active?.id === room.you;
+  const canTrade = !locked && yourTurn && (room.turn?.deadline == null || room.turn.deadline > now);
   const title = room.phase === 'finished' ? 'Match complete' : room.phase === 'closing' ? 'Market closed'
-    : active?.id === room.you ? 'Your turn' : (active?.name ?? '') + '’s turn';
-  return `<main id="main" class="room-page match-page">
-    <div class="section-head"><div><p class="kicker">Room ${displayCode(room.code)}</p><h1>The exchange</h1></div>
-      <div class="row">${button('copy-link', 'Copy invite link', 'quiet')}${button('home', 'Back to home', 'quiet')}</div></div>
-    ${result(room)}
-    <section class="turn-bar"><div><span class="kicker">Round ${room.round} / ${room.settings.rounds}</span>
-      <h2 data-testid="turn-status">${safe(title)}</h2></div><span id="clock" class="clock" aria-label="Time remaining"></span>
+    : yourTurn ? 'Your turn' : (active?.name ?? '') + '’s turn';
+  const inOrder = room.order.map(id => room.players.find(player => player.id === id)).filter(p => p !== undefined);
+  const skip = room.host === room.you && active && active.id !== room.you && active.awaySince != null && now >= active.awaySince + GRACE_MS;
+  return `<main id="main" class="room-page game">
+    <section class="turn-strip${yourTurn && room.phase === 'playing' ? ' mine' : ''}" aria-label="Turn">
+      <div class="turn-copy"><span class="kicker">Round ${room.round} of ${room.settings.rounds} · Room ${displayCode(room.code)}</span>
+        <h1 data-testid="turn-status">${safe(title)}</h1>
+        <span id="clock" class="clock"></span>
+        ${pending ? '<span class="small" role="status">Sending…</span>' : yourTurn && room.phase === 'playing' ? '<span class="small">Buy or sell, then roll.</span>' : ''}</div>
       <div class="row turn-actions">
-        ${pending ? '<span class="small" role="status">Awaiting confirmation…</span>' : ''}
-        ${room.phase === 'playing' ? button('roll', 'Roll &amp; End Turn', 'primary', !canTrade) : ''}
-        ${room.phase === 'closing' || room.phase === 'finished' ? button('latest-close', 'Round summary') : ''}
+        ${room.phase === 'playing' ? button('roll', 'Roll dice &amp; end turn', 'primary roll-btn', !canTrade) : button('latest-close', 'Market close')}
         ${room.phase === 'finished' && room.host === room.you ? button('rematch', 'Rematch', 'primary', locked) : ''}
-        ${room.host === room.you && room.turn?.deadline === null && active?.awaySince != null && now >= active.awaySince + GRACE_MS
-          ? button('skip', 'Skip disconnected seat', 'secondary', locked) : ''}${hostButton(room, now, locked)}
-      </div></section><p id="message" class="message" role="status"></p>
-    <div class="play-grid"><div class="board-column">
-      <section class="panel floor"><div class="board-head"><div><h2>Market board</h2><p class="small">Round-close price and live momentum</p></div>
-        <button class="secondary" data-do="view"${pressed(!boardMode)}>${boardMode ? '2D view' : '3D view'}</button></div>
-        ${boardMode ? `<div class="board-wrap"><div id="board-slot"></div>
-          <div class="zoom" aria-label="Board camera"><button data-do="out" aria-label="Zoom out">−</button>
-          <button data-do="in" aria-label="Zoom in">+</button><button data-do="orbit"${pressed(orbit)}>Orbit</button>
-          <button data-do="reset">Reset view</button></div></div>` : ''}
-        <div class="company-list ${boardMode ? '' : 'flat'}" aria-label="Select company">
-          ${COMPANIES.map((firm, i) => `<button class="company-card company-${i}" data-do="company" data-value="${i}"${pressed(company === i)}>
-            <span><i>${firm.symbol}</i> ${firm.ticker}</span><span class="company-name">${firm.name}</span>
-            <strong data-testid="price-${i}">${money(room.stocks[i].price)}</strong>
-            <span class="movement ${room.stocks[i].momentum < 0 ? 'down' : ''}">◇ ${signed(room.stocks[i].momentum)} momentum</span>
-          </button>`).join('')}
+        ${skip ? button('skip', 'Skip disconnected player', 'secondary', locked) : ''}${hostButton(room, now, locked)}
+      </div>
+    </section>
+    ${result(room)}
+    <p id="message" class="message" role="status"></p>
+    <div class="game-grid">
+      <section class="board-area" aria-label="Board">
+        <div class="board-tools">
+          <button class="secondary" data-do="view"${pressed(!boardMode)}>${boardMode ? 'Flat board' : '3D board'}</button>
+          ${boardMode ? `<span class="row cam"><button class="secondary" data-do="out" aria-label="Zoom out">−</button><button class="secondary" data-do="in" aria-label="Zoom in">+</button>
+            <button class="secondary" data-do="orbit"${pressed(orbit)}>Rotate</button><button class="secondary" data-do="reset">Reset view</button></span>` : ''}
         </div>
-        ${roll ? `<div class="dice ${animate ? 'throw' : ''}" role="status"><span aria-hidden="true">⚄</span>
-          Last roll <strong>${COMPANIES[roll.company]?.name ?? 'Whole market'} · ${signed(roll.movement)}</strong></div>` : ''}
+        ${boardMode ? '<div class="board-3d"><div id="board-slot"></div><div id="dice-slot"></div></div>' : `<div class="board-flat-wrap">${flatBoard(shown, selected)}<div id="dice-slot"></div></div>`}
+        <div class="companies" aria-label="Companies: tap to see share certificates">
+          ${COMPANIES.map((firm, i) => {
+            const stock = shown[i];
+            return `<button class="company firm-${i}" data-do="company" data-value="${i}" aria-haspopup="dialog"
+              aria-label="${firm.name}, ${money(stock.price)}, ${stock.supply} of ${stock.total} certificates available">
+              <span class="badge">${firm.symbol}</span><span class="company-name">${firm.name}</span>
+              <strong data-testid="price-${i}">${money(stock.price)}</strong>
+              <span class="avail"><b>${stock.supply}</b>/${stock.total} left</span>
+              ${you.lots[i] ? `<span class="owned">You: ${you.lots[i]}</span>` : ''}</button>`;
+          }).join('')}
+        </div>
       </section>
-      <section class="panel activity"><h2>Activity history</h2><ol>${historyItems([...room.activity, ...older], room.players)}</ol>
-        ${!allHistory && room.activity.length >= 40 ? button('older', 'Load earlier activity') : ''}
-      </section></div>
-    <aside class="side-column">${tradePanel(room, company, side, quantity, canTrade)}${portfolio(room, room.you, false)}
-      <section class="panel"><h2>Players</h2>${roster(room, true)}</section></aside></div></main>`;
+      <aside class="rail">
+        <section class="panel wallet">
+          <div class="balances"><div><span>Cash</span><strong data-testid="cash">${money(you.cash)}</strong></div>
+            <div><span>Wealth</span><strong data-testid="wealth">${money(you.wealth)}</strong></div></div>
+          <progress value="${you.wealth}" max="${room.settings.target}" aria-label="Progress towards target wealth"></progress>
+          <p class="small target">${money(room.settings.target)} target</p>
+          ${button('portfolio', 'Your portfolio', 'secondary', false, room.you)}
+        </section>
+        <section class="panel"><h2>Players</h2><ul class="seats">
+          ${inOrder.map(player => `<li><button class="seat${player.id === active?.id ? ' current' : ''}" data-do="portfolio" data-value="${safe(player.id)}"
+            ${player.id === active?.id ? 'aria-current="true"' : ''}><span class="presence ${player.online ? 'on' : ''}" aria-hidden="true"></span>
+            <b>${safe(player.name)}${player.id === room.you ? ' (you)' : ''}</b>${player.id === room.host ? '<span class="host-tag">Host</span>' : ''}
+            <small>${money(player.cash)} cash · ${money(player.wealth)}</small></button></li>`).join('')}</ul></section>
+        <section class="panel activity"><h2>Activity</h2><ol>${historyItems([...room.activity, ...older], room.players)}</ol>
+          ${!allHistory && room.activity.length >= 40 ? button('older', 'Load earlier activity') : ''}</section>
+      </aside>
+    </div>
+  </main>`;
 }
 
 export function closeView(room: Snapshot, summary: Summary) {
   const you = summary.players.find(p => p.id === room.you);
   const change = you ? you.after - you.before : 0;
-  const event = summary.event;
-  return `<p class="kicker">Market news · Round ${summary.round}</p><h2 id="dialog-title">Market close</h2>
-    <p><b>${safe(event.name)}</b></p>
-    ${event.selected ? `<ul class="news-effects">${event.selected.map(i => `<li><b>${COMPANIES[i].name}</b>
-      <span>${signed(event.applied[i])} momentum${event.called?.[i] !== event.applied[i] ? ' (capped from ' + signed(event.called![i]) + ')' : ''}</span></li>`).join('') ||
-      '<li>No companies moved.</li>'}</ul>`
-      : `<p>${COMPANIES[event.company]?.name ?? 'Whole market'} · ${signed(event.movement)} momentum</p>`}
-    <table class="close-table"><thead><tr><th scope="col">Company</th><th scope="col">Old</th><th scope="col">New</th><th scope="col">Per lot</th></tr></thead>
-    <tbody>${summary.stocks.map((s, i) => `<tr class="company-${i}"><th scope="row"><span>${COMPANIES[i].symbol}</span> ${COMPANIES[i].ticker}</th>
-      <td>${money(s.old)}</td><td class="${s.price > s.old ? 'gain' : s.price < s.old ? 'loss' : ''}">${money(s.price)}</td>
-      <td>${money(s.dividend)}${s.rate ? ' · ' + s.rate + '%' : ''}</td></tr>`).join('')}</tbody></table>
-    ${you ? `<div class="close-person"><p>Your dividend <strong>${money(you.payout)}</strong></p>
-      <p>Your wealth <strong>${money(you.before)} → ${money(you.after)}</strong> <span class="${change < 0 ? 'loss' : 'gain'}">(${signed(change)} GBP)</span></p></div>` : ''}`;
+  return `<p class="kicker">Round ${summary.round}</p><h2 id="dialog-title">Market close</h2>
+    <p>${COMPANIES[summary.breakout].name} reached 20%. Shares pay out by where each traveller finished.</p>
+    <table class="close-table"><thead><tr><th scope="col">Company</th><th scope="col">Traveller</th><th scope="col">Per share</th><th scope="col">Old</th><th scope="col">New</th></tr></thead>
+    <tbody>${summary.stocks.map((s, i) => `<tr class="firm-${i}"><th scope="row"><span class="chip-dot"></span> ${COMPANIES[i].name}</th>
+      <td>${stopName(s.stop)}</td><td>${s.dividend ? money(s.dividend) : '–'}</td><td>${money(s.old)}</td>
+      <td class="${s.bankrupt ? 'loss' : s.price > s.old ? 'gain' : s.price < s.old ? 'loss' : ''}">${s.bankrupt ? 'Bankrupt · relists £100' : money(s.price)}</td></tr>`).join('')}</tbody></table>
+    ${you ? `<div class="close-person"><p>Your dividends <strong>${money(you.payout)}</strong></p>
+      <p>Your wealth <strong>${money(you.before)} → ${money(you.after)}</strong> <span class="${change < 0 ? 'loss' : 'gain'}">(${signed(change)})</span></p></div>` : ''}`;
 }
 
-const stops = [...TRACK].reverse();
-
-export function tableView(room: Snapshot, older: Activity[], allHistory: boolean, locked: boolean,
-  pending: boolean, now: number, animate: boolean) {
-  const you = room.players.find(player => player.id === room.you)!;
-  const active = room.players.find(player => player.id === room.turn?.player);
-  const canTrade = !locked && active?.id === room.you && (room.turn?.deadline == null || room.turn.deadline > now);
-  const roll = room.activity.find(item => item.roll)?.roll;
-  const title = room.phase === 'finished' ? 'Match complete' : room.phase === 'closing' ? 'Market closed'
-    : active?.id === room.you ? 'Your turn' : (active?.name ?? '') + '’s turn';
-  const inOrder = (room.order ?? room.players.map(player => player.id)).map(id => room.players.find(player => player.id === id)!);
-  const split = Math.ceil(inOrder.length / 2);
-  const seats = (players: typeof room.players) => players.map(player => {
-    const i = room.players.indexOf(player);
-    const turn = player.id === active?.id;
-    return `<button class="seat seat-${i}${turn ? ' current' : ''}" type="button" data-do="portfolio" data-value="${safe(player.id)}"
-      ${turn ? 'aria-current="true"' : ''} aria-label="${safe(player.name)} portfolio, ${money(player.cash)} cash${turn ? ', current turn' : ''}">
-      <span class="person" aria-hidden="true"><i></i></span><b>${safe(player.name)}</b><small>${money(player.cash)}</small>
-      ${turn ? '<strong class="seat-status">Rolling</strong>' : player.online ? '' : '<strong class="seat-status">Away</strong>'}
-    </button>`;
-  }).join('');
-
-  return `<main id="main" class="room-page game-table">
-    <div class="table-heading"><div><p class="kicker">Room ${displayCode(room.code)}</p><h1>The exchange</h1></div>
-      <div class="row">${button('copy-link', 'Invite', 'quiet')}${button('home', 'Leave table', 'quiet')}</div></div>
-    ${result(room)}
-    <p id="message" class="message" role="status"></p>
-    <div class="table-grid">
-      <section class="table-main" aria-labelledby="market-board-title">
-        <div class="table-caption"><h2 id="market-board-title">Market board</h2>
-          ${button('market-news', 'Market news', 'news-card')}</div>
-        <div class="board-seating">
-          <div class="seat-bank" aria-label="Players on the left">${seats(inOrder.slice(0, split))}</div>
-          <div class="trading-board" data-testid="trading-board">
-            <div class="track-axis" aria-hidden="true"><span class="track-heading">Spot</span>
-              ${stops.map(label => `<span class="axis-stop ${label.includes('%') ? 'dividend-band' : label === 'Halt' ? 'halt-band' : label === 'Breakout' ? 'breakout-band' : ''}">${label === 'Breakout' ? '↑' : label}</span>`).join('')}
-              <span class="track-footer">GBP</span>
-            </div>
-            ${COMPANIES.map((firm, i) => {
-              const stock = room.stocks[i];
-              const parent = spotStop(stock.price);
-              const traveller = stock.traveller;
-              return `<button class="market-lane company-${i}" data-do="company" data-value="${i}"
-                aria-label="${firm.name}, ${money(stock.price)} spot, ${stock.supply} shares available" aria-haspopup="dialog">
-                <span class="track-heading"><i>${firm.symbol}</i><b>${firm.ticker}</b></span>
-                ${stops.map((label, row) => {
-                  const stop = TOP - row;
-                  return `<span aria-hidden="true" class="lane-stop${label === 'Halt' ? ' halt-band' : ''}${label.includes('%') ? ' dividend-band' : ''}${stop === TOP ? ' breakout-band' : ''}">
-                    ${stop === parent ? `<i class="track-peg parent-peg" data-peg="p${i}" data-stop="${stop}"></i>` : ''}
-                    ${stop === traveller ? `<i class="track-peg traveller-peg" data-peg="t${i}" data-stop="${stop}"></i>` : ''}</span>`;
-                }).join('')}
-                <strong class="track-footer" data-testid="price-${i}">${money(stock.price)}</strong></button>`;
-            }).join('')}
-          </div>
-          <div class="seat-bank" aria-label="Players on the right">${seats(inOrder.slice(split).reverse())}</div>
-        </div>
-        <div class="board-key"><span><i class="track-peg parent-peg"></i> Parent</span><span><i class="track-peg traveller-peg"></i> Traveller</span></div>
-      </section>
-      <aside class="table-rail">
-        <section class="panel wallet">
-          <button class="secondary" data-do="portfolio" data-value="${safe(room.you)}">Your portfolio</button>
-          <div class="balances"><div><span>Cash</span><strong data-testid="cash">${money(you.cash)}</strong></div>
-            <div><span>Wealth</span><strong data-testid="wealth">${money(you.wealth)}</strong></div></div>
-          <progress value="${you.wealth}" max="${room.settings.target}" aria-label="Progress towards target wealth"></progress>
-          <p class="small target">${money(room.settings.target)} target</p>
-        </section>
-        <section class="panel activity"><h2>Activity history</h2><ol>${historyItems([...room.activity, ...older], room.players)}</ol>
-          ${!allHistory && room.activity.length >= 40 ? button('older', 'Load earlier activity') : ''}</section>
-      </aside>
-    </div>
-    <section class="table-turn" aria-label="Turn controls">
-      <div class="turn-copy"><span class="kicker">Round ${room.round} / ${room.settings.rounds}</span>
-        <h2 data-testid="turn-status">${safe(title)}</h2><span id="clock" class="clock"></span></div>
-      ${roll && roll.die ? `<div class="table-dice${animate ? ' throw' : ''}" role="status" aria-label="Last roll ${COMPANIES[roll.company].name}, ${roll.die}">
-        <span class="colour-die company-${roll.company}">${COMPANIES[roll.company].symbol}</span><b class="number-die">${roll.die}</b></div>` : ''}
-      <div class="row turn-actions">
-        ${pending ? '<span class="small" role="status">Sending…</span>' : ''}
-        ${room.phase === 'playing' ? button('roll', 'Roll dice', 'primary', !canTrade) : button('latest-close', 'Round summary')}
-        ${room.phase === 'finished' && room.host === room.you ? button('rematch', 'Rematch', 'primary', locked) : ''}
-        ${room.host === room.you && room.turn?.deadline === null && active?.awaySince != null && now >= active.awaySince + GRACE_MS
-          ? button('skip', 'Skip disconnected seat', 'secondary', locked) : ''}${hostButton(room, now, locked)}
-      </div>
-    </section>
-  </main>`;
+export function newsCard(title: string, text: string, company: number) {
+  return `<div class="news-pop firm-${company}" role="status"><span class="c-mark big" aria-hidden="true"></span>
+    <div><p class="kicker">Market news</p><h3>${safe(title)}</h3><p>${safe(text)}</p></div></div>`;
 }
-
-export const tableGuide = `<h2 id="dialog-title">How to Play</h2><ol class="rules">
-  <li><b>Take your seat.</b> The opening rolls set the turn order. Tap any player to see their cash, shares and wealth.</li>
-  <li><b>Trade on your turn.</b> Tap a coloured lane for its spot, buy and sell prices. The exchange starts each company with one more share than the number of players. Buy at spot plus £5, sell at spot minus £5, and pay £2 per order.</li>
-  <li><b>Roll two dice.</b> The colour picks a company and the number moves its traveller up one to six spaces. A traveller skips over a halt if it would land there. The parent marks the spot price.</li>
-  <li><b>Breakout closes the round.</b> Keep taking turns until a traveller passes 20%. A breakout raises its parent two stops. Any dividend stop raises its parent one stop and pays the shown percentage of the last spot. A traveller below those stops drops its parent one stop, or two if it stood still.</li>
-  <li><b>Read the news.</b> At close a card applies momentum within −4 to +4. Each applied point adds or removes one spot step, and each positive applied point pays £3 more per share. Spot stays between £20 and £200; all travellers return to their parents.</li>
-  <li><b>Finish on top.</b> The richest player wins when someone reaches the target or the last round closes. Ties share the win.</li>
-</ol>`;
 
 export const guide = `<h2 id="dialog-title">How to Play</h2><ol class="rules">
-  <li><b>Take a seat.</b> Invite 2–8 players. The host sets starting cash, target wealth, round limit and turn time. All five companies open at £100 with 24 exchange lots each.</li>
-  <li><b>Trade on your turn.</b> Buy or sell whole lots at the displayed price. Each confirmed order costs £2. You can place several orders, limited by cash, holdings and exchange inventory.</li>
-  <li><b>Roll to close your turn.</b> One die picks a company or the whole market. The other moves momentum by −2, −1, 0, +1, +1 or +2, bounded at −4 to +4. When time expires, the exchange rolls for you.</li>
-  <li><b>Watch the market close.</b> After everyone rolls, one market event changes momentum. Prices move £10 per point, bounded at £20 to £300. Each positive point pays £3 per lot. Momentum resets and the next player in the rotation opens the next round after a 12-second market break.</li>
-  <li><b>Win on wealth.</b> Cash plus the current value of your holdings is your wealth. At close, the richest player wins if anyone reaches the target or the round limit is reached. Exact ties share the win.</li>
-  <li><b>Rejoin on the same browser.</b> Your seat and holdings stay in the room. After 60 seconds marked away, a connected player can claim an absent host’s controls. In an untimed match, the host can skip an absent player’s turn after the same grace period.</li>
+  <li><b>Get ready.</b> Six companies start at £100 (Par). Each one has one more share certificate than there are players. Everyone starts with the same cash.</li>
+  <li><b>Trade on your turn.</b> Tap a company to fan out its certificates. Tap <i>Buy</i> on a free one or <i>Sell</i> on one of yours. You pay or receive the board price, plus a £2 fee per trade. Greyed-out certificates show who owns them.</li>
+  <li><b>Roll the dice.</b> Press <i>Roll dice &amp; end turn</i>. The colour die picks one company. The number die moves that company’s traveller peg up 1 to 6 rows.</li>
+  <li><b>Slumps and news.</b> Land exactly on a slump and the traveller drops six rows. Land on a C (market news) and a news card is read out. It can move pegs up or down, or pay a bonus to shareholders.</li>
+  <li><b>The close.</b> When any traveller reaches 20%, the market closes. Every share pays out by where its traveller sits: £5 in a 5% row, £10 in a 10% row and £20 at 20%. If you hold 3 shares in a company on 10%, you get £30.</li>
+  <li><b>Prices move.</b> Reaching 20% lifts a company’s price peg £20. Finishing in a dividend row lifts it £10. Finishing lower drops it £10, or £20 if the colour die never picked it. A traveller pushed below its price peg pulls the price down with it. A company that hits Bankrupt wipes out its shares and relists at £100.</li>
+  <li><b>Win.</b> Wealth is your cash plus your shares at the current price. The richest player wins once someone reaches the target, or when the last round closes. Ties share the win.</li>
+  <li><b>Lost connection?</b> Reopen the invite link on the same device to get your seat back. If someone drops out, the host can skip their turn after a minute.</li>
 </ol>`;

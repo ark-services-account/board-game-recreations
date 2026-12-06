@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { CLOSE_MS, COMPANIES, DEFAULTS, FEE, GRACE_MS, LOTS, SETTINGS, TURN_TIMES, initialStocks, money, signed, wealth } from './shared.ts';
-import type { Activity, Command, Player, Result, Settings, Snapshot, Stock, Summary, Turn } from './shared.ts';
-import { newsDeck, resolveNews } from './news.ts';
-import { TOP, TRACK, MIN_SPOT, MAX_SPOT, STEP, buyPrice, sellPrice, moveTraveller, newsMomentum, pegResult, spotStop } from './track.ts';
+import { CLOSE_MS, COMPANIES, DEFAULTS, FEE, GRACE_MS, SETTINGS, TURN_TIMES, initialStocks, money, wealth } from './shared.ts';
+import type { Activity, Command, News, Player, Result, Settings, Snapshot, Stock, Summary, Turn } from './shared.ts';
+import { drawNews, newsDeck } from './news.ts';
+import { TOP, TRACK, closingStop, dividendAt, isNews, moveTraveller, priceOf, stopOf } from './track.ts';
 
 export class GameError extends Error {
   readonly status: number;
@@ -17,36 +17,22 @@ export type Room = {
   code: string; revision: number; updated: number; phase: Snapshot['phase']; settings: Settings;
   host: string; players: Seat[]; stocks: Stock[]; order: string[]; cursor: number;
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
-  result: Result | null; deck: number[]; sequence: number; match: string | null;
+  result: Result | null; deck: number[]; sequence: number; match: string | null; rules?: number;
 };
 
 export type Ledger = {
-  round: number; move: string; kind: 'buy' | 'sell' | 'fee' | 'dividend' | 'settlement';
+  round: number; move: string; kind: 'buy' | 'sell' | 'fee' | 'dividend' | 'bonus' | 'bankrupt' | 'settlement';
   player?: string; company?: number; cash?: number; lots?: number; summary?: Summary;
 };
 export type Changes = { activity: Activity[]; ledger: Ledger[] };
 export type Random = (max: number) => number;
 
-const EVENTS = [
-  { name: 'The opening bell draws a crowd', target: 'all', movement: 1 },
-  { name: 'Overnight freight bottleneck', target: 'all', movement: -1 },
-  { name: 'A surprise export order', target: 'random', movement: 2 },
-  { name: 'Equipment recall', target: 'random', movement: -2 },
-  { name: 'New coastal energy tender', target: 1, movement: 2 },
-  { name: 'Signal box overhaul', target: 0, movement: -2 },
-  { name: 'Independent chip award', target: 2, movement: 2 },
-  { name: 'Specialist dye shortage', target: 3, movement: -1 },
-  { name: 'A bumper seed trial', target: 4, movement: 2 },
-  { name: 'The credit desk tightens terms', target: 'all', movement: -2 },
-] as const;
-export const MOVES = [-2, -1, 0, 1, 1, 2] as const;
+export const RULES = 3;
 export const OFFLINE_MS = 16_000;
-
 export const online = (seat: Seat, now: number) => now < seat.lastSeen + OFFLINE_MS;
 export const awaySince = (seat: Seat, now: number) => online(seat, now) ? null : seat.lastSeen + OFFLINE_MS;
 export const expired = (seat: Seat, now: number) => now >= seat.lastSeen + OFFLINE_MS + GRACE_MS;
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
-const nameOf = (index: number) => COMPANIES[index]?.name ?? 'the whole market';
+export const stopLabel = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop];
 
 function shuffled<T>(values: T[], rng: Random) {
   const copy = [...values];
@@ -59,29 +45,45 @@ function shuffled<T>(values: T[], rng: Random) {
 
 export function settingsFrom(input: unknown): Settings {
   if (!input || typeof input !== 'object') throw new GameError('Enter valid room settings.', 400);
-  const { cash, target, rounds, seconds, news } = input as Settings;
-  for (const [field, value, label] of [
+  const { cash, target, rounds, seconds } = input as Settings;
+  for (const [field, value, name] of [
     ['cash', cash, 'Starting cash'], ['target', target, 'Target wealth'], ['rounds', rounds, 'Maximum rounds'],
   ] as const) {
     const [min, max] = SETTINGS[field];
     if (!Number.isInteger(value) || value < min || value > max) {
-      throw new GameError(label + ' must be between ' + min + ' and ' + max + '.', 400);
+      throw new GameError(name + ' must be between ' + min + ' and ' + max + '.', 400);
     }
   }
   if (target <= cash) throw new GameError('Target wealth must exceed starting cash.', 400);
   if (!TURN_TIMES.includes(seconds)) throw new GameError('Choose an available turn time.', 400);
-  if (news !== undefined && news !== 'standard' && news !== 'calm' && news !== 'volatile') {
-    throw new GameError('Choose an available news setting.', 400);
-  }
-  return { cash, target, rounds, seconds, ...(news ? { news } : {}) };
+  return { cash, target, rounds, seconds };
 }
 
 export function createRoom(code: string, seat: Seat, now: number): Room {
   return {
     code, host: seat.id, players: [seat], updated: now, revision: 1, phase: 'lobby', settings: { ...DEFAULTS },
-    stocks: initialStocks(), order: [], cursor: 0, round: 0, turn: null, nextAt: null, summary: null,
-    result: null, deck: [], sequence: 0, match: null,
+    stocks: initialStocks(2), order: [], cursor: 0, round: 0, turn: null, nextAt: null, summary: null,
+    result: null, deck: [], sequence: 0, match: null, rules: RULES,
   };
+}
+
+/** Rooms saved under an older ruleset go back to their lobby with the same seats. Returns true if it changed. */
+export function upgrade(room: Room) {
+  if (room.rules === RULES) return false;
+  room.rules = RULES;
+  room.phase = 'lobby';
+  room.stocks = initialStocks(room.players.length + 1);
+  room.turn = null;
+  room.nextAt = null;
+  room.summary = null;
+  room.result = null;
+  room.deck = [];
+  room.order = [];
+  room.match = null;
+  const { cash, target, rounds } = room.settings;
+  room.settings = { cash, target, rounds, seconds: 0 };
+  for (const player of room.players) player.lots = Array(COMPANIES.length).fill(0);
+  return true;
 }
 
 function log(room: Room, changes: Changes, item: Omit<Activity, 'seq' | 'round'>) {
@@ -107,10 +109,8 @@ function start(room: Room, changes: Changes, now: number, rng: Random) {
   const opening = shuffled(room.players, rng).map(seat => ({ seat, roll: 1 + rng(6) }));
   opening.sort((a, b) => b.roll - a.roll);
   room.order = opening.map(({ seat }) => seat.id);
-  room.stocks = initialStocks().map(stock => ({
-    ...stock, supply: room.players.length + 1, total: room.players.length + 1, traveller: spotStop(stock.price),
-  }));
-  room.deck = shuffled(newsDeck(room.settings.news), rng);
+  room.stocks = initialStocks(room.players.length + 1);
+  room.deck = shuffled(newsDeck(), rng);
   for (const player of room.players) {
     player.cash = room.settings.cash;
     player.lots = Array(COMPANIES.length).fill(0);
@@ -122,21 +122,19 @@ function start(room: Room, changes: Changes, now: number, rng: Random) {
 
 function trade(room: Room, actor: Seat, command: Extract<Command, { type: 'trade' }>, move: string, changes: Changes) {
   const { company, side, quantity } = command;
-  if (!Number.isInteger(company) || company < 0 || company >= COMPANIES.length ||
-      !Number.isInteger(quantity) || quantity < 1 || quantity > LOTS || (side !== 'buy' && side !== 'sell')) {
-    throw new GameError('Choose a company and enter a whole number of lots from 1 to 24.', 400);
+  const stock = Number.isInteger(company) ? room.stocks[company] : undefined;
+  if (!stock || !Number.isInteger(quantity) || quantity < 1 || quantity > stock.total || (side !== 'buy' && side !== 'sell')) {
+    throw new GameError('Choose a company and a whole number of shares.', 400);
   }
-  const stock = room.stocks[company];
-  const quote = side === 'buy' ? buyPrice(stock) : sellPrice(stock);
-  if (actor.cash !== command.cash || quote !== command.price) {
-    throw new GameError('Your cash or the price changed. Review a fresh quote.');
+  if (actor.cash !== command.cash || stock.price !== command.price) {
+    throw new GameError('Your cash or the price changed. Check the new price.');
   }
-  const gross = quantity * quote;
+  const gross = quantity * stock.price;
   const lots = side === 'buy' ? quantity : -quantity;
   const cash = side === 'buy' ? -gross : gross;
-  if (lots > stock.supply) throw new GameError('The exchange has fewer lots available.');
-  if (actor.lots[company] + lots < 0) throw new GameError('Your portfolio has fewer lots to sell.');
-  if (actor.cash + cash - FEE < 0) throw new GameError('You do not have enough cash including the order fee.');
+  if (lots > stock.supply) throw new GameError('There are not enough certificates left to buy.');
+  if (actor.lots[company] + lots < 0) throw new GameError('You do not own that many certificates.');
+  if (actor.cash + cash - FEE < 0) throw new GameError('You do not have enough cash, including the £2 fee.');
   stock.supply -= lots;
   actor.lots[company] += lots;
   actor.cash += cash - FEE;
@@ -146,73 +144,61 @@ function trade(room: Room, actor: Seat, command: Extract<Command, { type: 'trade
   );
   log(room, changes, {
     type: 'trade', move, player: actor.id, trade: { company, side, quantity, gross, fee: FEE, cash: actor.cash },
-    text: actor.name + (side === 'buy' ? ' bought ' : ' sold ') + quantity + ' × ' + COMPANIES[company].ticker +
-      ' for ' + money(gross) + ' · ' + money(FEE) + ' fee',
+    text: actor.name + (side === 'buy' ? ' bought ' : ' sold ') + quantity + ' × ' + COMPANIES[company].name +
+      ' for ' + money(gross) + ' (+ ' + money(FEE) + ' fee)',
   });
 }
 
-function applyMovement(room: Room, company: number, movement: number) {
-  return room.stocks.map((stock, index) => {
-    if (company !== COMPANIES.length && company !== index) return 0;
-    const next = clamp(stock.momentum + movement, -4, 4);
-    const applied = next - stock.momentum;
-    stock.momentum = next;
-    return applied;
-  });
-}
-
-function settle(room: Room, now: number, rng: Random, changes: Changes, move: string) {
-  const modern = room.stocks[0].traveller !== undefined;
-  if (!room.deck.length) room.deck = shuffled(modern ? newsDeck(room.settings.news) : EVENTS.map((_, index) => index), rng);
-  const cardIndex = room.deck.shift()!;
-  let event: Summary['event'];
-  if (modern) {
-    const news = resolveNews(cardIndex, room.stocks, rng);
-    event = { ...news, company: COMPANIES.length, movement: 0 };
-  } else {
-    const card = EVENTS[cardIndex];
-    const company = card.target === 'random' ? rng(COMPANIES.length)
-      : card.target === 'all' ? COMPANIES.length : card.target;
-    event = { name: card.name, company, movement: card.movement, applied: applyMovement(room, company, card.movement) };
+function payBonus(room: Room, news: News, move: string, changes: Changes) {
+  if (!news.bonus) return;
+  for (const player of room.players) {
+    const cash = player.lots[news.bonus.company] * news.bonus.amount;
+    if (!cash) continue;
+    player.cash += cash;
+    changes.ledger.push({ round: room.round, move, kind: 'bonus', player: player.id, company: news.bonus.company, cash });
   }
+}
+
+function settle(room: Room, breakout: number, now: number, changes: Changes, move: string) {
   const before = room.players.map(seat => wealth(seat, room.stocks));
-  const stocks = room.stocks.map((stock, index) => {
+  const payouts = room.players.map(() => 0);
+  const stocks = room.stocks.map((stock, company) => {
     const old = stock.price;
-    let info: Summary['stocks'][number];
-    if (modern) {
-      const { movement, rate } = pegResult(stock);
-      const momentum = stock.momentum + event.applied[index];
-      const priceMove = clamp(movement + event.applied[index], -4, 4);
-      stock.price = clamp(old + STEP * priceMove, MIN_SPOT, MAX_SPOT);
-      stock.traveller = spotStop(stock.price);
-      info = { old, price: stock.price, momentum, pegMove: movement, rate,
-        dividend: Math.floor(old * rate / 100) + 3 * Math.max(0, event.applied[index]) };
-    } else {
-      stock.price = clamp(old + 10 * stock.momentum, 20, 300);
-      info = { old, price: stock.price, momentum: stock.momentum, dividend: 3 * Math.max(0, stock.momentum) };
-    }
-    stock.momentum = 0;
-    return info;
-  });
-  const players = room.players.map((player, index) => {
-    let payout = 0;
-    stocks.forEach((stock, companyIndex) => {
-      const cash = player.lots[companyIndex] * stock.dividend;
+    const stop = stock.traveller;
+    const dividend = dividendAt(stop);
+    room.players.forEach((player, index) => {
+      const cash = player.lots[company] * dividend;
       if (!cash) return;
-      payout += cash;
-      changes.ledger.push({ round: room.round, move, kind: 'dividend', company: companyIndex, player: player.id, cash });
+      player.cash += cash;
+      payouts[index] += cash;
+      changes.ledger.push({ round: room.round, move, kind: 'dividend', company, player: player.id, cash });
     });
-    player.cash += payout;
-    return { id: player.id, before: before[index], after: wealth(player, room.stocks), payout };
+    const next = closingStop(stock, stop);
+    const bankrupt = next <= 0;
+    if (bankrupt) {
+      for (const player of room.players) {
+        if (!player.lots[company]) continue;
+        changes.ledger.push({ round: room.round, move, kind: 'bankrupt', company, player: player.id, lots: -player.lots[company] });
+        stock.supply += player.lots[company];
+        player.lots[company] = 0;
+      }
+    }
+    stock.price = bankrupt ? 100 : priceOf(next);
+    stock.traveller = stopOf(stock.price);
+    stock.moved = false;
+    return { old, price: stock.price, stop, dividend, bankrupt };
   });
-  const summary = { round: room.round, event, stocks, players };
+  const players = room.players.map((player, index) => ({
+    id: player.id, before: before[index], after: wealth(player, room.stocks), payout: payouts[index],
+  }));
+  const summary: Summary = { round: room.round, breakout, stocks, players };
   room.summary = summary;
   changes.ledger.push({ round: room.round, move, kind: 'settlement', summary });
+  const bust = stocks.flatMap((s, i) => s.bankrupt ? [COMPANIES[i].name] : []);
   log(room, changes, {
     type: 'close', move, summary,
-    text: modern ? event.name + ' · ' + (event.selected!.map(i =>
-      COMPANIES[i].name + ' ' + signed(event.applied[i])).join(' · ') || 'No movement')
-      : event.name + ' · ' + nameOf(event.company) + ' ' + signed(event.movement) + ' momentum',
+    text: COMPANIES[breakout].name + ' reached 20%, so the market closes' +
+      (bust.length ? ' · ' + bust.join(', ') + ' went bankrupt and relist at £100' : '') + '.',
   });
   const highest = Math.max(...players.map(player => player.after));
   if (highest >= room.settings.target || room.round >= room.settings.rounds) {
@@ -230,31 +216,29 @@ function settle(room: Room, now: number, rng: Random, changes: Changes, move: st
 
 function endTurn(room: Room, now: number, rng: Random, changes: Changes, move: string, reason: string) {
   const actor = room.players.find(player => player.id === room.turn!.player)!;
-  if (room.stocks[0].traveller !== undefined) {
-    const company = rng(COMPANIES.length);
-    const die = 1 + rng(6);
-    const stock = room.stocks[company];
-    const previous = stock.traveller!;
-    stock.traveller = moveTraveller(previous, die);
-    stock.momentum = newsMomentum(stock.price, stock.traveller);
-    log(room, changes, { type: 'roll', move, player: actor.id,
-      roll: { company, die, movement: stock.traveller - previous, stop: stock.traveller },
-      text: actor.name + ' rolled ' + nameOf(company) + ' and ' + die + ' · traveller reaches ' + TRACK[stock.traveller] + reason });
-    room.cursor++;
-    if (stock.traveller === TOP) settle(room, now, rng, changes, move);
-    else openTurn(room, now);
-    return;
+  const company = rng(COMPANIES.length);
+  const die = 1 + rng(6);
+  const stock = room.stocks[company];
+  const from = stock.traveller;
+  const { to, slump } = moveTraveller(from, die);
+  stock.traveller = to;
+  stock.moved = true;
+  let news: News | undefined;
+  if (!slump && isNews(to)) {
+    if (!room.deck.length) room.deck = shuffled(newsDeck(), rng);
+    news = drawNews(room.deck.shift()!, company, room.stocks, rng);
+    payBonus(room, news, move, changes);
   }
-  const roll = { company: rng(COMPANIES.length + 1), movement: MOVES[rng(MOVES.length)] };
-  const applied = applyMovement(room, roll.company, roll.movement);
+  const roll = { company, die, from, to, slump, ...(news ? { news } : {}) };
   log(room, changes, {
     type: 'roll', move, player: actor.id, roll,
-    text: actor.name + ' rolled ' + nameOf(roll.company) + ' ' + signed(roll.movement) +
-      (applied.some((amount, index) => (roll.company === index || roll.company === COMPANIES.length) && amount !== roll.movement)
-        ? ' (limited by the momentum cap)' : '') + reason,
+    text: actor.name + ' rolled ' + COMPANIES[company].name + ' and a ' + die + ' · ' +
+      (slump ? 'landed on a slump and dropped to ' : 'moved to ') + stopLabel(to) +
+      (news ? ' · News: ' + news.title + '. ' + news.text : '') + reason,
   });
   room.cursor++;
-  if (room.cursor >= room.order.length) settle(room, now, rng, changes, move);
+  const top = room.stocks[company].traveller === TOP ? company : room.stocks.findIndex(s => s.traveller === TOP);
+  if (top >= 0) settle(room, top, now, changes, move);
   else openTurn(room, now);
 }
 
@@ -268,14 +252,14 @@ export function advance(room: Room, now: number, changes: Changes, rng: Random =
     return true;
   }
   if (room.turn?.deadline != null && room.turn.deadline <= now) {
-    endTurn(room, now, rng, changes, room.turn.id, ' · time expired');
+    endTurn(room, now, rng, changes, room.turn.id, ' · time ran out');
     return true;
   }
   return false;
 }
 
 export function act(room: Room, actor: Seat, command: Command, move: string, now: number, changes: Changes, rng: Random = randomInt) {
-  if ('revision' in command && command.revision !== room.revision) throw new GameError('The room changed. Review the latest state and try again.');
+  if ('revision' in command && command.revision !== room.revision) throw new GameError('The room changed. Check the latest state and try again.');
   if (command.type === 'claim') {
     const host = room.players.find(player => player.id === room.host)!;
     if (!expired(host, now) || !online(actor, now)) throw new GameError('The host still has their seat and controls.');
@@ -287,7 +271,7 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     if (room.host !== actor.id) throw new GameError('Only the host can do that.', 403);
   }
   if (command.type === 'rematch') {
-    if (room.phase !== 'finished') throw new GameError('Finish this match before requesting a rematch.');
+    if (room.phase !== 'finished') throw new GameError('Finish this match before starting a rematch.');
     room.phase = 'lobby';
     return;
   }
@@ -295,7 +279,7 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     if (room.phase !== 'lobby') throw new GameError('Settings and seats are locked during a match.');
     if (command.type === 'settings') room.settings = settingsFrom(command.settings);
     else {
-      if (room.players.length < 2) throw new GameError('At least two seated players are required.');
+      if (room.players.length < 2) throw new GameError('At least two players are needed.');
       start(room, changes, now, rng);
     }
     return;
@@ -305,8 +289,8 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
   }
   if (command.type === 'skip') {
     const active = room.players.find(player => player.id === room.turn!.player)!;
-    if (room.turn.deadline !== null || !expired(active, now)) throw new GameError('The current seat is still within its reconnect grace period.');
-    endTurn(room, now, rng, changes, room.turn.id, ' · disconnected seat skipped');
+    if (!expired(active, now)) throw new GameError('That player is still within their reconnect grace period.');
+    endTurn(room, now, rng, changes, room.turn.id, ' · disconnected player skipped');
     return;
   }
   if (room.turn.player !== actor.id) throw new GameError('Wait for your turn.');
@@ -318,7 +302,7 @@ export function verifyInventory(room: Room) {
   for (const [index, stock] of room.stocks.entries()) {
     const holdings = room.players.map(player => player.lots[index]);
     if (![stock.supply, ...holdings].every(value => Number.isInteger(value) && value >= 0)
-      || holdings.reduce((sum, lots) => sum + lots, stock.supply) !== (stock.total ?? LOTS)) {
+      || holdings.reduce((sum, lots) => sum + lots, stock.supply) !== stock.total) {
       throw new Error('Exchange inventory invariant failed.');
     }
   }

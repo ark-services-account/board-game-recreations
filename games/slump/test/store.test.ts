@@ -30,32 +30,34 @@ test('seat credential, limits and room code remain independent', () => {
 });
 
 test('duplicate order, roll versus deadline, settlement and restart have transactional outcomes', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'market-floor-'));
+  const directory = mkdtempSync(join(tmpdir(), 'boom-slump-'));
   const file = join(directory, 'game.sqlite');
   let store = new RoomStore(file, max => max - 1);
   try {
     const a = store.enter('Ada', null, '', NOW);
     const b = store.enter('Ben', a.code, '', NOW);
     const read = () => store.get(a.code, a.token).room;
+    store.command(a.code, a.token, 'timed', { type: 'settings', revision: read().revision,
+      settings: { cash: 500, target: 10_000, rounds: 12, seconds: 45 } }, NOW);
     store.command(a.code, a.token, 'start', { type: 'start', revision: read().revision }, NOW);
     const first = read().turn!;
-    const buy = { type: 'trade' as const, turn: first.id, company: 4, side: 'buy' as const, quantity: 1, cash: 500, price: 105 };
+    const buy = { type: 'trade' as const, turn: first.id, company: 5, side: 'buy' as const, quantity: 1, cash: 500, price: 100 };
     store.command(a.code, a.token, 'one-order', buy, NOW + 1);
     const revision = read().revision;
     store.command(a.code, a.token, 'one-order', buy, NOW + 2);
     assert.equal(read().revision, revision);
-    assert.equal(read().players[0].cash, 393);
+    assert.equal(read().players[0].cash, 398);
     assert.throws(() => store.command(a.code, a.token, 'one-order', { ...buy, quantity: 2 }, NOW + 2), /already used/);
     const expectDeck = read().deck;
     store.close();
     store = new RoomStore(file, max => max - 1);
     assert.deepEqual(read().deck, expectDeck);
     assert.deepEqual(read().turn, first);
-    assert.equal(read().players[0].lots[4], 1);
+    assert.equal(read().players[0].lots[5], 1);
     assert.throws(() => store.command(a.code, a.token, 'roll-at-deadline', { type: 'roll', turn: first.id }, first.deadline!), /turn has ended/);
     store.tick(first.deadline!);
     assert.equal(store.history(read()).filter(item => item.roll).length, 1);
-    assert.match(store.history(read()).find(item => item.roll)!.text, /time expired/);
+    assert.match(store.history(read()).find(item => item.roll)!.text, /time ran out/);
 
     const second = read().turn!;
     store.command(a.code, b.token, 'early-roll', { type: 'roll', turn: second.id }, second.deadline! - 1);

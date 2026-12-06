@@ -222,7 +222,7 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     if (res.headersSent) return res.end();
     if (error instanceof GameError) return json(res, error.status, { error: error.message });
-    console.error('Market Floor request failed', error instanceof Error ? error.name : 'unknown');
+    console.error('Boom & Slump request failed', error instanceof Error ? error.name : 'unknown');
     json(res, 500, { error: 'The exchange could not respond. Try again shortly.' });
   }
 });
@@ -242,14 +242,14 @@ const clock = setInterval(() => {
       store.prune(now);
     }
   } catch (error) {
-    console.error('Market Floor clock failed', error instanceof Error ? error.name : 'unknown');
+    console.error('Boom & Slump clock failed', error instanceof Error ? error.name : 'unknown');
     process.exit(1);
   }
 }, 500);
 
 server.requestTimeout = 15_000;
 server.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? '0.0.0.0', () => {
-  console.log('Market Floor listening on port ' + (process.env.PORT ?? 8080));
+  console.log('Boom & Slump listening on port ' + (process.env.PORT ?? 8080));
 });
 function stop() {
   clearInterval(clock);

@@ -1,15 +1,14 @@
-import { COMPANIES, DEFAULTS, FEE, GRACE_MS, displayCode, initialStocks, money, normaliseCode } from './shared.ts';
-import type { Activity, Command, Settings, Snapshot, Summary } from './shared.ts';
-import { closeView, guide, header, landing, lobby, matchView, portfolio, safe, tableGuide, tableView, tradeAmounts, tradePanel } from './view.ts';
-import { TOP, buyPrice, sellPrice } from './track.ts';
+import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, initialStocks, normaliseCode } from './shared.ts';
+import type { Activity, Command, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
+import { certificates, closeView, gameView, guide, header, landing, lobby, newsCard, portfolio, safe } from './view.ts';
+import type { Confirm } from './view.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
-import './table.css';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
+const overlay = document.querySelector<HTMLElement>('#overlay')!;
 const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
-const small = matchMedia('(max-width: 700px)');
 const invite = new URL(location.href).searchParams.get('room') ?? '';
 function getPreference(key: string) {
   try { return localStorage.getItem('mf-' + key); } catch { return null; }
@@ -29,10 +28,9 @@ let offset = 0;
 let message = '';
 let entryBusy = false;
 let draft: Settings | null = null;
-let selected = 0;
-let quantity = 1;
-let orderOpen = false;
-let side: 'buy' | 'sell' = 'buy';
+let selected = -1;
+let confirm: Confirm = null;
+let front = -1;
 let older: Activity[] = [];
 let allHistory = false;
 let settingsVersion: string | null = null;
@@ -42,14 +40,17 @@ let pulseBusy = false;
 let pulseFailed = false;
 let lastTick = '';
 let rollUntil = 0;
+let shown: Stock[] | null = null;
 let audio: AudioContext | undefined;
 let dialogOpener: string | undefined;
-let sound = getPreference('sound') === 'on';
+let sound = getPreference('sound') !== 'off';
 let reduced = getPreference('motion') === null ? reducedQuery.matches : getPreference('motion') === 'low';
-let boardMode = getPreference('view') === null ? !small.matches : getPreference('view') === '3d';
+let boardMode = getPreference('board') !== 'flat';
 let orbit = false;
 let board: ReturnType<typeof mountBoard> | undefined;
+let boardDemo = false;
 let boardLoading = false;
+let announcedTurn = '';
 const canvas = document.createElement('div');
 canvas.className = 'board-canvas';
 
@@ -75,9 +76,8 @@ const endpoint = (route: string) => '/api/rooms/' + code + '/' + route;
 const serverNow = () => Date.now() + offset;
 const locked = () => !connected || Boolean(pending);
 const sameSettings = (a: Settings, b: Settings) =>
-  a.cash === b.cash && a.target === b.target && a.rounds === b.rounds && a.seconds === b.seconds &&
-  (a.news ?? 'standard') === (b.news ?? 'standard');
-const tableActive = () => Boolean(room && room.phase !== 'lobby' && room.stocks[0].traveller !== undefined);
+  a.cash === b.cash && a.target === b.target && a.rounds === b.rounds && a.seconds === b.seconds;
+const inGame = () => Boolean(room && room.phase !== 'lobby');
 
 function alertUser(text: string) {
   message = text;
@@ -97,24 +97,24 @@ function renderMessage() {
   }
 }
 
-function bell(event: 'trade' | 'roll' | 'close') {
+function bell(event: 'trade' | 'roll' | 'close' | 'turn') {
   if (!sound) return;
   try {
     audio ??= new AudioContext();
     if (audio.state !== 'running') return;
-    const chords = { trade: [440, 660], roll: [220, 277, 370], close: [392, 494, 587] };
+    const chords = { trade: [523, 784], roll: [196, 247, 294, 247], close: [392, 494, 587, 784], turn: [659, 880, 1047] };
     chords[event].forEach((frequency, index) => {
       const tone = audio!.createOscillator();
       const volume = audio!.createGain();
-      const start = audio!.currentTime + index * 0.075;
-      tone.type = 'sine';
+      const start = audio!.currentTime + index * (event === 'roll' ? 0.05 : 0.09);
+      tone.type = event === 'roll' ? 'triangle' : 'sine';
       tone.frequency.value = frequency;
       volume.gain.setValueAtTime(0.001, start);
-      volume.gain.exponentialRampToValueAtTime(0.085, start + 0.012);
-      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.19);
+      volume.gain.exponentialRampToValueAtTime(0.09, start + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
       tone.connect(volume).connect(audio!.destination);
       tone.start(start);
-      tone.stop(start + 0.20);
+      tone.stop(start + 0.24);
     });
   } catch { /* Audio is optional */ }
 }
@@ -122,6 +122,11 @@ function bell(event: 'trade' | 'roll' | 'close') {
 function mountCanvas() {
   const slot = root.querySelector('#board-slot');
   if (!slot) return;
+  const demo = !room;
+  if (board && boardDemo !== demo) {
+    board.destroy();
+    board = undefined;
+  }
   slot.append(canvas);
   if (board) {
     board.update(room?.stocks ?? initialStocks(), room ? selected : -1, reduced);
@@ -131,7 +136,8 @@ function mountCanvas() {
   boardLoading = true;
   import('./board.ts').then(({ mountBoard: mount }) => {
     if (!canvas.isConnected || !boardMode) return;
-    board = mount(canvas, index => { if (room?.phase !== 'lobby' && room) choose(index); }, useFallback);
+    boardDemo = demo;
+    board = mount(canvas, index => { if (inGame()) choose(index); }, useFallback, demo);
     board.update(room?.stocks ?? initialStocks(), room ? selected : -1, reduced);
   }).catch(useFallback).finally(() => { boardLoading = false; });
 }
@@ -141,7 +147,7 @@ function useFallback() {
   board?.destroy();
   board = undefined;
   render();
-  if (room) alertUser('3D is unavailable on this device. The 2D board is active.');
+  if (room) alertUser('3D is not available on this device, so the flat board is showing.');
 }
 
 function render() {
@@ -154,50 +160,31 @@ function render() {
   const selectedText = field instanceof HTMLInputElement && field.type === 'text'
     ? [field.selectionStart, field.selectionEnd] as const : null;
   const state = room;
-  const table = tableActive();
-  const priorPegs = new Map([...root.querySelectorAll<HTMLElement>('[data-peg]')].map(peg => [
-    peg.dataset.peg, { stop: Number(peg.dataset.stop), offset: parseFloat(getComputedStyle(peg).translate.split(' ')[1]) || 0 },
-  ]));
+  const priorPegs = new Map([...root.querySelectorAll<HTMLElement>('[data-peg]')].map(peg => [peg.dataset.peg, Number(peg.dataset.stop)]));
   root.classList.toggle('reduced', reduced);
-  root.classList.toggle('table-room', table);
-  dialog.classList.toggle('table-dialog', table);
   root.innerHTML = header(code, connected, sound, reduced) + (state === null
     ? landing(mode, codeInput, nameInput, entryBusy, boardMode)
     : state.phase === 'lobby'
       ? lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow())
-      : table
-        ? tableView(state, older, allHistory, locked(), sending, serverNow(), rollUntil > Date.now())
-        : matchView(state, older, allHistory, selected, side, quantity, locked(), sending, boardMode, orbit, serverNow(), rollUntil > Date.now()));
-  if (table && !reduced && state) {
-    const roll = state.activity.find(item => item.roll)?.roll;
-    for (const peg of root.querySelectorAll<HTMLElement>('[data-peg]')) {
+      : gameView(state, shown ?? state.stocks, older, allHistory, locked() || rollUntil > Date.now(), sending, serverNow(), boardMode, orbit, selected));
+  if (!reduced) {
+    for (const peg of root.querySelectorAll<HTMLElement>('.flat-board [data-peg]')) {
       const from = priorPegs.get(peg.dataset.peg);
       const to = Number(peg.dataset.stop);
-      if (!from) continue;
+      if (from === undefined || from === to) continue;
       const size = peg.parentElement!.getBoundingClientRect().height;
-      const breakout = rollUntil > Date.now() && roll?.stop === TOP && peg.dataset.peg === 't' + roll.company;
-      if (from.stop === to && !from.offset && !breakout) continue;
-      const frames = [{ translate: '0 ' + ((to - from.stop) * size + from.offset) + 'px' }];
-      if (breakout) frames.push({ translate: '0 ' + (to - TOP) * size + 'px' });
-      frames.push({ translate: '0 0' });
-      peg.animate(frames, { duration: breakout ? 550 : 310, easing: 'ease-out' });
+      peg.animate([{ translate: '0 ' + (to - from) * size + 'px' }, { translate: '0 0' }],
+        { duration: Math.min(1400, 160 * Math.abs(to - from)), easing: 'ease-in-out' });
     }
   }
   mountCanvas();
   renderMessage();
   updateClock();
-  if (dialog.open && dialog.dataset.content === 'market' && table) {
-    const key = (document.activeElement as HTMLElement | null)?.dataset.do;
-    const quantityFocus = document.activeElement?.getAttribute('name') === 'quantity';
-    showMarket();
-    if (quantityFocus) dialog.querySelector<HTMLInputElement>('[name="quantity"]')?.focus();
-    else if (key) dialog.querySelector<HTMLElement>('[data-do="' + CSS.escape(key) + '"]')?.focus();
-  } else if (dialog.open && dialog.dataset.content === 'portfolio' && state && table) {
+  if (dialog.open && dialog.dataset.content === 'certs' && state && inGame()) showCerts();
+  else if (dialog.open && dialog.dataset.content === 'portfolio' && state && inGame()) {
     const id = dialog.dataset.player;
-    if (id && state.players.some(p => p.id === id)) {
-      const current = dialog.querySelector('.portfolio');
-      if (current) current.outerHTML = portfolio(state, id);
-    }
+    const current = dialog.querySelector('.portfolio');
+    if (id && current && state.players.some(p => p.id === id)) current.outerHTML = portfolio(state, id);
   }
   if (key && !dialog.open) {
     const next = root.querySelector<HTMLElement>(key);
@@ -211,23 +198,26 @@ function updateClock() {
   if (!room || !clock) return;
   const deadline = room.nextAt ?? room.turn?.deadline;
   const seconds = deadline == null ? null : Math.max(0, Math.ceil((deadline - serverNow()) / 1000));
-  clock.textContent = seconds == null ? room.phase === 'playing' ? 'Untimed' : ''
-    : room.phase === 'closing' ? 'Next round in ' + seconds + 's' : seconds + 's';
+  clock.textContent = seconds == null ? '' : room.phase === 'closing' ? 'Next round in ' + seconds + 's' : seconds + 's left';
   clock.classList.toggle('urgent', room.phase === 'playing' && seconds !== null && seconds <= 10);
 }
 
-function wagerReady() {
-  return Boolean(room?.turn && room.turn.player === room.you && !locked() &&
+function tradeReady() {
+  return Boolean(room?.turn && room.turn.player === room.you && !locked() && rollUntil <= Date.now() &&
     (room.turn.deadline === null || room.turn.deadline > serverNow()));
 }
 
 function showDialog(contents: string, controls?: string, content = '') {
   dialog.dataset.content = content;
-  const table = tableActive();
-  dialog.classList.toggle('table-dialog', table);
   const close = '<button class="dialog-x" aria-label="Close" data-do="dismiss"' + (controls ? '' : ' autofocus') + '>×</button>';
-  dialog.innerHTML = (table ? close : '') + contents + (controls || !table
-    ? '<div class="dialog-actions">' + (controls ?? '<button class="secondary" data-do="dismiss" autofocus>Close</button>') + '</div>' : '');
+  dialog.classList.toggle('wide', content === 'certs');
+  dialog.innerHTML = close + contents + (controls ? '<div class="dialog-actions">' + controls + '</div>' : '');
+  // The page's CSP blocks inline style attributes, so the certificate fan positions are set here, before any style is computed.
+  for (const el of dialog.querySelectorAll<HTMLElement>('[data-n], [data-x]')) {
+    if (el.dataset.n) el.style.setProperty('--n', el.dataset.n);
+    if (el.dataset.x) el.style.setProperty('--x', el.dataset.x);
+    if (el.dataset.z) el.style.setProperty('--z', el.dataset.z);
+  }
   if (!dialog.open) {
     const opener = document.activeElement as HTMLElement | null;
     const action = opener?.dataset.do;
@@ -235,19 +225,103 @@ function showDialog(contents: string, controls?: string, content = '') {
     dialogOpener = action ? '[data-do="' + CSS.escape(action) + '"]' +
       (value ? '[data-value="' + CSS.escape(value) + '"]' : '') : undefined;
     dialog.showModal();
-  }
-  else if (controls) dialog.querySelector<HTMLElement>('[autofocus]')?.focus();
+  } else if (controls) dialog.querySelector<HTMLElement>('[autofocus]')?.focus();
 }
 
-function showMarket() {
-  if (!room) return;
-  if (!wagerReady()) orderOpen = false;
-  showDialog(tradePanel(room, selected, side, quantity, wagerReady(), orderOpen), undefined, 'market');
+function showCerts() {
+  if (!room || selected < 0) return;
+  if (!tradeReady()) confirm = null;
+  const focusKey = (document.activeElement as HTMLElement | null)?.dataset;
+  const key = focusKey?.do ? '[data-do="' + CSS.escape(focusKey.do) + '"]' + (focusKey.value ? '[data-value="' + CSS.escape(focusKey.value) + '"]' : '') : '';
+  const wasOpen = dialog.open && dialog.dataset.content === 'certs';
+  showDialog(certificates(room, selected, tradeReady(), confirm, front), undefined, 'certs');
+  if (!wasOpen) dialog.querySelector('.fan')?.classList.add('deal');
+  if (confirm) dialog.querySelector<HTMLElement>('[data-do="cert-confirm"]')?.focus();
+  else if (wasOpen && key) dialog.querySelector<HTMLElement>(key)?.focus();
 }
 
 function summaryView(summary: Summary) {
   if (!room) return;
-  showDialog(closeView(room, summary));
+  showDialog(closeView(room, summary), undefined, 'close');
+}
+
+/** A short banner over the board, e.g. whose turn it is or a news card. */
+function banner(html: string, ms: number, css = '') {
+  if (css.startsWith('turn')) overlay.querySelectorAll('.banner.turn').forEach(old => old.remove());
+  const item = document.createElement('div');
+  item.className = 'banner ' + css;
+  item.innerHTML = html;
+  overlay.append(item);
+  window.setTimeout(() => {
+    item.classList.add('out');
+    window.setTimeout(() => item.remove(), reduced ? 0 : 400);
+  }, ms);
+}
+
+function announceTurn() {
+  if (!room?.turn || room.phase !== 'playing' || announcedTurn === room.turn.id) return;
+  announcedTurn = room.turn.id;
+  const player = room.players.find(p => p.id === room!.turn!.player);
+  if (!player) return;
+  if (player.id === room.you) {
+    banner(`<p class="kicker">Your turn</p><h2>Your turn, ${safe(player.name)}</h2><p>Buy or sell any shares before you roll.</p>`, 5000, 'turn mine');
+    try { navigator.vibrate?.([220, 120, 220]); } catch { /* Not every browser can vibrate. */ }
+    bell('turn');
+    if (document.hidden) document.title = '● Your turn · ' + GAME_NAME;
+  } else {
+    banner(`<h2>${safe(player.name)}’s turn</h2>`, 3000, 'turn');
+  }
+}
+
+function cssDice(roll: Roll) {
+  const slot = root.querySelector('#dice-slot');
+  if (!slot) return 0;
+  const faces = (values: string[]) => values.map((v, i) => `<span class="face f${i}">${v}</span>`).join('');
+  const firm = COMPANIES[roll.company];
+  const pips = (n: number) => '<i></i>'.repeat(n);
+  const holder = document.createElement('div');
+  holder.className = 'css-dice';
+  holder.innerHTML = `<div class="cube colour firm-${roll.company}">${faces([firm.symbol, firm.symbol, firm.symbol, firm.symbol, firm.symbol, firm.symbol])}</div>
+    <div class="cube number">${faces([1, 6, 3, 4, 2, 5].map(n => `<b class="p${n}">${pips(n)}</b>`))}</div>`;
+  slot.replaceChildren(holder);
+  const finals: Record<number, string> = { 1: 'rotateX(0deg) rotateY(0deg)', 6: 'rotateY(180deg)', 3: 'rotateY(-90deg)', 4: 'rotateY(90deg)', 2: 'rotateX(-90deg)', 5: 'rotateX(90deg)' };
+  const cubes = holder.querySelectorAll<HTMLElement>('.cube');
+  cubes.forEach((cube, k) => {
+    const end = k === 0 ? finals[1] : finals[roll.die];
+    cube.animate([
+      { transform: `translate3d(${k ? 160 : -160}px, -260px, 0) rotateX(820deg) rotateY(540deg)`, offset: 0 },
+      { transform: `translate3d(${k ? 50 : -50}px, 0, 0) rotateX(300deg) rotateY(200deg)`, offset: 0.4 },
+      { transform: `translate3d(${k ? 25 : -25}px, -45px, 0) rotateX(120deg) rotateY(80deg)`, offset: 0.6 },
+      { transform: `translate3d(${k ? 8 : -8}px, 0, 0) rotateX(20deg) rotateY(10deg) ${end}`, offset: 0.82 },
+      { transform: `translate3d(0, 0, 0) ${end}`, offset: 1 },
+    ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+  });
+  window.setTimeout(() => holder.classList.add('out'), 3200);
+  window.setTimeout(() => holder.remove(), 3700);
+  return 1400;
+}
+
+function playRoll(roll: Roll, before: Snapshot) {
+  if (!room) return;
+  bell('roll');
+  let duration = 0;
+  if (boardMode && board) duration = board.play(roll, before.stocks, room.stocks, reduced);
+  else if (!reduced) {
+    shown = before.stocks;
+    duration = cssDice(roll) + 200;
+    const match = room.match;
+    window.setTimeout(() => {
+      shown = null;
+      if (room?.match === match) render();
+    }, duration);
+  }
+  rollUntil = Date.now() + duration;
+  if (roll.news) {
+    const news = roll.news;
+    window.setTimeout(() => banner(newsCard(news.title, news.text, roll.company), 4500, 'news'),
+      Math.max(0, duration - (news.moves.length ? 1600 : 200)));
+  }
+  window.setTimeout(() => render(), duration + 20);
 }
 
 function accept(snapshot: Snapshot, fromStream = false) {
@@ -275,34 +349,37 @@ function accept(snapshot: Snapshot, fromStream = false) {
     draft = null;
     settingsVersion = newSettings;
   }
-  if (before?.phase !== room.phase && dialog.querySelector('[data-do="confirm"]')) dialog.close();
-  const recent = before ? room.activity.filter(item => item.seq > before.sequence) : [];
-  if (recent.some(item => item.roll)) { rollUntil = Date.now() + 550; bell('roll'); }
+  if (before?.phase !== room.phase && dialog.open && dialog.dataset.content === 'certs') confirm = null;
+  const recent = before && before.match === room.match ? room.activity.filter(item => item.seq > before.sequence) : [];
+  const roll = recent.find(item => item.roll)?.roll;
+  if (roll && before) playRoll(roll, before);
   if (recent.some(item => item.type === 'trade' && item.player === room?.you)) bell('trade');
   const close = room.summary && (room.phase === 'closing' || room.phase === 'finished') &&
     (before?.summary?.round !== room.summary.round || before.match !== room.match);
   if (before?.revision !== room.revision || connected !== wasConnected) render();
+  const wait = Math.max(0, rollUntil - Date.now());
   if (close && room.summary) {
-    bell('close');
     const summary = room.summary;
-    if (tableActive() && !reduced && rollUntil > Date.now()) {
-      const match = room.match;
-      window.setTimeout(() => {
-        if (room?.match === match && room.summary?.round === summary.round) summaryView(summary);
-      }, 560);
-    } else summaryView(summary);
-  } else if (before && before.phase !== room.phase && !dialog.open) {
-    const heading = root.querySelector<HTMLElement>('main h1');
-    heading?.setAttribute('tabindex', '-1');
-    heading?.focus({ preventScroll: true });
+    const match = room.match;
+    window.setTimeout(() => {
+      if (room?.match !== match || room.summary?.round !== summary.round) return;
+      bell('close');
+      if (dialog.open && dialog.dataset.content === 'certs') dialog.close();
+      summaryView(summary);
+    }, wait);
   }
+  if (room.turn && room.turn.id !== announcedTurn) {
+    const turn = room.turn.id;
+    window.setTimeout(() => { if (room?.turn?.id === turn) announceTurn(); }, wait + (roll ? 300 : 0));
+  }
+  if (!room.turn || room.turn.player !== room.you) document.title = GAME_NAME;
 }
 
 function disconnect(text = 'Connection interrupted. Recovering your seat…') {
   if (!connected && message === text) return;
   connected = false;
   message = text;
-  if (dialog.querySelector('[data-do="confirm"]')) dialog.close();
+  confirm = null;
   render();
 }
 
@@ -354,10 +431,12 @@ function leave() {
   sending = false;
   draft = null;
   older = [];
-  selected = 0;
-  quantity = 1;
+  selected = -1;
+  confirm = null;
   message = '';
   mode = '';
+  shown = null;
+  document.title = GAME_NAME;
   render();
 }
 
@@ -394,32 +473,12 @@ async function submitAction(command?: Command) {
 
 function choose(index: number) {
   selected = index;
-  side = 'buy';
-  quantity = 1;
-  orderOpen = false;
-  if (tableActive()) return showMarket();
-  render();
-  if (small.matches) document.querySelector('#trade-panel')?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'instant' : 'smooth' });
-}
-
-function reviewOrder() {
-  if (!room?.turn || !wagerReady()) return;
-  const { gross, after, valid } = tradeAmounts(room, selected, side, quantity);
-  if (!valid) return;
-  const price = side === 'buy' ? buyPrice(room.stocks[selected]) : sellPrice(room.stocks[selected]);
-  const draftOrder: Command = {
-    type: 'trade', turn: room.turn.id, company: selected, side, quantity,
-    cash: room.players.find(player => player.id === room?.you)!.cash, price,
-  };
-  showDialog(`<p class="kicker">${COMPANIES[selected].ticker}</p><h2 id="dialog-title">Confirm ${side}</h2>
-    <p>${quantity} ${quantity === 1 ? 'share' : 'shares'} of ${COMPANIES[selected].name} at ${money(price)} each.</p>
-    <dl class="bill"><div><dt>Gross amount</dt><dd>${money(gross)}</dd></div><div><dt>Order fee</dt><dd>${money(FEE)}</dd></div>
-    <div><dt>Cash after order</dt><dd>${money(after)}</dd></div></dl>`,
-    `<button class="secondary" data-do="${tableActive() ? 'market-back' : 'dismiss'}" autofocus>Cancel</button><button class="primary" data-do="confirm">Confirm ${side}</button>`);
-  dialog.querySelector('[data-do="confirm"]')?.addEventListener('click', () => {
-    dialog.close();
-    void submitAction(draftOrder);
-  }, { once: true });
+  confirm = null;
+  front = -1;
+  if (inGame()) {
+    showCerts();
+    board?.update(room!.stocks, selected, reduced);
+  }
 }
 
 function updateInputs(event: Event) {
@@ -434,7 +493,6 @@ function updateInputs(event: Event) {
     draft = {
       cash: Number(data.get('cash') || NaN), target: Number(data.get('target') || NaN),
       rounds: Number(data.get('rounds') || NaN), seconds: Number(data.get('seconds')),
-      news: data.get('news') as Settings['news'],
     };
     const dirty = !sameSettings(draft, room.settings);
     input.form.querySelector('button')!.disabled = locked() || !dirty;
@@ -442,30 +500,13 @@ function updateInputs(event: Event) {
     start.disabled = locked() || dirty || room.players.length < 2;
     root.querySelector('#settings-hint')!.textContent = dirty ? 'Save changes before starting.' : '';
   }
-  if (input.name === 'quantity' && room && input instanceof HTMLInputElement) {
-    quantity = input.valueAsNumber;
-    const { gross, after, valid } = tradeAmounts(room, selected, side, quantity);
-    document.querySelector('#gross')!.textContent = quantity > 0 ? money(gross) : '—';
-    document.querySelector('#after')!.textContent = quantity > 0 ? money(after) : '—';
-    document.querySelector<HTMLButtonElement>('#review')!.disabled = !valid || !wagerReady();
-    document.querySelector('#trade-hint')!.textContent = !wagerReady() ? 'Trading opens on your turn.' :
-      valid ? '' : 'Check your cash, holdings and exchange supply.';
-  }
 }
 root.addEventListener('input', updateInputs);
-dialog.addEventListener('input', updateInputs);
-dialog.addEventListener('submit', event => {
-  if ((event.target as HTMLFormElement).id === 'trade') {
-    event.preventDefault();
-    reviewOrder();
-  }
-});
 root.addEventListener('change', event => { if (event.target instanceof HTMLSelectElement) updateInputs(event); });
 
 root.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target as HTMLFormElement;
-  if (form.id === 'trade') return reviewOrder();
   if (form.id === 'settings' && room && draft) return void submitAction({ type: 'settings', settings: draft, revision: room.revision });
   if (form.id !== 'entry' || entryBusy) return;
   entryBusy = true;
@@ -483,7 +524,15 @@ root.addEventListener('submit', async event => {
   }
 });
 
+async function unlockAudio() {
+  try {
+    audio ??= new AudioContext();
+    await audio.resume();
+  } catch { /* Audio is optional */ }
+}
+
 root.addEventListener('click', async event => {
+  if (sound && audio?.state !== 'running') void unlockAudio();
   const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
   if (!target || target.disabled) return;
   const action = target.dataset.do;
@@ -494,17 +543,11 @@ root.addEventListener('click', async event => {
     root.querySelector<HTMLInputElement>('#entry input')?.focus();
   }
   if (action === 'home') leave();
-  if (action === 'guide') showDialog(!room || room.phase === 'lobby' || tableActive() ? tableGuide : guide);
+  if (action === 'guide') showDialog(guide, undefined, 'guide');
   if (action === 'sound') {
     sound = !sound;
     preference('sound', sound ? 'on' : 'off');
-    if (sound) {
-      try {
-        audio ??= new AudioContext();
-        await audio.resume();
-        bell('trade');
-      } catch { /* Audio is optional */ }
-    }
+    if (sound) { await unlockAudio(); bell('trade'); }
     render();
   }
   if (action === 'motion') {
@@ -526,21 +569,14 @@ root.addEventListener('click', async event => {
   }
   if (action === 'view') {
     boardMode = !boardMode;
-    preference('view', boardMode ? '3d' : '2d');
+    preference('board', boardMode ? '3d' : 'flat');
+    if (!boardMode) { board?.destroy(); board = undefined; }
     render();
   }
   if (action === 'company') choose(Number(target.dataset.value));
   if (action === 'portfolio' && room.players.some(player => player.id === target.dataset.value)) {
     dialog.dataset.player = target.dataset.value;
     showDialog(portfolio(room, target.dataset.value), undefined, 'portfolio');
-  }
-  if (action === 'market-news') {
-    if (room.summary) summaryView(room.summary);
-    else showDialog('<h2 id="dialog-title">Market news</h2><p>The first headline is revealed when a traveller breaks out above 20%.</p>');
-  }
-  if (action === 'buy' || action === 'sell') {
-    side = action;
-    render();
   }
   if (action === 'out' || action === 'in') board?.zoom(action === 'out' ? -0.15 : 0.15);
   if (action === 'reset') board?.reset();
@@ -552,7 +588,7 @@ root.addEventListener('click', async event => {
   if (action === 'start' || action === 'claim' || action === 'rematch') {
     await submitAction({ type: action, revision: room.revision });
   }
-  if ((action === 'roll' && wagerReady() || action === 'skip') && room.turn) {
+  if ((action === 'roll' && tradeReady() || action === 'skip') && room.turn) {
     await submitAction({ type: action, turn: room.turn.id });
   }
   if (action === 'retry') await submitAction();
@@ -563,11 +599,11 @@ root.addEventListener('click', async event => {
   }
   if (action === 'older') {
     const key = room.match;
-    const before = older.at(-1)?.seq ?? room.activity.at(-1)?.seq;
-    if (!before) return;
+    const beforeSeq = older.at(-1)?.seq ?? room.activity.at(-1)?.seq;
+    if (!beforeSeq) return;
     target.disabled = true;
     try {
-      const data = await api<Activity[]>(endpoint('history') + '?before=' + before);
+      const data = await api<Activity[]>(endpoint('history') + '?before=' + beforeSeq);
       if (!room || room.match !== key) return;
       const cutoff = room.activity.at(-1)?.seq ?? 0;
       older = [...new Map([...older, ...data].filter(item => item.seq < cutoff).map(item => [item.seq, item])).values()]
@@ -583,35 +619,53 @@ root.addEventListener('click', async event => {
 
 dialog.addEventListener('click', event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
-  const action = button?.dataset.do;
+  const action = button?.disabled ? undefined : button?.dataset.do;
   const bounds = dialog.getBoundingClientRect();
   const outside = event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right ||
     event.clientY < bounds.top || event.clientY > bounds.bottom);
-  if (action === 'dismiss' || outside) dialog.close();
-  if (action === 'market-back') showMarket();
-  if (action === 'open-order') {
-    orderOpen = true;
-    showMarket();
-    dialog.querySelector<HTMLElement>('[data-do="buy"]')?.focus();
+  if (action === 'dismiss' || outside) return dialog.close();
+  if (dialog.dataset.content !== 'certs' || !room) return;
+  if (action === 'cert-buy' || action === 'cert-sell') {
+    const card = Number(button!.dataset.value);
+    confirm = { company: selected, side: action === 'cert-buy' ? 'buy' : 'sell', card };
+    front = card;
+    return showCerts();
   }
-  if (dialog.dataset.content === 'market' && (action === 'buy' || action === 'sell')) {
-    side = action;
-    showMarket();
-    dialog.querySelector<HTMLElement>('[data-do="' + action + '"]')?.focus();
+  if (action === 'cert-cancel') {
+    confirm = null;
+    return showCerts();
+  }
+  if (action === 'cert-confirm' && confirm && room.turn && tradeReady()) {
+    const stock = room.stocks[confirm.company];
+    const you = room.players.find(p => p.id === room!.you)!;
+    const command: Command = { type: 'trade', turn: room.turn.id, company: confirm.company, side: confirm.side, quantity: 1, cash: you.cash, price: stock.price };
+    confirm = null;
+    front = -1;
+    void submitAction(command);
+    return;
+  }
+  const card = (event.target as HTMLElement).closest<HTMLElement>('.cert');
+  if (card && !button) {
+    front = [...card.parentElement!.children].indexOf(card);
+    showCerts();
   }
 });
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
+  if (dialog.dataset.content === 'certs') {
+    confirm = null;
+    selected = -1;
+    board?.update(room?.stocks ?? initialStocks(), -1, reduced);
+  }
   dialog.replaceChildren();
+  dialog.dataset.content = '';
   if (dialogOpener) root.querySelector<HTMLElement>(dialogOpener)?.focus({ preventScroll: true });
   dialogOpener = undefined;
 });
 
 window.addEventListener('offline', () => { if (code) disconnect(); });
 window.addEventListener('online', () => { if (code) openStream(); });
-small.addEventListener('change', () => {
-  if (getPreference('view') === null) { boardMode = !small.matches; render(); }
-});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = GAME_NAME; });
 reducedQuery.addEventListener('change', () => {
   if (getPreference('motion') === null) { reduced = reducedQuery.matches; render(); }
 });
@@ -654,6 +708,7 @@ setInterval(() => {
   }).finally(() => { pulseBusy = false; });
 }, 5000);
 
+document.title = GAME_NAME;
 render();
 if (/^[A-Z2-9]{6}$/.test(normaliseCode(invite))) {
   const target = normaliseCode(invite);
