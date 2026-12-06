@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { COMPANIES, initialStocks } from './shared.ts';
 import type { Roll, Stock } from './shared.ts';
-import { NEWS_STOPS, PRICE_TOP, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
+import { LAST_ROW, NEWS_ROW, NEWS_STOPS, PRICE_TOP, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
 
 // Board geometry in world units. Lanes run along z; the top of the track is furthest from the camera.
 const LANE = 1;
@@ -11,12 +11,13 @@ const ROW = 0.42;
 const HEAD = 1.0;
 const FOOT = 0.6;
 const WIDTH = SIDE * 2 + LANE * COMPANIES.length;
-const LENGTH = HEAD + ROW * (TOP + 1) + FOOT;
+const LENGTH = HEAD + ROW * (LAST_ROW + 1) + FOOT;
 const Z0 = -LENGTH / 2;
 const SURFACE = 0.32;
 const PX = 110;
 export const laneX = (i: number) => (i - (COMPANIES.length - 1) / 2) * LANE;
-const stopZ = (stop: number) => Z0 + HEAD + (TOP - stop + 0.5) * ROW;
+// Beyond 20% the traveller stands on the lane's end sign (the header tile).
+const stopZ = (stop: number) => stop > LAST_ROW ? Z0 + HEAD * 0.45 - (stop - TOP) * HEAD * 0.55 : Z0 + HEAD + (LAST_ROW - stop + 0.5) * ROW;
 const PEG_TOP = 0.37;
 
 function drawIcon(g: CanvasRenderingContext2D, path: string, cx: number, cy: number, size: number, colour: string) {
@@ -45,7 +46,7 @@ function boardTexture() {
   }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (let stop = 0; stop <= TOP; stop++) {
+  for (let stop = 0; stop <= LAST_ROW; stop++) {
     const y = Y(stopZ(stop));
     const label = TRACK[stop];
     const band = label.includes('%');
@@ -79,7 +80,7 @@ function boardTexture() {
     const x0 = X(laneX(i) - LANE / 2) + 5;
     const w = LANE * PX - 10;
     g.fillStyle = firm.colour;
-    g.fillRect(x0, Y(Z0 + HEAD) - 4, w, (TOP + 1) * ROW * PX + 8);
+    g.fillRect(x0, Y(Z0 + HEAD) - 4, w, (LAST_ROW + 1) * ROW * PX + 8);
     // header and footer
     g.fillStyle = firm.colour;
     g.fillRect(x0, 10, w, HEAD * PX - 20);
@@ -90,7 +91,7 @@ function boardTexture() {
     drawIcon(g, firm.icon, X(laneX(i)), 82, 44, firm.ink);
     g.font = '700 34px Georgia, serif';
     g.fillText(firm.letter, X(laneX(i)), canvas.height - FOOT * PX / 2);
-    for (let stop = 0; stop <= TOP; stop++) {
+    for (let stop = 0; stop <= LAST_ROW; stop++) {
       const y = Y(stopZ(stop));
       const cx = X(laneX(i));
       g.globalAlpha = 0.22;
@@ -116,11 +117,9 @@ function boardTexture() {
           g.fill();
         }
       } else if (NEWS_STOPS.includes(stop)) {
-        g.strokeStyle = firm.ink;
-        g.lineWidth = 8;
-        g.beginPath();
-        g.arc(cx, y, 15, Math.PI * 0.28, Math.PI * 1.72);
-        g.stroke();
+        g.fillStyle = firm.ink;
+        g.font = '900 34px Georgia, serif';
+        g.fillText('M', cx, y + 2);
       } else {
         g.fillStyle = '#00000099';
         g.beginPath();
@@ -159,10 +158,14 @@ const PIPS: Record<number, [number, number][]> = {
   5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 };
 
+/** When each die hits the board during a throw, as a fraction of the throw, so the client can play a clack. */
+export const DICE_MS = 2400;
+export const DICE_HITS = [0.3, 0.52, 0.68, 0.8];
+
 function makeDice(scene: THREE.Scene) {
-  const size = 0.72;
-  const geometry = new THREE.BoxGeometry(size, size, size);
-  const numberMats = PIP_FACES.map(value => new THREE.MeshStandardMaterial({ roughness: 0.35, map: faceTexture(g => {
+  const size = 0.86;
+  const geometry = new THREE.BoxGeometry(size, size, size, 2, 2, 2);
+  const numberMats = PIP_FACES.map(value => new THREE.MeshStandardMaterial({ roughness: 0.3, map: faceTexture(g => {
     g.fillStyle = value === 1 ? '#c0281f' : '#1b1b1b';
     for (const [x, y] of PIPS[value]) {
       g.beginPath();
@@ -170,7 +173,7 @@ function makeDice(scene: THREE.Scene) {
       g.fill();
     }
   }, '#fbf8f0') }));
-  const colourMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.35, map: faceTexture(g => {
+  const colourMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.3, map: faceTexture(g => {
     drawIcon(g, firm.icon, 64, 58, 66, firm.ink);
     g.fillStyle = firm.ink;
     g.textAlign = 'center';
@@ -192,46 +195,51 @@ function makeDice(scene: THREE.Scene) {
     yaw.setFromAxisAngle(up, (Math.random() - 0.5) * 1.2);
     return yaw.clone().multiply(q);
   };
-  type Throw = { mesh: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; final: THREE.Quaternion; axis: THREE.Vector3; spin: number };
+  type Throw = { mesh: THREE.Mesh; start: THREE.Vector3; bend: THREE.Vector3; end: THREE.Vector3; final: THREE.Quaternion; axis: THREE.Vector3; spin: number; lag: number };
   let throws: Throw[] = [];
   let t0 = 0;
-  const DURATION = 1700;
   const HOLD = 6000;
   const temp = new THREE.Quaternion();
+  const point = new THREE.Vector3();
+  // Height over the throw: a long drop, three shrinking bounces, then a roll along the felt.
+  const height = (u: number) => u < DICE_HITS[0] ? 1 - (u / DICE_HITS[0]) ** 2
+    : u < DICE_HITS[1] ? 0.3 * (1 - ((u - 0.41) / 0.11) ** 2)
+    : u < DICE_HITS[2] ? 0.12 * (1 - ((u - 0.6) / 0.08) ** 2)
+    : u < DICE_HITS[3] ? 0.04 * (1 - ((u - 0.74) / 0.06) ** 2) : 0;
   return {
-    duration: DURATION,
+    duration: DICE_MS,
     throw(company: number, die: number, now: number) {
       t0 = now;
       const near = -Z0;
+      const side = Math.random() < 0.5 ? -1 : 1;
       throws = [
-        { mesh: colourDie, start: new THREE.Vector3(-2.6, 4.2, near + 2.5), end: new THREE.Vector3(-0.75, 0, stopZ(4)), final: finalFor(company), axis: new THREE.Vector3(1, 0.3, -0.4).normalize(), spin: Math.PI * (5 + Math.random() * 2) },
-        { mesh: numberDie, start: new THREE.Vector3(2.4, 4.6, near + 2.8), end: new THREE.Vector3(0.85, 0, stopZ(3)), final: finalFor(PIP_FACES.indexOf(die)), axis: new THREE.Vector3(0.8, -0.2, 0.6).normalize(), spin: Math.PI * (6 + Math.random() * 2) },
+        { mesh: colourDie, start: new THREE.Vector3(-3.4 * side, 6.5, near + 4), bend: new THREE.Vector3(-2.6 * side, 0, stopZ(9)),
+          end: new THREE.Vector3(-0.9 * side, 0, stopZ(4)), final: finalFor(company), axis: new THREE.Vector3(1, 0.4, -0.5).normalize(),
+          spin: Math.PI * (9 + Math.random() * 3), lag: 0 },
+        { mesh: numberDie, start: new THREE.Vector3(3.2 * side, 7, near + 4.4), bend: new THREE.Vector3(2.2 * side, 0, stopZ(8)),
+          end: new THREE.Vector3(0.9 * side, 0, stopZ(3)), final: finalFor(PIP_FACES.indexOf(die)), axis: new THREE.Vector3(0.7, -0.3, 0.7).normalize(),
+          spin: Math.PI * (10 + Math.random() * 3), lag: 0.04 },
       ];
       for (const t of throws) { t.mesh.visible = true; t.mesh.scale.setScalar(1); }
     },
     frame(now: number) {
       if (!throws.length) return false;
       const elapsed = now - t0;
-      const t = Math.min(1, elapsed / DURATION);
-      // Height: a drop then two smaller bounces.
-      const bounce = (u: number) => u < 0.38 ? 1 - (u / 0.38) ** 2
-        : u < 0.64 ? 0.22 * (1 - ((u - 0.51) / 0.13) ** 2)
-        : u < 0.8 ? 0.06 * (1 - ((u - 0.72) / 0.08) ** 2) : 0;
-      const travel = 1 - (1 - t) ** 3;
-      const remaining = Math.max(0, 1 - t / 0.92);
-      const angle = remaining ** 2.2;
       for (const item of throws) {
-        const { mesh, start, end, final, axis, spin } = item;
-        mesh.position.set(
-          THREE.MathUtils.lerp(start.x, end.x, travel),
-          SURFACE + 0.36 + Math.max(0, bounce(t)) * start.y + 0.28 * Math.min(1, angle * 6),
-          THREE.MathUtils.lerp(start.z, end.z, travel),
-        );
+        const { mesh, start, bend, end, final, axis, spin, lag } = item;
+        const t = THREE.MathUtils.clamp((elapsed / DICE_MS - lag) / (1 - lag), 0, 1);
+        // Curved path across the board (a quadratic curve through `bend`), easing out as the die slows.
+        const s = 1 - (1 - t) ** 2.4;
+        point.set(0, 0, 0)
+          .addScaledVector(start, (1 - s) ** 2).addScaledVector(bend, 2 * (1 - s) * s).addScaledVector(end, s * s);
+        const remaining = Math.max(0, 1 - t / 0.94);
+        const angle = remaining ** 1.8;
+        mesh.position.set(point.x, SURFACE + size / 2 + height(t) * start.y + 0.3 * Math.min(1, angle * 5), point.z);
         temp.setFromAxisAngle(axis, spin * angle);
         mesh.quaternion.copy(final).multiply(temp);
-        if (elapsed > DURATION + HOLD) mesh.scale.setScalar(Math.max(0.001, 1 - (elapsed - DURATION - HOLD) / 300));
+        if (elapsed > DICE_MS + HOLD) mesh.scale.setScalar(Math.max(0.001, 1 - (elapsed - DICE_MS - HOLD) / 300));
       }
-      if (elapsed > DURATION + HOLD + 300) {
+      if (elapsed > DICE_MS + HOLD + 300) {
         for (const { mesh } of throws) mesh.visible = false;
         throws = [];
       }
@@ -326,9 +334,13 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.04, bevelEnabled: false });
   const arrowMat = material(0xb3261e, 0.4);
   const brass = material(0xc9a046, 0.3, 0.75);
-  const cGeo = new THREE.TorusGeometry(0.12, 0.028, 10, 28, Math.PI * 1.45);
+  const mShape = new THREE.Shape();
+  [[-0.13, -0.11], [-0.13, 0.11], [-0.07, 0.11], [0, 0.02], [0.07, 0.11], [0.13, 0.11], [0.13, -0.11], [0.08, -0.11],
+    [0.08, 0.03], [0, -0.06], [-0.08, 0.03], [-0.08, -0.11]].forEach(([x, y], k) => k ? mShape.lineTo(x, y) : mShape.moveTo(x, y));
+  mShape.closePath();
+  const mGeo = new THREE.ExtrudeGeometry(mShape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
   COMPANIES.forEach((_, i) => {
-    for (let stop = 0; stop <= TOP; stop++) {
+    for (let stop = 0; stop <= LAST_ROW; stop++) {
       if (isSlump(stop)) {
         for (const dx of [-0.16, 0.16]) {
           const arrow = new THREE.Mesh(arrowGeo, arrowMat);
@@ -339,9 +351,8 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
         }
       }
       if (NEWS_STOPS.includes(stop)) {
-        const c = new THREE.Mesh(cGeo, brass);
+        const c = new THREE.Mesh(mGeo, brass);
         c.rotation.x = -Math.PI / 2;
-        c.rotation.z = Math.PI * 0.275;
         c.position.set(laneX(i), SURFACE + 0.03, stopZ(stop));
         c.castShadow = true;
         scene.add(c);
@@ -350,9 +361,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   });
 
   // Lane highlight
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(LANE * 0.98, 0.02, ROW * (TOP + 1) + HEAD),
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(LANE * 0.98, 0.02, ROW * (LAST_ROW + 1) + HEAD),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
-  glow.position.set(0, SURFACE + 0.012, Z0 + (ROW * (TOP + 1) + HEAD) / 2);
+  glow.position.set(0, SURFACE + 0.012, Z0 + (ROW * (LAST_ROW + 1) + HEAD) / 2);
   glow.visible = false;
   scene.add(glow);
 
@@ -453,6 +464,64 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     }
   }
 
+  // Stand-up company signs at the far end of each lane. A sign jumps when the dice pick its company.
+  const standees = COMPANIES.map((firm, i) => {
+    const front = faceTexture(g => {
+      g.fillStyle = '#fffdf4';
+      g.beginPath();
+      g.arc(64, 64, 52, 0, Math.PI * 2);
+      g.fill();
+      drawIcon(g, firm.icon, 64, 64, 64, firm.colour === '#f2eee2' ? '#7d725a' : firm.colour);
+    }, firm.colour === '#f2eee2' ? '#d8cfb4' : firm.colour);
+    const side = material(firm.colour === '#f2eee2' ? 0xd8cfb4 : firm.colour, 0.45);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.07), [side, side, side, side,
+      new THREE.MeshStandardMaterial({ map: front, roughness: 0.5 }), side]);
+    sign.position.y = 0.62;
+    sign.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.1, 24), material(0x2b2f2c, 0.5, 0.3));
+    foot.position.y = 0.05;
+    foot.castShadow = true;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 10), material(0x2b2f2c, 0.5, 0.3));
+    post.position.y = 0.16;
+    const group = new THREE.Group();
+    group.add(foot, post, sign);
+    group.position.set(laneX(i), 0, Z0 - 1.75);
+    group.rotation.x = -0.12;
+    group.traverse(o => { o.userData.index = i; });
+    scene.add(group);
+    return group;
+  });
+  let jump: { i: number; start: number } | null = null;
+
+  // The market news deck: a stack of cards; the top one lifts off and flips when someone lands on an M.
+  const newsFace = faceTexture(g => {
+    g.fillStyle = '#1e4a37';
+    g.fillRect(10, 10, 108, 108);
+    g.fillStyle = '#f2c230';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 64px Georgia, serif';
+    g.fillText('M', 64, 58);
+    g.font = '700 15px Georgia, serif';
+    g.fillText('MARKET NEWS', 64, 102);
+  }, '#f2c230');
+  const newsGeo = new THREE.BoxGeometry(0.95, 0.03, 0.68);
+  const paper = material(0xf4ecd6, 0.8);
+  const newsMats = [paper, paper, new THREE.MeshStandardMaterial({ map: newsFace, roughness: 0.6 }), paper, paper, paper];
+  const deckSpot = new THREE.Vector3(WIDTH / 2 - SIDE / 2, SURFACE, Z0 + HEAD / 2 + 0.05);
+  for (let k = 0; k < 7; k++) {
+    const card = new THREE.Mesh(newsGeo, newsMats);
+    card.position.set(deckSpot.x + (k % 2 ? 0.01 : -0.01), SURFACE + 0.02 + k * 0.032, deckSpot.z);
+    card.rotation.y = (k % 3 - 1) * 0.04;
+    card.castShadow = true;
+    scene.add(card);
+  }
+  const flyer = new THREE.Mesh(newsGeo, newsMats);
+  flyer.visible = false;
+  flyer.castShadow = true;
+  scene.add(flyer);
+  let flip: number | null = null;
+
   const dice = makeDice(scene);
   let stocks = initialStocks();
   let selected = -1;
@@ -467,13 +536,16 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   function stopAt(peg: Peg, now: number) {
     let current = peg.base;
     let y = 0;
+    let spin = 0;
     for (const s of peg.segments) {
       if (now < s.start) break;
       const t = Math.min(1, (now - s.start) / s.dur);
       current = THREE.MathUtils.lerp(s.from, s.to, ease(t));
-      y = s.hop ? Math.sin(Math.PI * t) * 0.32 : 0;
+      const far = Math.abs(s.to - s.from) > 1;
+      y = s.hop ? Math.sin(Math.PI * t) * (far ? 1.3 : 0.5) : 0;
+      spin = s.hop && s.from === s.to && t < 1 ? t * Math.PI * 2 : 0;
     }
-    return { stop: current, y };
+    return { stop: current, y, spin };
   }
   function settled(peg: Peg) {
     return peg.segments.length ? peg.segments[peg.segments.length - 1].to : peg.base;
@@ -486,7 +558,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   function hops(peg: Peg, to: number, start: number) {
     let at = start;
     let from = settled(peg);
-    const step = reduced ? 1 : 150;
+    const step = reduced ? 1 : 190;
     const dir = Math.sign(to - from);
     while (from !== to) {
       const next = from + dir;
@@ -506,7 +578,8 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     dirty = true;
   }
   function placePeg(peg: Peg, now: number, under?: number) {
-    const { stop, y } = stopAt(peg, now);
+    const { stop, y, spin } = stopAt(peg, now);
+    peg.group.rotation.y = spin;
     // The traveller sits on top of its price peg when they share a row.
     const lift = under === undefined ? 0 : PEG_TOP * THREE.MathUtils.clamp(1 - Math.abs(stop - under) * 1.6, 0, 1);
     peg.group.position.set(peg.x, SURFACE + Math.max(y, lift), stopZ(stop));
@@ -530,6 +603,25 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       moving = placePeg(peg.traveller, now, under) || moving;
     }
     moving = dice.frame(now) || moving;
+    if (jump) {
+      const t = (now - jump.start) / 700;
+      const sign = standees[jump.i];
+      if (t >= 1) { sign.position.y = 0; sign.rotation.y = 0; jump = null; }
+      else if (t >= 0) { sign.position.y = Math.sin(Math.PI * t) * 0.7; sign.rotation.y = t * Math.PI * 2; }
+      moving = true;
+    }
+    if (flip !== null) {
+      const t = (now - flip) / 750;
+      if (t >= 1) { flyer.visible = false; flip = null; }
+      else if (t >= 0) {
+        flyer.visible = true;
+        const e = 1 - (1 - t) ** 2;
+        flyer.position.set(deckSpot.x - e * 2.2, SURFACE + 0.3 + Math.sin(Math.PI * Math.min(1, t * 1.3)) * 2.4 + e * 1.2, deckSpot.z + e * 4);
+        flyer.rotation.set(-e * Math.PI * 1.35, e * 0.6, e * 0.3);
+        flyer.scale.setScalar(1 + e * 1.4);
+      }
+      moving = true;
+    }
     if (pending && now >= busyUntil) {
       const next = pending;
       pending = null;
@@ -550,7 +642,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
     // The far corners are raised to cover the certificate stacks and their counts.
-    const corners = [[-WIDTH / 2 - 0.3, 1.1, Z0 - 1.3], [WIDTH / 2 + 0.3, 1.1, Z0 - 1.3], [-WIDTH / 2 - 0.4, 0, -Z0 + 0.4], [WIDTH / 2 + 0.4, 0, -Z0 + 0.4]]
+    const corners = [[-WIDTH / 2 - 0.3, 1.5, Z0 - 2.2], [WIDTH / 2 + 0.3, 1.5, Z0 - 2.2], [-WIDTH / 2 - 0.4, 0, -Z0 + 0.4], [WIDTH / 2 + 0.4, 0, -Z0 + 0.4]]
       .map(([x, y, z]) => new THREE.Vector3(x, y, z));
     let low = 6;
     let high = 90;
@@ -585,7 +677,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects([...labels.map(l => l.sprite), ...piles, face], true)[0];
+    const hit = ray.intersectObjects([...labels.map(l => l.sprite), ...piles, ...standees, face], true)[0];
     if (!hit) return;
     const pile = hit.object.userData.index;
     if (typeof pile === 'number') return select(pile);
@@ -610,7 +702,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       const now = performance.now();
       if (reduced) {
         apply(after, now);
-        return 0;
+        return { duration: 0, newsAt: 0 };
       }
       dice.clear();
       pegs.forEach((peg, i) => {
@@ -620,18 +712,33 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       });
       dice.throw(roll.company, roll.die, now);
       let at = now + dice.duration;
+      jump = { i: roll.company, start: at - 350 };
       const t = pegs[roll.company].traveller;
-      at = hops(t, roll.slump ? roll.to + SLUMP_DROP : roll.to, at);
+      at = hops(t, roll.slump ? roll.to + SLUMP_DROP : roll.landed ?? roll.to, at);
       if (roll.slump) { slide(t, roll.to, at + 150, 650); at += 800; }
-      if (roll.news) {
+      if (roll.landed !== undefined) {
+        // Landed on an M: shoot up to the market news row.
+        t.segments.push({ from: roll.landed, to: NEWS_ROW, start: at + 200, dur: 650, hop: true });
         at += 900;
+      }
+      if (roll.to === TOP) {
+        // Beyond 20%: a little dance on the company sign before the market closes.
+        for (let k = 0; k < 3; k++) t.segments.push({ from: TOP, to: TOP, start: at + 120 + k * 380, dur: 360, hop: true });
+        jump = { i: roll.company, start: at + 200 };
+        at += 1350;
+      }
+      let newsAt = 0;
+      if (roll.news) {
+        flip = at + 250;
+        newsAt = at + 900 - now;
+        at += 1100;
         for (const move of roll.news.moves) slide(pegs[move.company].traveller, move.to, at, 700);
         if (roll.news.moves.length) at += 750;
       }
       busyUntil = at + 250;
       pending = after;
       dirty = true;
-      return busyUntil - now;
+      return { duration: busyUntil - now, newsAt };
     },
     /** Keep the board clear of the HUD: pixels covered at the top and bottom of the canvas. */
     insets(topPx: number, bottomPx: number) {

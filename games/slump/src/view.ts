@@ -1,6 +1,6 @@
 import { BOT_LEVELS, COMPANIES, FEE, GAME_NAME, GRACE_MS, MAX_SEATS, SETTINGS, TURN_TIMES, displayCode, iconSvg, levelName, money, signed } from './shared.ts';
-import type { Activity, PublicRoom, Settings, Snapshot, Stock, Summary } from './shared.ts';
-import { NEWS_STOPS, TOP, TRACK, dividendAt, isSlump, stopOf } from './track.ts';
+import type { Activity, Hold, PublicRoom, Settings, Snapshot, Stock, Summary } from './shared.ts';
+import { LAST_ROW, NEWS_STOPS, TOP, TRACK, dividendAt, isSlump, stopOf } from './track.ts';
 
 export const safe = (value: unknown) => String(value).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -8,7 +8,8 @@ const disabled = (value: boolean) => value ? ' disabled' : '';
 const pressed = (value: boolean) => ' aria-pressed="' + value + '"';
 const button = (action: string, label: string, css = 'secondary', lock = false, value = '') =>
   `<button type="button" class="${css}" data-do="${action}"${value ? ` data-value="${safe(value)}"` : ''}${disabled(lock)}>${label}</button>`;
-export const stopName = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop] === 'News' ? 'Market news' : TRACK[stop];
+export const stopName = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop] === 'News' ? 'Market news'
+  : TRACK[stop] === 'Out' ? 'Beyond 20%' : TRACK[stop];
 
 const UI = {
   leave: 'M10 3h9v18h-9v-2h7V5h-7V3ZM8.5 7.5l1.4 1.4-2.1 2.1H15v2H7.8l2.1 2.1-1.4 1.4L4 12l4.5-4.5Z',
@@ -62,7 +63,7 @@ export function landing(mode: string, code: string, name: string, loading: boole
     <section class="steps" aria-label="How it works">
       <div><b>1</b><h2>Buy certificates</h2><p>Tap a company’s lane or its stack of certificates to fan them out. One tap buys, one tap sells.</p></div>
       <div><b>2</b><h2>Roll two dice</h2><p>The colour die picks a company and the number die moves its traveller peg up the board. Land on a slump and it drops six rows.</p></div>
-      <div><b>3</b><h2>Cash in at the close</h2><p>When a traveller reaches 20%, the market closes. Shares in the 5%, 10% and 20% rows pay £5, £10 or £20 each.</p></div>
+      <div><b>3</b><h2>Cash in at the close</h2><p>When a traveller goes beyond 20%, the market closes. Shares in the 5%, 10% and 20% rows pay £5, £10 or £20 each.</p></div>
     </section>
   </main>`;
 }
@@ -188,7 +189,7 @@ export function certificates(room: Snapshot, company: number, canTrade: boolean,
       <button class="primary buy-one" data-do="cert-buy"${disabled(!canBuy)}>Buy 1 · ${money(stock.price)}</button>
       <button class="secondary sell-one" data-do="cert-sell"${disabled(!canSell)}>Sell 1 · ${money(stock.price)}</button>
     </div>
-    <p class="small certs-hint">${canTrade ? 'Each trade costs a £2 fee. You have ' + money(you.cash) + '.'
+    <p class="small certs-hint">${canTrade ? 'Each trade costs a £' + FEE + ' fee. You have ' + money(you.cash) + '.'
       : room.phase === 'playing' ? 'You can buy and sell on your turn.' : 'Trading opens when the next round starts.'}</p>
   </section>`;
 }
@@ -209,7 +210,7 @@ const laneHead = (i: number) => `<span class="lane-head"><b>${COMPANIES[i].lette
 
 /** The flat board: works without WebGL. The traveller sits on its price peg when they share a row. */
 export function flatBoard(stocks: Stock[] | null, selected: number) {
-  const rows = Array.from({ length: TOP + 1 }, (_, r) => TOP - r);
+  const rows = Array.from({ length: LAST_ROW + 1 }, (_, r) => LAST_ROW - r);
   const rowLabel = (stop: number) => {
     const label = TRACK[stop];
     const css = isSlump(stop) ? 'slump' : label.includes('%') ? 'band' : label === 'News' ? 'news' : label === 'Bankrupt' ? 'bust' : stop === 10 ? 'par' : '';
@@ -223,9 +224,9 @@ export function flatBoard(stocks: Stock[] | null, selected: number) {
       const parent = stock ? stopOf(stock.price) : 10;
       const traveller = stock ? stock.traveller : 10;
       return `<button class="flat-col lane firm-${i}${selected === i ? ' picked' : ''}" data-do="company" data-value="${i}" tabindex="-1">
-        ${laneHead(i)}
+        ${traveller === TOP ? laneHead(i).replace('</span>', `<i class="peg traveller-peg out" data-peg="t${i}" data-stop="${TOP}"></i></span>`) : laneHead(i)}
         ${rows.map(stop => `<span class="cell${isSlump(stop) ? ' slump' : ''}${TRACK[stop].includes('%') ? ' band' : ''}${NEWS_STOPS.includes(stop) ? ' news' : ''}">
-          ${isSlump(stop) ? '<em class="arrows">↓↓</em>' : NEWS_STOPS.includes(stop) ? '<em class="c-mark"></em>' : '<em class="hole"></em>'}
+          ${isSlump(stop) ? '<em class="arrows">↓↓</em>' : NEWS_STOPS.includes(stop) ? '<em class="m-mark">M</em>' : '<em class="hole"></em>'}
           ${stop === parent ? `<i class="peg price-peg" data-peg="p${i}" data-stop="${stop}"></i>` : ''}
           ${stop === traveller ? `<i class="peg traveller-peg${stop === parent ? ' stacked' : ''}" data-peg="t${i}" data-stop="${stop}"></i>` : ''}</span>`).join('')}
         <span class="lane-foot">${stock ? '£' + stock.price : firm.letter}</span></button>`;
@@ -260,7 +261,7 @@ export function gameView(room: Snapshot, shown: Stock[], locked: boolean, pendin
         return `<button class="seat${turn ? ' current' : ''}${p.online ? '' : ' away'}" data-do="portfolio" data-value="${safe(p.id)}"
           ${turn ? 'aria-current="true"' : ''} aria-label="${safe(p.name)}${p.id === room.you ? ' (you)' : ''}, ${money(p.cash)} cash${turn ? ', their turn' : ''}">
           <span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? iconSvg(UI.robot) : safe(initials(p.name))}</span>
-          <b>${p.id === room.you ? 'You' : safe(p.name.replace(/\s*\(.*\)/, ''))}</b><small>${money(p.cash)}</small></button>`;
+          <b>${p.id === room.you ? 'You' : safe(p.name.replace(/\s*\(.*\)/, ''))}</b><small>${money(p.cash)}</small>${turn ? '<em class="turn-tag">Turn</em>' : ''}</button>`;
       }).join('')}
     </div>
     <nav class="sr-only" aria-label="Companies">${COMPANIES.map((firm, i) => `<button data-do="company" data-value="${i}"
@@ -282,13 +283,13 @@ export function gameView(room: Snapshot, shown: Stock[], locked: boolean, pendin
   </main>`;
 }
 
-export function settingsView(room: Snapshot, sound: boolean, reduced: boolean, boardMode: boolean, now: number, locked: boolean) {
+export function settingsView(room: Snapshot, sound: boolean, vibrate: boolean, reduced: boolean, boardMode: boolean, now: number, locked: boolean) {
   const active = room.players.find(p => p.id === room.turn?.player);
   const skip = room.host === room.you && active && !active.bot && active.id !== room.you && active.awaySince != null && now >= active.awaySince + GRACE_MS;
   const row = (action: string, label: string, on: boolean) =>
     `<li><span>${label}</span><button class="switch" role="switch" aria-checked="${on}" data-do="${action}" aria-label="${label}"><i></i></button></li>`;
   return `<h2 id="dialog-title">Settings</h2><ul class="settings-list">
-    ${row('sound', 'Sound', sound)}${row('motion', 'Reduced motion', reduced)}${row('view', '3D board', boardMode)}</ul>
+    ${row('sound', 'Sound', sound)}${row('vibrate', 'Vibrate on my turn', vibrate)}${row('motion', 'Reduced motion', reduced)}${row('view', '3D board', boardMode)}</ul>
     <div class="settings-buttons">
       ${button('guide', 'How to Play')}${button('copy-link', 'Copy invite link')}
       ${skip ? button('skip', 'Skip ' + safe(active!.name) + '’s turn', 'secondary', locked) : ''}
@@ -304,7 +305,7 @@ export function closeView(room: Snapshot, summary: Summary) {
   const you = summary.players.find(p => p.id === room.you);
   const change = you ? you.after - you.before : 0;
   return `<p class="kicker">Round ${summary.round}</p><h2 id="dialog-title">Market close</h2>
-    <p>${COMPANIES[summary.breakout].name} reached 20%. Shares pay out by where each traveller finished.</p>
+    <p>${COMPANIES[summary.breakout].name} went beyond 20%. Shares pay out by where each traveller finished.</p>
     <table class="close-table"><thead><tr><th scope="col">Company</th><th scope="col">Traveller</th><th scope="col">Pays</th><th scope="col">Price</th></tr></thead>
     <tbody>${summary.stocks.map((s, i) => `<tr><th scope="row">${firmBadge(i, 'tiny')} ${COMPANIES[i].name}</th>
       <td>${stopName(s.stop)}</td><td>${s.dividend ? money(s.dividend) : '–'}</td>
@@ -313,18 +314,47 @@ export function closeView(room: Snapshot, summary: Summary) {
       <p>Your net worth <strong>${money(you.before)} → ${money(you.after)}</strong> <span class="${change < 0 ? 'loss' : 'gain'}">(${signed(change)})</span></p></div>` : ''}`;
 }
 
-export function newsCard(title: string, text: string, company: number) {
-  return `<div class="news-pop firm-${company}" role="status"><span class="c-mark big" aria-hidden="true"></span>
-    <div><p class="kicker">Market news</p><h3>${safe(title)}</h3><p>${safe(text)}</p></div></div>`;
+/** The market news card everyone sees when a traveller lands on an M. Says exactly which peg moved and where to. */
+export function newsCard(room: Snapshot, hold: Hold) {
+  const { news, company } = hold;
+  const rows = news.moves.map(m => {
+    const steps = m.to - m.from;
+    const what = m.reset ? 'Traveller peg back to its price peg'
+      : m.slump ? `Traveller peg ${steps + 6 > 0 ? 'up' : 'down'} ${Math.abs(steps + 6)}, onto a slump: falls 6 more`
+      : m.jump !== undefined ? `Traveller peg lands on M at ${stopName(m.jump)} and shoots up to Market news`
+      : m.to === TOP ? 'Traveller peg goes beyond 20%: the market closes'
+      : `Traveller peg ${steps > 0 ? '▲ up' : '▼ down'} ${Math.abs(steps)} row${Math.abs(steps) === 1 ? '' : 's'}`;
+    return `<li class="${steps > 0 ? 'up' : 'down'}">${firmBadge(m.company)}<div><b>${COMPANIES[m.company].name}</b><span>${what}</span></div>
+      <small>${stopName(m.from)} → ${stopName(m.to)}</small></li>`;
+  });
+  if (news.bonus) {
+    const holders = room.players.filter(p => p.lots[news.bonus!.company] > 0);
+    rows.push(`<li class="up">${firmBadge(news.bonus.company)}<div><b>${COMPANIES[news.bonus.company].name}</b>
+      <span>Pays ${money(news.bonus.amount)} for every share held. Price pegs do not move.</span></div><small></small></li>`);
+    rows.push(...holders.map(p => `<li class="up pay"><span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? '' : safe(initials(p.name))}</span>
+      <div><b>${p.id === room.you ? 'You' : safe(p.name)}</b><span>${p.lots[news.bonus!.company]} share${p.lots[news.bonus!.company] === 1 ? '' : 's'}</span></div>
+      <small class="gain">+${money(p.lots[news.bonus!.company] * news.bonus!.amount)}</small></li>`));
+    if (!holders.length) rows.push('<li class="none"><div><span>Nobody holds any shares, so nobody is paid.</span></div></li>');
+  }
+  return `<div class="news-card firm-${company}" role="dialog" aria-labelledby="news-title">
+    <div class="news-top"><span class="news-m" aria-hidden="true">M</span><div><p class="kicker">Market news</p>
+      <p class="news-by">${COMPANIES[company].name} landed on an M</p></div>
+      <button class="news-x" data-do="news-close" aria-label="Close market news">×</button></div>
+    <h3 id="news-title">${safe(news.title)}</h3>
+    <ul class="news-moves">${rows.join('') || '<li class="none"><div><span>Nothing moves this time.</span></div></li>'}</ul>
+    <p class="news-note small">Only traveller pegs move on news. Price pegs move at the market close.</p>
+    <div class="news-foot"><span class="news-timer"><i></i></span><span class="news-left small"></span>
+      <button class="primary" data-do="news-close">Got it</button></div>
+  </div>`;
 }
 
 export const guide = `<h2 id="dialog-title">How to Play</h2><ol class="rules">
   <li><b>Get ready.</b> Six companies start at £100 (Par). Each has one more share certificate than there are players. Drag the board to turn it and pinch to zoom.</li>
-  <li><b>Trade on your turn.</b> Tap a company’s lane or its stack of certificates. Tap <i>Buy</i> on a free certificate or <i>Sell</i> on one of yours. You pay or get the board price, plus a £2 fee each trade. Greyed-out certificates show who owns them.</li>
+  <li><b>Trade on your turn.</b> Tap a company’s lane or its stack of certificates. Tap <i>Buy</i> on a free certificate or <i>Sell</i> on one of yours. You pay or get the board price, plus a £10 fee each trade. Greyed-out certificates show who owns them.</li>
   <li><b>Roll the dice.</b> Press <i>Roll dice &amp; end turn</i>. The colour die picks a company and the number die moves its traveller peg up 1 to 6 rows.</li>
-  <li><b>Slumps and news.</b> Land exactly on a slump and the traveller drops six rows. Land on a C (market news) and a headline is read out: it can move pegs up or down, send a traveller back to its price peg, or pay shareholders.</li>
-  <li><b>The close.</b> When any traveller reaches 20%, the market closes. Every share pays by where its traveller sits: £5 in a 5% row, £10 in a 10% row and £20 at 20%. Three shares on 10% pay £30.</li>
-  <li><b>Prices move.</b> Reaching 20% lifts the price peg £20; a dividend row lifts it £10. Lower than that drops it £10, or £20 if the dice never picked it. A traveller knocked below its price peg pulls the price down with it. Bankrupt wipes out the shares and the company relists at £100.</li>
+  <li><b>Slumps and news.</b> Land exactly on a slump and the traveller drops six rows. Land on an M and the traveller shoots up to the market news row, then a headline card pops up for everyone: it can move pegs up or down, send a traveller back to its price peg, or pay shareholders.</li>
+  <li><b>The close.</b> When any traveller goes beyond 20%, it lands on its company sign and the market closes. Every share pays by where its traveller sits: £5 in a 5% row, £10 in a 10% row and £20 at 20%. Three shares on 10% pay £30.</li>
+  <li><b>Prices move.</b> Going beyond 20% lifts the price peg £20; finishing on a 5%, 10% or 20% row lifts it £10. Lower than that drops it £10, or £20 if the dice never picked it. A traveller knocked below its price peg pulls the price down with it. Bankrupt wipes out the shares and the company relists at £100.</li>
   <li><b>Win.</b> Net worth is your cash plus your shares at today’s price. The richest player wins once someone reaches the target, or when the last round closes.</li>
   <li><b>Bots and public games.</b> The host can add Easy, Medium, Hard or Extreme bots in the lobby, and switch on <i>Public game</i> to list the room on the home page.</li>
 </ol>`;

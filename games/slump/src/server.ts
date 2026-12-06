@@ -92,6 +92,7 @@ function commandFrom(data: Record<string, unknown>): Command {
         cash: data.cash as number, price: data.price as number,
       };
     case 'roll': case 'skip': return { type: data.type, turn: typeof data.turn === 'string' ? data.turn : '' };
+    case 'ack-news': return { type: 'ack-news', hold: typeof data.hold === 'string' ? data.hold : '' };
     default: throw new GameError('Unknown game action.', 400);
   }
 }

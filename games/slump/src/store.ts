@@ -80,6 +80,7 @@ export class RoomStore {
     if (touch) room.updated = now;
     const timers = room.players.filter(player => !player.bot && online(player, now)).map(player => player.lastSeen + OFFLINE_MS);
     if (room.turn?.botAt != null) timers.push(room.turn.botAt);
+    if (room.hold) timers.push(room.hold.until);
     if (room.turn?.deadline != null) timers.push(room.turn.deadline);
     if (room.nextAt !== null) timers.push(room.nextAt);
     const wake = timers.length ? Math.min(...timers) : null;
@@ -202,7 +203,7 @@ export class RoomStore {
     const { code, revision, phase, settings, host, stocks, round, turn, nextAt, summary, result, sequence, match } = room;
     return {
       code, revision, now, phase, settings, host, you, stocks, round, turn, nextAt, summary, result, sequence, match, order: room.order,
-      public: room.public === true,
+      public: room.public === true, hold: room.hold ?? null,
       activity: this.history(room),
       players: room.players.map(player => ({
         id: player.id, name: player.name, cash: player.cash, lots: player.lots, ...(player.bot ? { bot: player.bot } : {}),

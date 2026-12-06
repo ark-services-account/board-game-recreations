@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { BOT_LEVELS, BOT_NAMES, CLOSE_MS, COMPANIES, DEFAULTS, FEE, GRACE_MS, MAX_SEATS, SETTINGS, TURN_TIMES, initialStocks, levelName, money, wealth } from './shared.ts';
 import { decide } from './bot.ts';
-import type { Activity, Command, News, Player, Result, Settings, Snapshot, Stock, Summary, Turn } from './shared.ts';
+import type { Activity, Command, Hold, News, Player, Result, Settings, Snapshot, Stock, Summary, Turn } from './shared.ts';
 import { drawNews, newsDeck } from './news.ts';
 import { TOP, TRACK, closingStop, dividendAt, isNews, moveTraveller, priceOf, stopOf } from './track.ts';
 
@@ -18,7 +18,7 @@ export type Room = {
   code: string; revision: number; updated: number; phase: Snapshot['phase']; settings: Settings;
   host: string; players: Seat[]; stocks: Stock[]; order: string[]; cursor: number;
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
-  result: Result | null; deck: number[]; sequence: number; match: string | null; rules?: number; public?: boolean;
+  result: Result | null; deck: number[]; sequence: number; match: string | null; rules?: number; public?: boolean; hold?: Hold | null;
 };
 
 export type Ledger = {
@@ -33,12 +33,15 @@ export const OFFLINE_MS = 16_000;
 // SLUMP_BOT_PACE (default 1) scales bot thinking time; tests set it lower so a bot round finishes quickly.
 const pace = Math.min(1, Math.max(0.05, Number(globalThis.process?.env?.SLUMP_BOT_PACE ?? 1) || 1));
 export const BOT_FIRST_MS = Math.round(4500 * pace);
+// The news card appears once the dice and pegs have finished moving, then stays up for at most 10 seconds.
+export const NEWS_REVEAL_MS = Math.round(4400 * pace);
+export const NEWS_MS = Math.round(10_000 * pace);
 export const BOT_STEP_MS = Math.round(1600 * pace);
 const botRandom: Random = max => Math.floor(Math.random() * max);
 export const online = (seat: Seat, now: number) => Boolean(seat.bot) || now < seat.lastSeen + OFFLINE_MS;
 export const awaySince = (seat: Seat, now: number) => online(seat, now) ? null : seat.lastSeen + OFFLINE_MS;
 export const expired = (seat: Seat, now: number) => !seat.bot && now >= seat.lastSeen + OFFLINE_MS + GRACE_MS;
-export const stopLabel = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop];
+export const stopLabel = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop] === 'Out' ? 'beyond 20%' : TRACK[stop];
 
 function shuffled<T>(values: T[], rng: Random) {
   const copy = [...values];
@@ -107,6 +110,15 @@ function openTurn(room: Room, now: number) {
   };
 }
 
+function releaseHold(room: Room, now: number) {
+  room.hold = null;
+  if (room.phase === 'closing' && room.nextAt !== null) room.nextAt = Math.min(room.nextAt, now + CLOSE_MS);
+  const turn = room.turn;
+  if (!turn) return;
+  if (turn.botAt != null) turn.botAt = Math.min(turn.botAt, now + Math.round(BOT_FIRST_MS / 3));
+  if (turn.deadline != null) turn.deadline = Math.min(turn.deadline, now + room.settings.seconds * 1000);
+}
+
 /** One bot action: a single trade, or the roll that ends its turn. */
 function botTurn(room: Room, now: number, changes: Changes, rng: Random) {
   const turn = room.turn!;
@@ -145,6 +157,7 @@ function start(room: Room, changes: Changes, now: number, rng: Random) {
   room.summary = null;
   room.result = null;
   room.nextAt = null;
+  room.hold = null;
   const opening = shuffled(room.players, rng).map(seat => ({ seat, roll: 1 + rng(6) }));
   opening.sort((a, b) => b.roll - a.roll);
   room.order = opening.map(({ seat }) => seat.id);
@@ -173,7 +186,7 @@ function trade(room: Room, actor: Seat, command: Extract<Command, { type: 'trade
   const cash = side === 'buy' ? -gross : gross;
   if (lots > stock.supply) throw new GameError('There are not enough certificates left to buy.');
   if (actor.lots[company] + lots < 0) throw new GameError('You do not own that many certificates.');
-  if (actor.cash + cash - FEE < 0) throw new GameError('You do not have enough cash, including the £2 fee.');
+  if (actor.cash + cash - FEE < 0) throw new GameError('You do not have enough cash, including the £' + FEE + ' fee.');
   stock.supply -= lots;
   actor.lots[company] += lots;
   actor.cash += cash - FEE;
@@ -236,7 +249,7 @@ function settle(room: Room, breakout: number, now: number, changes: Changes, mov
   const bust = stocks.flatMap((s, i) => s.bankrupt ? [COMPANIES[i].name] : []);
   log(room, changes, {
     type: 'close', move, summary,
-    text: COMPANIES[breakout].name + ' reached 20%, so the market closes' +
+    text: COMPANIES[breakout].name + ' went beyond 20%, so the market closes' +
       (bust.length ? ' · ' + bust.join(', ') + ' went bankrupt and relist at £100' : '') + '.',
   });
   const highest = Math.max(...players.map(player => player.after));
@@ -259,7 +272,7 @@ function endTurn(room: Room, now: number, rng: Random, changes: Changes, move: s
   const die = 1 + rng(6);
   const stock = room.stocks[company];
   const from = stock.traveller;
-  const { to, slump } = moveTraveller(from, die);
+  const { to, slump, jump } = moveTraveller(from, die);
   stock.traveller = to;
   stock.moved = true;
   let news: News | undefined;
@@ -267,21 +280,30 @@ function endTurn(room: Room, now: number, rng: Random, changes: Changes, move: s
     if (!room.deck.length) room.deck = shuffled(newsDeck(), rng);
     news = drawNews(room.deck.shift()!, company, room.stocks, rng);
     payBonus(room, news, move, changes);
+    room.hold = { id: randomUUID(), company, news, shownAt: now + NEWS_REVEAL_MS, until: now + NEWS_REVEAL_MS + NEWS_MS, acked: [] };
   }
-  const roll = { company, die, from, to, slump, ...(news ? { news } : {}) };
+  const roll = { company, die, from, to, slump, ...(jump !== undefined ? { landed: jump } : {}), ...(news ? { news } : {}) };
   log(room, changes, {
     type: 'roll', move, player: actor.id, roll,
     text: actor.name + ' rolled ' + COMPANIES[company].name + ' and a ' + die + ' · ' +
-      (slump ? 'landed on a slump and dropped to ' : 'moved to ') + stopLabel(to) +
+      (slump ? 'landed on a slump and dropped to ' : jump !== undefined ? 'landed on M at ' + stopLabel(jump) + ' and shot up to the market news row'
+        : to === TOP ? 'went beyond 20%' : 'moved to ' + stopLabel(to)) +
       (news ? ' · News: ' + news.title + '. ' + news.text : '') + reason,
   });
   room.cursor++;
   const top = room.stocks[company].traveller === TOP ? company : room.stocks.findIndex(s => s.traveller === TOP);
-  if (top >= 0) settle(room, top, now, changes, move);
-  else openTurn(room, now);
+  if (top >= 0) {
+    settle(room, top, now, changes, move);
+    if (room.hold && room.phase === 'closing') room.nextAt = room.hold.until + CLOSE_MS;
+  } else openTurn(room, room.hold?.until ?? now);
 }
 
 export function advance(room: Room, now: number, changes: Changes, rng: Random = randomInt) {
+  if (room.hold && room.hold.until <= now) {
+    releaseHold(room, now);
+    return true;
+  }
+  if (room.hold) return false;
   if (room.phase === 'playing' && room.turn?.botAt != null && room.turn.botAt <= now) {
     botTurn(room, now, changes, rng);
     return true;
@@ -310,7 +332,7 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     log(room, changes, { type: 'host', player: actor.id, text: actor.name + ' took over as host.' });
     return;
   }
-  if (command.type !== 'roll' && command.type !== 'trade') {
+  if (command.type !== 'roll' && command.type !== 'trade' && command.type !== 'ack-news') {
     if (room.host !== actor.id) throw new GameError('Only the host can do that.', 403);
   }
   if (command.type === 'add-bot' || command.type === 'remove-bot' || command.type === 'visibility') {
@@ -340,6 +362,13 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     }
     return;
   }
+  if (command.type === 'ack-news') {
+    const hold = room.hold;
+    if (!hold || hold.id !== command.hold) return;
+    if (!hold.acked.includes(actor.id)) hold.acked.push(actor.id);
+    if (room.players.every(player => player.bot || hold.acked.includes(player.id))) releaseHold(room, now);
+    return;
+  }
   if (!('turn' in command) || room.phase !== 'playing' || room.turn?.id !== command.turn) {
     throw new GameError('That turn has ended. The board has been updated.');
   }
@@ -349,6 +378,7 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     endTurn(room, now, rng, changes, room.turn.id, ' · disconnected player skipped');
     return;
   }
+  if (room.hold) throw new GameError('Wait for the market news to finish.');
   if (room.turn.player !== actor.id) throw new GameError('Wait for your turn.');
   if (command.type === 'trade') trade(room, actor, command, move, changes);
   else if (command.type === 'roll') endTurn(room, now, rng, changes, room.turn.id, '');

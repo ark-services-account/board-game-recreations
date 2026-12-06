@@ -7,7 +7,6 @@ import './style.css';
 const root = document.querySelector<HTMLElement>('#app')!;
 const dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 const overlay = document.querySelector<HTMLElement>('#overlay')!;
-const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const invite = new URL(location.href).searchParams.get('room') ?? '';
 function getPreference(key: string) {
   try { return localStorage.getItem('mf-' + key); } catch { return null; }
@@ -43,7 +42,16 @@ let shown: Stock[] | null = null;
 let audio: AudioContext | undefined;
 let dialogOpener: string | undefined;
 let sound = getPreference('sound') !== 'off';
-let reduced = getPreference('motion') === null ? reducedQuery.matches : getPreference('motion') === 'low';
+// Animations are on unless the player switches them off in the game's settings (the phone's own setting is ignored on purpose).
+let reduced = getPreference('motion') === 'low';
+let vibrate = getPreference('vibrate') !== 'off';
+let newsShown = '';
+let newsRevealAt = 0;
+let newsTimer = 0;
+const newsClosed = new Set<string>();
+let pendingSummary: Summary | null = null;
+const DICE_MS = 2400;
+const DICE_HITS = [0.3, 0.52, 0.68, 0.8];
 let boardMode = getPreference('board') !== 'flat';
 let board: ReturnType<typeof mountBoard> | undefined;
 let boardDemo = false;
@@ -95,12 +103,12 @@ function renderMessage() {
   }
 }
 
-function bell(event: 'trade' | 'roll' | 'close' | 'turn') {
+function bell(event: 'trade' | 'roll' | 'close' | 'turn' | 'clack' | 'news') {
   if (!sound) return;
   try {
     audio ??= new AudioContext();
     if (audio.state !== 'running') return;
-    const chords = { trade: [523, 784], roll: [196, 247, 294, 247], close: [392, 494, 587, 784], turn: [659, 880, 1047] };
+    const chords = { trade: [523, 784], roll: [196, 247, 294, 247], close: [392, 494, 587, 784], turn: [659, 880, 1047], clack: [1400, 900], news: [784, 988, 1175, 1568] };
     chords[event].forEach((frequency, index) => {
       const tone = audio!.createOscillator();
       const volume = audio!.createGain();
@@ -165,7 +173,7 @@ function render() {
   const playing = Boolean(state && state.phase !== 'lobby');
   document.documentElement.classList.toggle('in-game', playing);
   root.innerHTML = playing
-    ? gameView(state!, shown ?? state!.stocks, locked() || rollUntil > Date.now(), sending, serverNow(), boardMode, selected, connected)
+    ? gameView(state!, shown ?? state!.stocks, locked() || rollUntil > Date.now() || Boolean(state!.hold), sending, serverNow(), boardMode, selected, connected)
     : header(code, connected, sound, reduced) + (state === null
       ? landing(mode, codeInput, nameInput, entryBusy, boardMode, publicRooms)
       : lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow()));
@@ -230,7 +238,7 @@ function updateClock() {
 }
 
 function tradeReady() {
-  return Boolean(room?.turn && room.turn.player === room.you && !locked() && rollUntil <= Date.now() &&
+  return Boolean(room?.turn && room.turn.player === room.you && !locked() && !room.hold && rollUntil <= Date.now() &&
     (room.turn.deadline === null || room.turn.deadline > serverNow()));
 }
 
@@ -257,7 +265,7 @@ function showDialog(contents: string, controls?: string, content = '') {
 
 function showSettings() {
   if (!room) return;
-  showDialog(settingsView(room, sound, reduced, boardMode, serverNow(), locked()), undefined, 'settings');
+  showDialog(settingsView(room, sound, vibrate, reduced, boardMode, serverNow(), locked()), undefined, 'settings');
 }
 
 function confirmLeave() {
@@ -313,12 +321,9 @@ function announceTurn() {
   const player = room.players.find(p => p.id === room!.turn!.player);
   if (!player) return;
   if (player.id === room.you) {
-    banner(`<p class="kicker">Your turn</p><h2>Your turn, ${safe(player.name)}</h2><p>Buy or sell any shares before you roll.</p>`, 5000, 'turn mine');
-    try { navigator.vibrate?.([220, 120, 220]); } catch { /* Not every browser can vibrate. */ }
+    if (vibrate) try { navigator.vibrate?.([220, 120, 220]); } catch { /* Not every browser can vibrate. */ }
     bell('turn');
     if (document.hidden) document.title = '● Your turn · ' + GAME_NAME;
-  } else {
-    banner(`<h2>${safe(player.name)}’s turn</h2>`, 3000, 'turn');
   }
 }
 
@@ -354,10 +359,14 @@ function playRoll(roll: Roll, before: Snapshot) {
   if (!room) return;
   bell('roll');
   let duration = 0;
-  if (boardMode && board) duration = board.play(roll, before.stocks, room.stocks, reduced);
-  else if (!reduced) {
+  let newsAt = 0;
+  if (boardMode && board) {
+    ({ duration, newsAt } = board.play(roll, before.stocks, room.stocks, reduced));
+    if (!reduced) for (const hit of DICE_HITS) window.setTimeout(() => bell('clack'), hit * DICE_MS);
+  } else if (!reduced) {
     shown = before.stocks;
     duration = cssDice(roll) + 200;
+    newsAt = duration;
     const match = room.match;
     window.setTimeout(() => {
       shown = null;
@@ -365,13 +374,73 @@ function playRoll(roll: Roll, before: Snapshot) {
     }, duration);
   }
   rollUntil = Date.now() + duration;
-  if (roll.news) {
-    const news = roll.news;
-    window.setTimeout(() => banner(newsCard(news.title, news.text, roll.company), 4500, 'news'),
-      Math.max(0, duration - (news.moves.length ? 1600 : 200)));
-  }
+  if (roll.news) newsRevealAt = Date.now() + newsAt;
   window.setTimeout(() => render(), duration + 20);
 }
+
+/** Shows "+£30" or "−£102" rising from a player's icon when their cash changes. */
+function floatCash(changes: (readonly [string, number])[]) {
+  for (const [id, delta] of changes) {
+    const seat = root.querySelector<HTMLElement>('.seat[data-value="' + CSS.escape(id) + '"]');
+    if (!seat) continue;
+    const box = seat.getBoundingClientRect();
+    const tag = document.createElement('div');
+    tag.className = 'cash-float ' + (delta > 0 ? 'up' : 'down');
+    tag.textContent = (delta > 0 ? '+' : '−') + '£' + Math.abs(delta).toLocaleString('en-GB');
+    tag.style.setProperty('--x', box.left + box.width / 2 + 'px');
+    tag.style.setProperty('--y', box.bottom + 'px');
+    document.body.append(tag);
+    window.setTimeout(() => tag.remove(), 1900);
+  }
+}
+
+/** Keeps the market news card in step with the server's pause: shown once the dice and pegs have moved, gone when closed or time is up. */
+function syncNews() {
+  const layer = document.querySelector<HTMLElement>('#news-layer')!;
+  const hold = room?.hold;
+  if (!hold || newsClosed.has(hold.id) || hold.acked.includes(room!.you)) {
+    if (layer.firstChild) {
+      layer.querySelector('.news-card')?.classList.add('gone');
+      window.setTimeout(() => { if (!room?.hold || newsClosed.has(newsShown)) layer.replaceChildren(); }, reduced ? 0 : 350);
+    }
+    window.clearTimeout(newsTimer);
+    if (!hold) newsShown = '';
+    return;
+  }
+  if (newsShown === hold.id) return updateNewsCountdown();
+  const at = newsRevealAt > Date.now() ? newsRevealAt - Date.now() : Math.max(0, hold.shownAt - serverNow());
+  newsShown = hold.id;
+  window.clearTimeout(newsTimer);
+  newsTimer = window.setTimeout(() => {
+    if (!room?.hold || room.hold.id !== hold.id || newsClosed.has(hold.id)) return;
+    layer.innerHTML = newsCard(room, room.hold);
+    bell('news');
+    if (vibrate) try { navigator.vibrate?.(60); } catch { /* optional */ }
+    layer.querySelector<HTMLElement>('[data-do="news-close"]')?.focus({ preventScroll: true });
+    updateNewsCountdown();
+  }, at);
+}
+
+function updateNewsCountdown() {
+  const hold = room?.hold;
+  const bar = document.querySelector<HTMLElement>('#news-layer .news-timer i');
+  const left = document.querySelector<HTMLElement>('#news-layer .news-left');
+  if (!hold || !bar) return;
+  const total = Math.max(1, hold.until - hold.shownAt);
+  const remaining = Math.max(0, hold.until - serverNow());
+  bar.style.setProperty('--left', String(Math.min(1, remaining / total)));
+  const waiting = room!.players.filter(p => !p.bot && !hold.acked.includes(p.id)).length;
+  if (left) left.textContent = Math.ceil(remaining / 1000) + 's · waiting for ' + waiting + ' player' + (waiting === 1 ? '' : 's');
+}
+
+document.querySelector('#news-layer')!.addEventListener('click', event => {
+  const close = (event.target as HTMLElement).closest('[data-do="news-close"]');
+  const hold = room?.hold;
+  if (!close || !hold) return;
+  newsClosed.add(hold.id);
+  syncNews();
+  void api<Snapshot>(endpoint('act'), { id: crypto.randomUUID(), type: 'ack-news', hold: hold.id }).then(accept).catch(() => { /* the timer releases it anyway */ });
+});
 
 function accept(snapshot: Snapshot, fromStream = false) {
   if (snapshot.code !== code || (room && snapshot.revision < room.revision)) return;
@@ -406,9 +475,11 @@ function accept(snapshot: Snapshot, fromStream = false) {
     (before?.summary?.round !== room.summary.round || before.match !== room.match);
   if (before?.revision !== room.revision || connected !== wasConnected) render();
   const wait = Math.max(0, rollUntil - Date.now());
-  if (close && room.summary) {
-    const summary = room.summary;
+  if (close && room.summary) pendingSummary = room.summary;
+  if (pendingSummary && !room.hold) {
+    const summary = pendingSummary;
     const match = room.match;
+    pendingSummary = null;
     window.setTimeout(() => {
       if (room?.match !== match || room.summary?.round !== summary.round) return;
       bell('close');
@@ -416,6 +487,12 @@ function accept(snapshot: Snapshot, fromStream = false) {
       summaryView(summary);
     }, wait);
   }
+  if (before && before.match === room.match && room.phase !== 'lobby') {
+    const changes = room.players.map(p => [p.id, p.cash - (before.players.find(q => q.id === p.id)?.cash ?? p.cash)] as const)
+      .filter(([, delta]) => delta !== 0);
+    if (changes.length) window.setTimeout(() => floatCash(changes), wait);
+  }
+  syncNews();
   if (room.turn && room.turn.id !== announcedTurn) {
     const turn = room.turn.id;
     window.setTimeout(() => { if (room?.turn?.id === turn) announceTurn(); }, wait + (roll ? 300 : 0));
@@ -602,6 +679,12 @@ async function perform(target: HTMLButtonElement, event: Event) {
   if (action === 'home' || action === 'leave') return confirmLeave();
   if (action === 'leave-confirm') return leave();
   if (action === 'guide') return showDialog(guide, undefined, 'guide');
+  if (action === 'vibrate') {
+    vibrate = !vibrate;
+    preference('vibrate', vibrate ? 'on' : 'off');
+    if (vibrate) try { navigator.vibrate?.(120); } catch { /* optional */ }
+    if (dialog.dataset.content === 'settings') showSettings();
+  }
   if (action === 'sound') {
     sound = !sound;
     preference('sound', sound ? 'on' : 'off');
@@ -718,9 +801,7 @@ dialog.addEventListener('close', () => {
 window.addEventListener('offline', () => { if (code) disconnect(); });
 window.addEventListener('online', () => { if (code) openStream(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = GAME_NAME; });
-reducedQuery.addEventListener('change', () => {
-  if (getPreference('motion') === null) { reduced = reducedQuery.matches; render(); }
-});
+
 
 setInterval(() => {
   if (connected && Date.now() - lastSignal > 13_000) {
@@ -740,6 +821,7 @@ setInterval(() => {
     if (room) render();
   }
   updateClock();
+  updateNewsCountdown();
 }, 300);
 
 setInterval(() => {

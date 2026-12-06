@@ -476,3 +476,60 @@ html:not(.in-game) #overlay { top: 70px; }
   .avatars .seat b { font-size: .64rem; max-width: 54px; }
   .avatars .seat small { font-size: .6rem; }
 }
+
+/* Whose turn: a bold ring, a TURN tag and a glow (no movement, so nothing jitters). */
+.avatars .seat .face { animation: none; }
+.seat.current .face { animation: none; }
+.avatars .seat.current { background: #fff6d6; transform: none; box-shadow: 0 0 0 3px #f2c230, 0 0 0 6px var(--red), 0 0 22px 6px #f2c230aa; }
+.avatars .seat { position: relative; overflow: visible; }
+.turn-tag { position: absolute; top: -9px; left: 50%; translate: -50% 0; background: var(--red); color: #fff; font: 800 .58rem system-ui; letter-spacing: .08em;
+  text-transform: uppercase; padding: 2px 7px; border-radius: 8px; font-style: normal; box-shadow: 0 2px 6px #0004; }
+.avatars { padding-top: 12px; }
+.turn-pill.mine { animation: none; box-shadow: 0 0 0 3px #b3261e44, 0 3px 10px #0004; }
+
+/* Market news spots */
+.m-mark { font: 900 calc(var(--row, 16px) * .8) Georgia, serif; font-style: normal; line-height: 1; }
+.game-screen.flat .m-mark { font-size: .7rem; }
+
+/* Market news card */
+#news-layer { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; pointer-events: none; padding: 16px; }
+#news-layer:empty { display: none; }
+#news-layer::before { content: ""; position: absolute; inset: 0; background: #0b1d1499; animation: fade .3s both; }
+.news-card { position: relative; pointer-events: auto; width: min(440px, 100%); max-height: 86dvh; overflow: auto; background: #fffdf4; border-radius: 18px;
+  border: 3px solid #f2c230; box-shadow: 0 24px 60px #0008; padding: 16px 16px 14px; animation: deal-news .75s cubic-bezier(.2, 1.15, .3, 1) both; }
+.news-card.gone { animation: news-out .3s ease-in both; }
+@keyframes deal-news { 0% { transform: translate(34vw, -38vh) rotate(28deg) rotateX(70deg) scale(.15); opacity: 0; }
+  55% { transform: translate(0, 0) rotate(-3deg) scale(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes news-out { to { transform: translateY(30px) scale(.9); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+.news-top { display: flex; gap: 10px; align-items: center; }
+.news-m { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--green); color: #f2c230; font: 900 1.8rem Georgia, serif; flex: 0 0 auto; }
+.news-by { font-size: .82rem; color: var(--muted); }
+.news-x { margin-left: auto; width: 44px; height: 44px; border: 0; background: transparent; font: 700 1.6rem system-ui; color: var(--ink); align-self: flex-start; }
+.news-card h3 { font: 700 1.35rem/1.2 var(--serif); color: var(--green); margin: 10px 0 8px; }
+.news-moves { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.news-moves li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #f6efdc; border-left: 5px solid var(--gain); }
+.news-moves li.down { border-left-color: var(--red); }
+.news-moves li.none { grid-template-columns: 1fr; border-left-color: var(--line); }
+.news-moves .badge { width: 34px; height: 34px; }
+.news-moves .face { width: 30px; height: 30px; font-size: .7rem; }
+.news-moves div { display: grid; }
+.news-moves b { font-size: .95rem; }
+.news-moves span { font-size: .85rem; }
+.news-moves small { font: 700 .78rem var(--mono); white-space: nowrap; }
+.news-note { margin: 8px 0 4px; }
+.news-foot { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; margin-top: 6px; }
+.news-timer { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #e6dcc4; overflow: hidden; }
+.news-timer i { display: block; height: 100%; width: calc(var(--left, 1) * 100%); background: var(--brass); transition: width .3s linear; }
+.news-foot .primary { min-height: 46px; padding-inline: 22px; }
+
+/* Cash changes float up from a player's icon */
+.cash-float { position: fixed; z-index: 26; left: var(--x); top: var(--y); translate: -50% 0; font: 800 1rem var(--mono); padding: 2px 8px; border-radius: 10px;
+  pointer-events: none; animation: cash-rise 1.8s ease-out both; box-shadow: 0 3px 10px #0004; }
+.cash-float.up { background: #e3f6e9; color: var(--gain); }
+.cash-float.down { background: #fde6e4; color: var(--red); }
+@keyframes cash-rise { 0% { transform: translateY(6px) scale(.7); opacity: 0; } 15% { transform: none; opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+.reduced ~ #news-layer .news-card, .reduced ~ #news-layer::before { animation: none; }
+
+.flat-board .lane-head { position: relative; }
+.flat-board .traveller-peg.out { top: 2px; z-index: 4; }

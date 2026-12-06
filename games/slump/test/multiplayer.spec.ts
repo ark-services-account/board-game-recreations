@@ -218,7 +218,8 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     const ids = (await Promise.all(contexts.map(ctx => state(ctx, base, code)))).map(room => room.you);
     const opener = ids.indexOf(first.turn!.player);
     const actor = pages[opener];
-    await expect(actor.locator('.banner.turn.mine')).toContainText('Buy or sell any shares before you roll');
+    await expect(actor.locator('.banner')).toHaveCount(0);
+    for (const page of pages) await expect(page.locator('.seat.current .turn-tag')).toHaveText('Turn');
     await host.waitForTimeout(1500);
     await shot(host, 'desktop-board');
     await shot(second, 'flat-board');
@@ -252,7 +253,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await actor.waitForTimeout(500);
     await shot(actor, 'certificates-after-buying');
     await dismiss(actor);
-    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£396');
+    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£380');
     await match(pages, contexts, base, code, 'playing');
     for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
     const watcher = pages[(opener + 1) % 3];
@@ -281,7 +282,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await actor.getByRole('dialog').getByRole('button', { name: /^Sell certificate/ }).first().click();
     await expect(actor.getByRole('dialog').locator('.cert.mine')).toHaveCount(1);
     await dismiss(actor);
-    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£494');
+    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£470');
     await match(pages, contexts, base, code, 'playing');
 
     await actor.getByRole('button', { name: 'Roll dice & end turn' }).click();
@@ -290,6 +291,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await shot(host, 'dice');
     for (const page of [host, phone]) await setSwitch(page, 'Reduced motion', true);
 
+    let sawNews = false;
     for (let round = 1; round <= 2; round++) {
       for (let turn = 0; turn < 150; turn++) {
         const current = await state(contexts[0], base, code);
@@ -297,11 +299,24 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
         if (current.phase !== 'playing') break;
         if (round === 2 && turn === 0) expect(current.turn?.player).not.toBe(first.turn?.player);
         const mover = pages[ids.indexOf(current.turn!.player)];
+        if (current.hold) {
+          // Everyone closes the market news card; play carries on once all three have.
+          for (const page of pages) {
+            const card = page.locator('#news-layer .news-card');
+            await expect(card).toBeVisible({ timeout: 6000 });
+            await expect(card.locator('.news-moves li').first()).toBeVisible();
+            if (!sawNews) { sawNews = true; await shot(page, 'news-card'); }
+            await card.getByRole('button', { name: 'Got it' }).click();
+          }
+          await expect.poll(async () => (await state(contexts[0], base, code)).hold).toBeNull();
+        }
         const roll = mover.getByRole('button', { name: 'Roll dice & end turn' });
         await expect(roll).toBeEnabled({ timeout: 8000 });
         await roll.click();
         await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(current.turn!.id);
       }
+      const held = await state(contexts[0], base, code);
+      if (held.hold) for (const page of pages) await page.locator('#news-layer').getByRole('button', { name: 'Got it' }).click();
       const settled = await match(pages, contexts, base, code, round === 1 ? 'closing' : 'finished');
       expect(settled[0].summary?.round).toBe(round);
       expect(settled[0].stocks.every(stock => stock.traveller === stock.price / 10 && !stock.moved)).toBe(true);
@@ -398,7 +413,7 @@ test('two independent browser sessions see the same production trade', async ({ 
     for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
     const final = await match(pages, contexts, base!, code, 'playing');
     expect(final[0].stocks[0].supply).toBe(2);
-    expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(498);
+    expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(490);
   } finally {
     await Promise.all(contexts.map(ctx => ctx.close()));
   }

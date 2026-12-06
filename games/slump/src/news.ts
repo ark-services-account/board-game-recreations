@@ -182,16 +182,17 @@ export function drawNews(index: number, company: number, stocks: Stock[], rng: (
       const to = stopOf(stock.price);
       if (to === from) return;
       stock.traveller = to;
-      news.moves.push({ company: i, from, to, slump: false });
-      parts.push(COMPANIES[i].name + ' back to its price peg');
+      news.moves.push({ company: i, from, to, slump: false, reset: true });
+      parts.push(COMPANIES[i].name + ': traveller peg back to its price peg');
       return;
     }
     if (!steps[i]) return;
-    const { to, slump } = moveTraveller(from, steps[i]);
+    const { to, slump, jump } = moveTraveller(from, steps[i]);
     stock.traveller = to;
-    news.moves.push({ company: i, from, to, slump });
-    parts.push(COMPANIES[i].name + (steps[i] > 0 ? ' up ' : ' down ') + rows(steps[i]) + (slump ? ', onto a slump' : ''));
+    news.moves.push({ company: i, from, to, slump, ...(jump !== undefined ? { jump } : {}) });
+    parts.push(COMPANIES[i].name + ': traveller peg ' + (steps[i] > 0 ? 'up ' : 'down ') + rows(steps[i]) +
+      (slump ? ', hit a slump and fell 6 more' : jump !== undefined ? ', landed on an M and shot up to the market news row' : ''));
   });
-  news.text = parts.length ? parts.join(' · ') + '.' : 'No pegs move.';
+  news.text = parts.length ? parts.join('; ') + '.' : 'No pegs move.';
   return news;
 }

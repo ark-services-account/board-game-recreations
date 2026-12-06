@@ -46,7 +46,7 @@ test('duplicate order, roll versus deadline, settlement and restart have transac
     const revision = read().revision;
     store.command(a.code, a.token, 'one-order', buy, NOW + 2);
     assert.equal(read().revision, revision);
-    assert.equal(read().players[0].cash, 398);
+    assert.equal(read().players[0].cash, 390);
     assert.throws(() => store.command(a.code, a.token, 'one-order', { ...buy, quantity: 2 }, NOW + 2), /already used/);
     const expectDeck = read().deck;
     store.close();

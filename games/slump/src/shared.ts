@@ -29,7 +29,7 @@ export const levelName = (level: BotLevel) => level[0].toUpperCase() + level.sli
 
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const MAX_SEATS = 8;
-export const FEE = 2;
+export const FEE = 10;
 export const GRACE_MS = 60_000;
 export const CLOSE_MS = 12_000;
 export const DEFAULTS = { cash: 500, target: 1000, rounds: 12, seconds: 0 };
@@ -41,8 +41,11 @@ export type Stock = { price: number; traveller: number; moved: boolean; supply: 
 export type Player = { id: string; name: string; cash: number; lots: number[]; bot?: BotLevel };
 export type PublicPlayer = Player & { wealth: number; online: boolean; awaySince: number | null };
 export type Turn = { id: string; player: string; deadline: number | null; botAt?: number; botSteps?: number };
-export type News = { card: number; title: string; text: string; moves: { company: number; from: number; to: number; slump: boolean }[]; bonus?: { company: number; amount: number } };
-export type Roll = { company: number; die: number; from: number; to: number; slump: boolean; news?: News };
+export type News = { card: number; title: string; text: string; moves: { company: number; from: number; to: number; slump: boolean; reset?: boolean; jump?: number }[]; bonus?: { company: number; amount: number } };
+/** `landed` is set when the traveller landed on an M lower down and shot up to the market news row (`to`). */
+export type Roll = { company: number; die: number; from: number; to: number; slump: boolean; landed?: number; news?: News };
+/** A market news card everyone is reading. Play waits until every human has closed it or `until` passes. */
+export type Hold = { id: string; company: number; news: News; shownAt: number; until: number; acked: string[] };
 export type Result = { winners: string[]; reason: 'target' | 'rounds'; wealth: number; rounds: number };
 export type Summary = {
   round: number; breakout: number;
@@ -57,7 +60,7 @@ export type Activity = {
 export type Snapshot = {
   code: string; revision: number; now: number; phase: 'lobby' | 'playing' | 'closing' | 'finished';
   settings: Settings; host: string; you: string; players: PublicPlayer[]; stocks: Stock[];
-  order: string[]; public: boolean;
+  order: string[]; public: boolean; hold: Hold | null;
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
   result: Result | null; activity: Activity[]; sequence: number; match: string | null;
 };
@@ -69,6 +72,7 @@ export type Command =
   | { type: 'remove-bot'; seat: string; revision: number }
   | { type: 'visibility'; public: boolean; revision: number }
   | { type: 'roll' | 'skip'; turn: string }
+  | { type: 'ack-news'; hold: string }
   | { type: 'trade'; turn: string; company: number; side: 'buy' | 'sell'; quantity: number; cash: number; price: number };
 
 export const normaliseCode = (value: string) => value.toUpperCase().replace(/[\s-]/g, '');
