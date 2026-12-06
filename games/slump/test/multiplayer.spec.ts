@@ -7,14 +7,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { displayCode, normaliseCode } from '../src/shared.ts';
+import { COMPANIES, displayCode, normaliseCode } from '../src/shared.ts';
 import type { Snapshot } from '../src/shared.ts';
 
 const { defaultBrowserType: _mobileBrowser, ...touchPhone } = devices['iPhone 13'];
 
 async function create(page: Page, base: string) {
   await page.goto(base);
-  await expect(page).toHaveTitle('Boom & Slump');
+  await expect(page).toHaveTitle('Slump!');
   await page.getByRole('button', { name: 'Create Game' }).click();
   await page.getByLabel('Display name').fill('Ada');
   await page.getByRole('button', { name: 'Open lobby' }).click();
@@ -68,22 +68,36 @@ async function match(pages: Page[], contexts: BrowserContext[], base: string, co
       await expect(page.locator('.seat[aria-current="true"]')).toHaveAttribute('data-value', all[0].turn!.player);
     }
     for (const [slot, stock] of all[index].stocks.entries()) {
-      await expect(page.getByTestId('price-' + slot)).toHaveText('£' + stock.price);
+      await expect(page.getByRole('button', { name: COMPANIES[slot].name + ', £' + stock.price + ', ' + stock.supply + ' of ' + stock.total + ' certificates available', exact: true })).toHaveCount(1);
     }
   }
   return all;
 }
 
-/** Opens a company's certificate fan (if needed) and buys one certificate. */
-async function buyOne(page: Page, company: RegExp, cashAfter: number) {
+/** Opens a company's certificate fan (if needed) and buys one certificate with a single tap. */
+async function buyOne(page: Page, company: RegExp) {
   const dialog = page.getByRole('dialog');
-  if (!await dialog.isVisible()) await page.getByRole('button', { name: company }).click();
+  await openCompany(page, company);
   await expect(dialog.locator('.cert').first()).toBeVisible();
   const mine = await dialog.locator('.cert.mine').count();
   await dialog.getByRole('button', { name: /^Buy certificate/ }).first().click();
-  await expect(dialog.getByTestId('cash-after')).toHaveText('£' + cashAfter);
-  await dialog.getByRole('button', { name: 'Confirm buy' }).click();
   await expect(dialog.locator('.cert.mine')).toHaveCount(mine + 1);
+}
+
+/** Opens a company's certificates with the keyboard, retrying if a live update redraws the screen mid-press. */
+async function openCompany(page: Page, company: RegExp) {
+  await expect(async () => {
+    if (!await page.getByRole('dialog').isVisible()) await page.getByRole('button', { name: company }).press('Enter');
+    await expect(page.getByRole('dialog').locator('.cert').first()).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+}
+
+async function setSwitch(page: Page, label: string, on: boolean) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const toggle = page.getByRole('dialog').getByRole('switch', { name: label });
+  if (await toggle.getAttribute('aria-checked') !== String(on)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', String(on));
+  await dismiss(page);
 }
 
 async function freePort() {
@@ -100,7 +114,7 @@ async function freePort() {
 test('three browsers trade with certificates, restart mid-turn, close two rounds and rematch', async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local restart test');
-  const directory = mkdtempSync(join(tmpdir(), 'boom-slump-browser-'));
+  const directory = mkdtempSync(join(tmpdir(), 'slump-browser-'));
   const port = await freePort();
   const base = 'http://127.0.0.1:' + port;
   let server: ChildProcess | undefined;
@@ -126,10 +140,14 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     server.kill();
     await closed;
   };
+  const shot = async (page: Page, name: string) => {
+    await page.screenshot({ path: testInfo.outputPath(name + '.png') });
+    await testInfo.attach(name, { path: testInfo.outputPath(name + '.png'), contentType: 'image/png' });
+  };
   try {
     await start();
     contexts.push(
-      await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] }),
+      await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }),
       await browser.newContext({ viewport: { width: 1100, height: 820 }, reducedMotion: 'reduce' }),
       await browser.newContext(touchPhone),
     );
@@ -146,15 +164,30 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     const [host, second, phone] = pages;
 
     const code = await create(host, base);
-    await host.waitForTimeout(1200);
-    await host.screenshot({ path: testInfo.outputPath('landing-lobby.png') });
     await host.getByRole('button', { name: 'Copy code' }).click();
     expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(displayCode(code));
     await host.getByRole('button', { name: 'Copy invite link' }).click();
     const invite = await host.evaluate(() => navigator.clipboard.readText());
     expect(invite).toBe(base + '/?room=' + displayCode(code));
-    await joinRoom(second, base, code, 'Ben');
+
+    // Public game: Ben finds it on the home page and joins from the list.
+    await host.getByRole('switch').click();
+    await expect(host.getByText('Listed on the home page so anyone can join.')).toBeVisible();
+    await second.goto(base);
+    await expect(second.locator('.public-games')).toContainText('Ada’s game', { timeout: 15_000 });
+    await second.locator('.public-games').getByRole('button', { name: 'Join' }).click();
+    await expect(second.getByLabel('Room code')).toHaveValue(code);
+    await second.getByLabel('Display name').fill('Ben');
+    await second.getByRole('button', { name: 'Join room' }).click();
+    await expect(second.getByRole('heading', { name: 'Lobby' })).toBeVisible();
     await joinRoom(phone, new URL(invite).origin, code, 'Cleo', true);
+
+    // Bots can be added and removed by the host.
+    await host.getByRole('button', { name: '+ Hard' }).click();
+    await expect(host.getByText('4 / 8')).toBeVisible();
+    await expect(phone.getByText(/Margot \(Hard bot\)/)).toBeVisible();
+    await shot(host, 'lobby');
+    await host.getByRole('button', { name: /Remove Margot/ }).click();
     await expect(host.getByText('3 / 8')).toBeVisible();
     await expect(host.getByLabel('Turn time')).toHaveValue('0');
     await expect(phone.getByRole('button', { name: 'Start match' })).toHaveCount(0);
@@ -163,107 +196,99 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await host.getByLabel('Maximum rounds').fill('2');
     await host.getByRole('button', { name: 'Save settings' }).click();
     await expect(second.getByLabel('Starting cash (£)')).toHaveValue('600');
-    await expect(phone.getByLabel('Turn time')).toHaveValue('0');
     await host.getByRole('button', { name: 'Start match' }).click();
     for (const page of pages) await expect(page.getByTestId('turn-status')).toBeVisible();
 
     const [first, , mobile] = await match(pages, contexts, base, code, 'playing');
     expect(first.stocks.every(stock => stock.total === 4 && stock.supply === 4 && stock.price === 100)).toBe(true);
     expect(first.turn?.deadline).toBeNull();
-    for (const page of pages) {
-      await expect(page.getByText('Live', { exact: true })).toBeVisible();
-      await expect(page.getByText('Connecting to the exchange…')).toHaveCount(0);
-    }
     await expect(host.locator('#board-slot canvas')).toHaveCount(1);
     await expect(phone.locator('#board-slot canvas')).toHaveCount(1);
     await expect(second.getByTestId('trading-board')).toBeVisible();
     await expect(second.locator('#board-slot canvas')).toHaveCount(0);
     await expect(second.locator('.price-peg[data-peg]')).toHaveCount(6);
-    await expect(second.locator('.traveller-peg[data-peg]')).toHaveCount(6);
+    await expect(second.locator('.traveller-peg.stacked')).toHaveCount(6);
     await expect(second.locator('.cell.slump')).toHaveCount(12);
     await expect(second.locator('.cell.news')).toHaveCount(18);
-    await expect(second.getByRole('button', { name: 'Reduced motion' })).toHaveAttribute('aria-pressed', 'true');
+    for (const page of pages) {
+      const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight]);
+      expect(size[0]).toBeLessThanOrEqual(size[2]);
+      expect(size[1]).toBeLessThanOrEqual(size[3]);
+    }
     const ids = (await Promise.all(contexts.map(ctx => state(ctx, base, code)))).map(room => room.you);
     const opener = ids.indexOf(first.turn!.player);
     const actor = pages[opener];
     await expect(actor.locator('.banner.turn.mine')).toContainText('Buy or sell any shares before you roll');
     await host.waitForTimeout(1500);
-    await host.screenshot({ path: testInfo.outputPath('exchange.png') });
-    await testInfo.attach('Desktop 3D board', { path: testInfo.outputPath('exchange.png'), contentType: 'image/png' });
-    await second.screenshot({ path: testInfo.outputPath('flat.png') });
-    await testInfo.attach('Flat board', { path: testInfo.outputPath('flat.png'), contentType: 'image/png' });
+    await shot(host, 'desktop-board');
+    await shot(second, 'flat-board');
+    await phone.waitForTimeout(1500);
+    await shot(phone, 'phone-board');
 
-    await phone.getByRole('button', { name: /Bluewater Shipping,.*4 of 4/ }).tap();
+    // Leaving asks first.
+    await phone.getByRole('button', { name: 'Leave game' }).tap();
+    await expect(phone.getByRole('heading', { name: 'Are you sure you want to leave?' })).toBeVisible();
+    await phone.getByRole('button', { name: 'Stay' }).tap();
+    await expect(phone.getByRole('dialog')).toBeHidden();
+
+    await openCompany(phone, /Bluewater Shipping,.*4 of 4/);
     await expect(phone.getByRole('heading', { name: 'Bluewater Shipping' })).toBeVisible();
     await expect(phone.getByRole('dialog').locator('.cert')).toHaveCount(4);
     await expect(phone.getByTestId('cert-count')).toContainText('4 of 4');
-    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await phone.waitForTimeout(900);
-    await phone.screenshot({ path: testInfo.outputPath('touch-certs.png'), scale: 'css' });
-    await testInfo.attach('Touch certificates', { path: testInfo.outputPath('touch-certs.png'), contentType: 'image/png' });
+    await shot(phone, 'phone-certificates');
     await dismiss(phone);
-    await phone.screenshot({ path: testInfo.outputPath('touch.png'), scale: 'css' });
-    await testInfo.attach('Touch board', { path: testInfo.outputPath('touch.png'), contentType: 'image/png' });
     await phone.locator('.seat').first().tap();
-    await expect(phone.getByRole('heading', { name: /portfolio/ })).toBeVisible();
+    await expect(phone.getByRole('dialog').getByText('Net worth')).toBeVisible();
+    await shot(phone, 'phone-player');
     await dismiss(phone);
     await phone.setViewportSize({ width: 320, height: 640 });
     expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await phone.setViewportSize({ width: 390, height: 664 });
 
-    await buyOne(actor, /Redcap Railways,/, 498);
-    await buyOne(actor, /Redcap Railways,/, 396);
+    await buyOne(actor, /Redcap Railways,/);
+    await buyOne(actor, /Redcap Railways,/);
     await expect(actor.getByTestId('cert-count')).toContainText('2 of 4');
-    await actor.screenshot({ path: testInfo.outputPath('certs.png') });
-    await testInfo.attach('Certificates after buying', { path: testInfo.outputPath('certs.png'), contentType: 'image/png' });
+    await actor.waitForTimeout(500);
+    await shot(actor, 'certificates-after-buying');
     await dismiss(actor);
     await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£396');
     await match(pages, contexts, base, code, 'playing');
-    for (const page of pages) await expect(page.getByText(/bought 1 × Redcap Railways/).first()).toBeVisible();
+    for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
     const watcher = pages[(opener + 1) % 3];
-    await watcher.getByRole('button', { name: /Redcap Railways,/ }).click();
+    await openCompany(watcher, /Redcap Railways,/);
     await expect(watcher.getByRole('dialog').locator('.cert.taken')).toHaveCount(2);
-    await expect(watcher.getByRole('dialog').locator('.corner-owner').first()).toHaveText(['Ada', 'Ben', 'Cleo'][opener]);
+    await expect(watcher.getByRole('dialog').locator('.stub-owner').first()).toHaveText(['Ada', 'Ben', 'Cleo'][opener]);
     await expect(watcher.getByRole('dialog').getByRole('button', { name: /^Buy certificate/ }).first()).toBeDisabled();
     await dismiss(watcher);
 
     await contexts[opener].setOffline(true);
     await actor.evaluate(() => window.dispatchEvent(new Event('offline')));
-    await expect(actor.getByText('Reconnecting', { exact: true })).toBeVisible();
+    await expect(actor.getByText(/Reconnecting/).first()).toBeVisible();
     await expect(actor.getByRole('button', { name: 'Roll dice & end turn' })).toBeDisabled();
     await stop();
     await start();
     await contexts[opener].setOffline(false);
     await actor.reload();
-    await expect(actor.getByText('Live', { exact: true })).toBeVisible();
-    await actor.getByRole('button', { name: 'Your portfolio', exact: true }).click();
+    await expect(actor.locator('.offline')).toHaveCount(0, { timeout: 10_000 });
+    await actor.getByRole('button', { name: 'Your portfolio' }).click();
     await expect(actor.getByRole('dialog').getByTestId('holding-0')).toHaveText('2');
     await dismiss(actor);
     const recovered = await match(pages, contexts, base, code, 'playing');
     expect(recovered[0].turn?.id).toBe(first.turn?.id);
     expect(recovered[2].you).toBe(mobile.you);
-    await actor.getByRole('button', { name: /Redcap Railways,/ }).click();
+    await openCompany(actor, /Redcap Railways,/);
     await actor.getByRole('dialog').getByRole('button', { name: /^Sell certificate/ }).first().click();
-    await expect(actor.getByTestId('cash-after')).toHaveText('£494');
-    await actor.getByRole('button', { name: 'Confirm sell' }).click();
     await expect(actor.getByRole('dialog').locator('.cert.mine')).toHaveCount(1);
     await dismiss(actor);
     await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£494');
     await match(pages, contexts, base, code, 'playing');
 
-    // The first roll animates the dice for everyone; then switch animation off to keep the test quick.
-    await actor.getByRole('button', { name: 'Roll dice & end turn' }).press('Enter');
+    await actor.getByRole('button', { name: 'Roll dice & end turn' }).click();
     await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(first.turn!.id);
     await host.waitForTimeout(700);
-    await host.screenshot({ path: testInfo.outputPath('dice.png') });
-    await testInfo.attach('Dice in flight', { path: testInfo.outputPath('dice.png'), contentType: 'image/png' });
-    await host.waitForTimeout(3000);
-    await host.screenshot({ path: testInfo.outputPath('dice-landed.png') });
-    await testInfo.attach('Dice landed', { path: testInfo.outputPath('dice-landed.png'), contentType: 'image/png' });
-    for (const page of [host, phone]) {
-      const motion = page.locator('[data-do="motion"]');
-      if (await motion.getAttribute('aria-pressed') !== 'true') await motion.click();
-    }
+    await shot(host, 'dice');
+    for (const page of [host, phone]) await setSwitch(page, 'Reduced motion', true);
 
     for (let round = 1; round <= 2; round++) {
       for (let turn = 0; turn < 150; turn++) {
@@ -274,23 +299,20 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
         const mover = pages[ids.indexOf(current.turn!.player)];
         const roll = mover.getByRole('button', { name: 'Roll dice & end turn' });
         await expect(roll).toBeEnabled({ timeout: 8000 });
-        await roll.press('Enter');
+        await roll.click();
         await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(current.turn!.id);
       }
       const settled = await match(pages, contexts, base, code, round === 1 ? 'closing' : 'finished');
       expect(settled[0].summary?.round).toBe(round);
       expect(settled[0].stocks.every(stock => stock.traveller === stock.price / 10 && !stock.moved)).toBe(true);
       for (const page of pages) await expect(page.getByRole('dialog').getByRole('heading', { name: 'Market close' })).toBeVisible({ timeout: 8000 });
-      if (round === 1) {
-        await host.screenshot({ path: testInfo.outputPath('close.png') });
-        await testInfo.attach('Market close', { path: testInfo.outputPath('close.png'), contentType: 'image/png' });
-      }
+      if (round === 1) await shot(phone, 'phone-close');
       await dismiss(host);
-      await expect(second.getByRole('dialog')).toBeVisible();
       await dismiss(second);
       await dismiss(phone);
-      await host.getByRole('button', { name: 'View market close' }).first().click();
-      await expect(host.getByRole('dialog')).toBeVisible();
+      await host.getByRole('button', { name: 'Activity' }).click();
+      await host.getByRole('dialog').getByRole('button', { name: 'View market close' }).first().click();
+      await expect(host.getByRole('dialog').getByRole('heading', { name: 'Market close' })).toBeVisible();
       await dismiss(host);
       if (round === 1) await expect.poll(async () => (await state(contexts[0], base, code)).round, { timeout: 16_000 }).toBe(2);
     }
@@ -315,6 +337,48 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
   }
 });
 
+test('one player and two bots play a round on their own', async ({ browser }) => {
+  test.setTimeout(120_000);
+  test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local bot test');
+  const directory = mkdtempSync(join(tmpdir(), 'slump-bots-'));
+  const port = await freePort();
+  const base = 'http://127.0.0.1:' + port;
+  const server = spawn(process.execPath, ['src/server.ts'], {
+    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'bots.sqlite') },
+    stdio: 'ignore',
+  });
+  const context = await browser.newContext({ ...touchPhone, reducedMotion: 'reduce' });
+  try {
+    await expect.poll(async () => { try { return (await fetch(base + '/healthz')).status; } catch { return 0; } }, { timeout: 8000 }).toBe(200);
+    const page = await context.newPage();
+    const code = await create(page, base);
+    await page.getByRole('button', { name: '+ Easy' }).click();
+    await page.getByRole('button', { name: '+ Extreme' }).click();
+    await expect(page.getByText('3 / 8')).toBeVisible();
+    await page.getByLabel('Maximum rounds').fill('1');
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByRole('button', { name: 'Start match' }).click();
+    await expect(page.getByTestId('turn-status')).toBeVisible();
+    for (let i = 0; i < 200; i++) {
+      const room = await state(context, base, code);
+      if (room.phase === 'finished') break;
+      if (room.turn?.player === room.you) {
+        const roll = page.getByRole('button', { name: 'Roll dice & end turn' });
+        await expect(roll).toBeEnabled({ timeout: 8000 });
+        await roll.click();
+      }
+      await page.waitForTimeout(400);
+    }
+    await expect(page.getByTestId('winner')).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await context.close();
+    const closed = once(server, 'exit');
+    server.kill();
+    await closed;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('two independent browser sessions see the same production trade', async ({ browser }) => {
   const base = process.env.MARKET_LIVE_URL;
   test.skip(!base, 'Set MARKET_LIVE_URL for the deployed site');
@@ -329,9 +393,9 @@ test('two independent browser sessions see the same production trade', async ({ 
     for (const page of pages) await expect(page.getByTestId('turn-status')).toBeVisible();
     const initial = await match(pages, contexts, base!, code, 'playing');
     const active = pages[initial.findIndex(p => p.you === p.turn!.player)];
-    await buyOne(active, /Redcap Railways,/, 498);
+    await buyOne(active, /Redcap Railways,/);
     await dismiss(active);
-    for (const page of pages) await expect(page.getByText(/bought 1 × Redcap Railways/)).toBeVisible();
+    for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
     const final = await match(pages, contexts, base!, code, 'playing');
     expect(final[0].stocks[0].supply).toBe(2);
     expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(498);

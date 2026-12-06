@@ -1,7 +1,6 @@
-import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, initialStocks, normaliseCode } from './shared.ts';
-import type { Activity, Command, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
-import { certificates, closeView, gameView, guide, header, landing, lobby, newsCard, portfolio, safe } from './view.ts';
-import type { Confirm } from './view.ts';
+import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, iconSvg, initialStocks, normaliseCode } from './shared.ts';
+import type { Activity, BotLevel, Command, PublicRoom, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
+import { activityView, certificates, closeView, gameView, guide, header, landing, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
 
@@ -29,7 +28,7 @@ let message = '';
 let entryBusy = false;
 let draft: Settings | null = null;
 let selected = -1;
-let confirm: Confirm = null;
+let publicRooms: PublicRoom[] | null = null;
 let front = -1;
 let older: Activity[] = [];
 let allHistory = false;
@@ -46,7 +45,6 @@ let dialogOpener: string | undefined;
 let sound = getPreference('sound') !== 'off';
 let reduced = getPreference('motion') === null ? reducedQuery.matches : getPreference('motion') === 'low';
 let boardMode = getPreference('board') !== 'flat';
-let orbit = false;
 let board: ReturnType<typeof mountBoard> | undefined;
 let boardDemo = false;
 let boardLoading = false;
@@ -139,6 +137,8 @@ function mountCanvas() {
     boardDemo = demo;
     board = mount(canvas, index => { if (inGame()) choose(index); }, useFallback, demo);
     board.update(room?.stocks ?? initialStocks(), room ? selected : -1, reduced);
+    insetKey = '';
+    fitInsets();
   }).catch(useFallback).finally(() => { boardLoading = false; });
 }
 
@@ -162,11 +162,13 @@ function render() {
   const state = room;
   const priorPegs = new Map([...root.querySelectorAll<HTMLElement>('[data-peg]')].map(peg => [peg.dataset.peg, Number(peg.dataset.stop)]));
   root.classList.toggle('reduced', reduced);
-  root.innerHTML = header(code, connected, sound, reduced) + (state === null
-    ? landing(mode, codeInput, nameInput, entryBusy, boardMode)
-    : state.phase === 'lobby'
-      ? lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow())
-      : gameView(state, shown ?? state.stocks, older, allHistory, locked() || rollUntil > Date.now(), sending, serverNow(), boardMode, orbit, selected));
+  const playing = Boolean(state && state.phase !== 'lobby');
+  document.documentElement.classList.toggle('in-game', playing);
+  root.innerHTML = playing
+    ? gameView(state!, shown ?? state!.stocks, locked() || rollUntil > Date.now(), sending, serverNow(), boardMode, selected, connected)
+    : header(code, connected, sound, reduced) + (state === null
+      ? landing(mode, codeInput, nameInput, entryBusy, boardMode, publicRooms)
+      : lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow()));
   if (!reduced) {
     for (const peg of root.querySelectorAll<HTMLElement>('.flat-board [data-peg]')) {
       const from = priorPegs.get(peg.dataset.peg);
@@ -178,9 +180,15 @@ function render() {
     }
   }
   mountCanvas();
+  fitInsets();
   renderMessage();
   updateClock();
   if (dialog.open && dialog.dataset.content === 'certs' && state && inGame()) showCerts();
+  else if (dialog.open && dialog.dataset.content === 'settings' && state && inGame()) showSettings();
+  else if (dialog.open && dialog.dataset.content === 'log' && state && inGame()) {
+    const list = dialog.querySelector('.activity');
+    if (list) list.outerHTML = activityView(state, older, allHistory).replace(/^<h2[^>]*>.*?<\/h2>/, '');
+  }
   else if (dialog.open && dialog.dataset.content === 'portfolio' && state && inGame()) {
     const id = dialog.dataset.player;
     const current = dialog.querySelector('.portfolio');
@@ -192,6 +200,25 @@ function render() {
     if (selectedText && next instanceof HTMLInputElement) next.setSelectionRange(...selectedText);
   }
 }
+
+/** Tell the 3D board how much of the screen the HUD covers, so the board is framed in the space between. */
+function fitInsets() {
+  if (!board || !room || room.phase === 'lobby') return;
+  const stage = root.querySelector<HTMLElement>('.stage');
+  const top = root.querySelector<HTMLElement>('.avatars');
+  const bottom = root.querySelector<HTMLElement>('.hud-bottom');
+  if (!stage || !top || !bottom) return;
+  const box = stage.getBoundingClientRect();
+  const landscape = innerWidth > innerHeight * 1.1;
+  const t = landscape ? root.querySelector<HTMLElement>('.hud-top')!.getBoundingClientRect().bottom - box.top : top.getBoundingClientRect().bottom - box.top;
+  const b = box.bottom - bottom.getBoundingClientRect().top;
+  const key = Math.round(t) + ':' + Math.round(b) + ':' + Math.round(box.height);
+  if (key === insetKey) return;
+  insetKey = key;
+  board.insets(Math.max(0, t), Math.max(0, b));
+}
+let insetKey = '';
+window.addEventListener('resize', () => { insetKey = ''; fitInsets(); });
 
 function updateClock() {
   const clock = document.querySelector('#clock');
@@ -228,16 +255,38 @@ function showDialog(contents: string, controls?: string, content = '') {
   } else if (controls) dialog.querySelector<HTMLElement>('[autofocus]')?.focus();
 }
 
+function showSettings() {
+  if (!room) return;
+  showDialog(settingsView(room, sound, reduced, boardMode, serverNow(), locked()), undefined, 'settings');
+}
+
+function confirmLeave() {
+  if (!room) return leave();
+  showDialog(leaveView, '<button class="secondary" data-do="dismiss" autofocus>Stay</button><button class="primary danger" data-do="leave-confirm">Leave</button>', 'leave');
+}
+
+async function loadPublic() {
+  if (room || code) return;
+  try {
+    publicRooms = await api<PublicRoom[]>('/api/public');
+  } catch { publicRooms = publicRooms ?? []; }
+  if (!room && !code) {
+    const list = root.querySelector('.public-games');
+    const fresh = document.createElement('div');
+    fresh.innerHTML = landing(mode, codeInput, nameInput, entryBusy, boardMode, publicRooms);
+    const next = fresh.querySelector('.public-games');
+    if (list && next) list.replaceWith(next);
+  }
+}
+
 function showCerts() {
   if (!room || selected < 0) return;
-  if (!tradeReady()) confirm = null;
   const focusKey = (document.activeElement as HTMLElement | null)?.dataset;
   const key = focusKey?.do ? '[data-do="' + CSS.escape(focusKey.do) + '"]' + (focusKey.value ? '[data-value="' + CSS.escape(focusKey.value) + '"]' : '') : '';
   const wasOpen = dialog.open && dialog.dataset.content === 'certs';
-  showDialog(certificates(room, selected, tradeReady(), confirm, front), undefined, 'certs');
+  showDialog(certificates(room, selected, tradeReady(), front), undefined, 'certs');
   if (!wasOpen) dialog.querySelector('.fan')?.classList.add('deal');
-  if (confirm) dialog.querySelector<HTMLElement>('[data-do="cert-confirm"]')?.focus();
-  else if (wasOpen && key) dialog.querySelector<HTMLElement>(key)?.focus();
+  else if (key) dialog.querySelector<HTMLElement>(key)?.focus();
 }
 
 function summaryView(summary: Summary) {
@@ -281,7 +330,7 @@ function cssDice(roll: Roll) {
   const pips = (n: number) => '<i></i>'.repeat(n);
   const holder = document.createElement('div');
   holder.className = 'css-dice';
-  holder.innerHTML = `<div class="cube colour firm-${roll.company}">${faces([firm.symbol, firm.symbol, firm.symbol, firm.symbol, firm.symbol, firm.symbol])}</div>
+  holder.innerHTML = `<div class="cube colour firm-${roll.company}">${faces(Array(6).fill(iconSvg(firm.icon)))}</div>
     <div class="cube number">${faces([1, 6, 3, 4, 2, 5].map(n => `<b class="p${n}">${pips(n)}</b>`))}</div>`;
   slot.replaceChildren(holder);
   const finals: Record<number, string> = { 1: 'rotateX(0deg) rotateY(0deg)', 6: 'rotateY(180deg)', 3: 'rotateY(-90deg)', 4: 'rotateY(90deg)', 2: 'rotateX(-90deg)', 5: 'rotateX(90deg)' };
@@ -349,7 +398,6 @@ function accept(snapshot: Snapshot, fromStream = false) {
     draft = null;
     settingsVersion = newSettings;
   }
-  if (before?.phase !== room.phase && dialog.open && dialog.dataset.content === 'certs') confirm = null;
   const recent = before && before.match === room.match ? room.activity.filter(item => item.seq > before.sequence) : [];
   const roll = recent.find(item => item.roll)?.roll;
   if (roll && before) playRoll(roll, before);
@@ -379,7 +427,6 @@ function disconnect(text = 'Connection interrupted. Recovering your seat…') {
   if (!connected && message === text) return;
   connected = false;
   message = text;
-  confirm = null;
   render();
 }
 
@@ -432,9 +479,10 @@ function leave() {
   draft = null;
   older = [];
   selected = -1;
-  confirm = null;
   message = '';
   mode = '';
+  publicRooms = null;
+  void loadPublic();
   shown = null;
   document.title = GAME_NAME;
   render();
@@ -473,7 +521,6 @@ async function submitAction(command?: Command) {
 
 function choose(index: number) {
   selected = index;
-  confirm = null;
   front = -1;
   if (inGame()) {
     showCerts();
@@ -531,19 +578,30 @@ async function unlockAudio() {
   } catch { /* Audio is optional */ }
 }
 
-root.addEventListener('click', async event => {
-  if (sound && audio?.state !== 'running') void unlockAudio();
-  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
-  if (!target || target.disabled) return;
+async function perform(target: HTMLButtonElement, event: Event) {
   const action = target.dataset.do;
+  const inDialog = dialog.contains(target);
+  if (action === 'brand') {
+    event.preventDefault();
+    return room ? confirmLeave() : undefined;
+  }
+  if (action === 'dismiss') return dialog.close();
   if (action === 'create-mode' || action === 'join-mode') {
     mode = action === 'create-mode' ? 'create' : 'join';
     message = '';
     render();
     root.querySelector<HTMLInputElement>('#entry input')?.focus();
   }
-  if (action === 'home') leave();
-  if (action === 'guide') showDialog(guide, undefined, 'guide');
+  if (action === 'public-join') {
+    mode = 'join';
+    codeInput = target.dataset.value ?? '';
+    message = '';
+    render();
+    root.querySelector<HTMLInputElement>('#entry input[name="name"]')?.focus();
+  }
+  if (action === 'home' || action === 'leave') return confirmLeave();
+  if (action === 'leave-confirm') return leave();
+  if (action === 'guide') return showDialog(guide, undefined, 'guide');
   if (action === 'sound') {
     sound = !sound;
     preference('sound', sound ? 'on' : 'off');
@@ -555,41 +613,49 @@ root.addEventListener('click', async event => {
     preference('motion', reduced ? 'low' : 'full');
     render();
   }
+  if (action === 'view') {
+    boardMode = !boardMode;
+    preference('board', boardMode ? '3d' : 'flat');
+    if (!boardMode) { board?.destroy(); board = undefined; }
+    insetKey = '';
+    render();
+  }
   if (!room) return;
+  if (action === 'settings') return showSettings();
+  if (action === 'log') return showDialog(activityView(room, older, allHistory), undefined, 'log');
   if (action === 'copy-code' || action === 'copy-link') {
     const value = action === 'copy-code' ? displayCode(room.code)
       : location.origin + '/?room=' + displayCode(room.code);
     try {
       await navigator.clipboard.writeText(value);
       alertUser(action === 'copy-code' ? 'Room code copied.' : 'Invite link copied.');
+      if (inDialog) dialog.close();
     } catch {
       showDialog('<h2 id="dialog-title">Copy invite</h2><label>Share with a friend<input readonly value="' + safe(value) + '"></label>');
       dialog.querySelector('input')?.select();
     }
-  }
-  if (action === 'view') {
-    boardMode = !boardMode;
-    preference('board', boardMode ? '3d' : 'flat');
-    if (!boardMode) { board?.destroy(); board = undefined; }
-    render();
   }
   if (action === 'company') choose(Number(target.dataset.value));
   if (action === 'portfolio' && room.players.some(player => player.id === target.dataset.value)) {
     dialog.dataset.player = target.dataset.value;
     showDialog(portfolio(room, target.dataset.value), undefined, 'portfolio');
   }
-  if (action === 'out' || action === 'in') board?.zoom(action === 'out' ? -0.15 : 0.15);
-  if (action === 'reset') board?.reset();
-  if (action === 'orbit') {
-    orbit = !orbit;
-    board?.orbit(orbit);
-    render();
-  }
+  if (action === 'reset') { board?.reset(); if (inDialog) dialog.close(); }
   if (action === 'start' || action === 'claim' || action === 'rematch') {
+    if (inDialog) dialog.close();
     await submitAction({ type: action, revision: room.revision });
   }
+  if (action === 'add-bot') await submitAction({ type: 'add-bot', level: target.dataset.value as BotLevel, revision: room.revision });
+  if (action === 'remove-bot') await submitAction({ type: 'remove-bot', seat: target.dataset.value ?? '', revision: room.revision });
+  if (action === 'visibility') await submitAction({ type: 'visibility', public: !room.public, revision: room.revision });
   if ((action === 'roll' && tradeReady() || action === 'skip') && room.turn) {
+    if (inDialog) dialog.close();
     await submitAction({ type: action, turn: room.turn.id });
+  }
+  if ((action === 'cert-buy' || action === 'cert-sell') && room.turn && tradeReady() && selected >= 0) {
+    const stock = room.stocks[selected];
+    const you = room.players.find(p => p.id === room!.you)!;
+    await submitAction({ type: 'trade', turn: room.turn.id, company: selected, side: action === 'cert-buy' ? 'buy' : 'sell', quantity: 1, cash: you.cash, price: stock.price });
   }
   if (action === 'retry') await submitAction();
   if (action === 'latest-close' && room.summary) summaryView(room.summary);
@@ -615,37 +681,24 @@ root.addEventListener('click', async event => {
       alertUser('Earlier activity is unavailable. Try again shortly.');
     }
   }
+}
+
+root.addEventListener('click', event => {
+  if (sound && audio?.state !== 'running') void unlockAudio();
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
+  if (!target || (target as HTMLButtonElement).disabled) return;
+  void perform(target, event);
 });
 
 dialog.addEventListener('click', event => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
-  const action = button?.disabled ? undefined : button?.dataset.do;
+  const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
   const bounds = dialog.getBoundingClientRect();
   const outside = event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right ||
     event.clientY < bounds.top || event.clientY > bounds.bottom);
-  if (action === 'dismiss' || outside) return dialog.close();
-  if (dialog.dataset.content !== 'certs' || !room) return;
-  if (action === 'cert-buy' || action === 'cert-sell') {
-    const card = Number(button!.dataset.value);
-    confirm = { company: selected, side: action === 'cert-buy' ? 'buy' : 'sell', card };
-    front = card;
-    return showCerts();
-  }
-  if (action === 'cert-cancel') {
-    confirm = null;
-    return showCerts();
-  }
-  if (action === 'cert-confirm' && confirm && room.turn && tradeReady()) {
-    const stock = room.stocks[confirm.company];
-    const you = room.players.find(p => p.id === room!.you)!;
-    const command: Command = { type: 'trade', turn: room.turn.id, company: confirm.company, side: confirm.side, quantity: 1, cash: you.cash, price: stock.price };
-    confirm = null;
-    front = -1;
-    void submitAction(command);
-    return;
-  }
+  if (outside) return dialog.close();
+  if (target && !target.disabled) return void perform(target, event);
   const card = (event.target as HTMLElement).closest<HTMLElement>('.cert');
-  if (card && !button) {
+  if (card && !target && dialog.dataset.content === 'certs') {
     front = [...card.parentElement!.children].indexOf(card);
     showCerts();
   }
@@ -653,7 +706,6 @@ dialog.addEventListener('click', event => {
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
   if (dialog.dataset.content === 'certs') {
-    confirm = null;
     selected = -1;
     board?.update(room?.stocks ?? initialStocks(), -1, reduced);
   }
@@ -710,6 +762,8 @@ setInterval(() => {
 
 document.title = GAME_NAME;
 render();
+void loadPublic();
+setInterval(() => { if (!room && !code && !document.hidden) void loadPublic(); }, 10_000);
 if (/^[A-Z2-9]{6}$/.test(normaliseCode(invite))) {
   const target = normaliseCode(invite);
   void api<Snapshot>('/api/rooms/' + target + '/state').then(result => {

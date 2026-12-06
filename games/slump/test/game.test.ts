@@ -4,7 +4,8 @@ import { act, advance, createRoom, settingsFrom, upgrade, verifyInventory, OFFLI
 import type { Seat, Changes, Random, Room } from '../src/game.ts';
 import { CLOSE_MS, COMPANIES, DEFAULTS, GRACE_MS, wealth } from '../src/shared.ts';
 import { TOP, TRACK, closingStop, dividendAt, isNews, isSlump, moveTraveller } from '../src/track.ts';
-import { cardCount, drawNews, newsDeck } from '../src/news.ts';
+import { cardCount, cardTitle, drawNews, newsDeck } from '../src/news.ts';
+import { decide } from '../src/bot.ts';
 
 const NOW = 100_000;
 const makeSeat = (id: string): Seat => ({ id, name: id, cash: 500, lots: Array(6).fill(0), digest: id, lastSeen: NOW });
@@ -85,7 +86,7 @@ test('each roll picks one company from six faces and moves only its traveller by
   for (let company = 0; company < 6; company++) {
     for (let face = 0; face < 6; face++) {
       const { room, changes } = fresh();
-      room.deck = [30]; // a quiet news day, in case the die lands on a news spot
+      room.deck = [97]; // a quiet news day, in case the die lands on a news spot
       roll(room, changes, queue(company, face));
       const item = changes.activity.at(-1)!.roll!;
       const expected = moveTraveller(10, face + 1);
@@ -103,17 +104,17 @@ test('landing on a news spot draws a card: moves are applied and bonuses pay eve
   const { room, changes } = fresh();
   const [a, b] = room.players;
   a.lots[2] = 2; b.lots[2] = 1; room.stocks[2].supply = 0;
-  room.deck = [10, 0]; // special dividend £10, then record profits +4
+  room.deck = [100, 80]; // special dividend £10, then a takeover bid: random company +3
   roll(room, changes, queue(2, 2)); // 10 → 13 (news)
   const first = changes.activity.at(-1)!.roll!;
-  assert.equal(first.news?.title, 'Special dividend declared');
+  assert.equal(first.news?.title, 'Company pays out a special dividend');
   assert.deepEqual([a.cash, b.cash], [520, 510]);
   assert.deepEqual(changes.ledger.filter(r => r.kind === 'bonus').map(r => r.cash), [20, 10]);
   room.stocks[4].traveller = 19;
-  roll(room, changes, queue(4, 1)); // 19 → 21 (news row) → +4 → 25
+  roll(room, changes, queue(4, 1, 4)); // 19 → 21 (news row); the card picks company 4: +3 → 24
   const second = changes.activity.at(-1)!.roll!;
-  assert.deepEqual(second.news?.moves, [{ company: 4, from: 21, to: 25, slump: false }]);
-  assert.equal(room.stocks[4].traveller, 25);
+  assert.deepEqual(second.news?.moves, [{ company: 4, from: 21, to: 24, slump: false }]);
+  assert.equal(room.stocks[4].traveller, 24);
   assert.equal(room.deck.length, 0);
   for (const index of newsDeck()) {
     const stocks = room.stocks.map(s => ({ ...s }));
@@ -121,13 +122,13 @@ test('landing on a news spot draws a card: moves are applied and bonuses pay eve
     assert.ok(stocks.every(s => s.traveller >= 0 && s.traveller <= TOP && !isSlump(s.traveller)));
     assert.ok(news.text.length > 0);
   }
-  assert.equal(cardCount, 32);
+  assert.equal(cardCount, 104);
   verifyInventory(room);
 });
 
 test('a random news card picks its company on the server and can trigger a slump', () => {
   const { room, changes } = fresh();
-  room.deck = [13]; // export licence: random company +2
+  room.deck = [1]; // three-year supply deal: random company +2
   room.stocks[5].traveller = 24;
   roll(room, changes, queue(0, 2, 5)); // company 0 lands on 13; rng picks company 5: 24 → 26 slump → 20
   assert.deepEqual(changes.activity.at(-1)!.roll!.news!.moves, [{ company: 5, from: 24, to: 20, slump: true }]);
@@ -243,4 +244,62 @@ test('rooms saved under the old rules return to their lobby with seats kept', ()
   assert.ok(legacy.players.every(p => p.lots.length === COMPANIES.length));
   verifyInventory(legacy);
   assert.equal(upgrade(legacy), false);
+});
+
+test('the owner deck keeps all 100 headlines; momentum cards use rows above the price peg', () => {
+  assert.equal(cardTitle(0), 'Flagship product sells out');
+  assert.equal(cardTitle(99), 'News conference postponed until after the bell');
+  const stocks = Array.from({ length: 6 }, (_, i) => ({ price: 100, traveller: 10 + i, moved: true, supply: 3, total: 3 }));
+  // 72: "The rally gathers pace": the company with the highest momentum gains +1.
+  const rally = drawNews(70, 0, stocks.map(s => ({ ...s })), () => 0);
+  assert.deepEqual(rally.moves, [{ company: 5, from: 15, to: 16, slump: false }]);
+  // 93: "Rumour denied": the company furthest from zero moves two steps toward zero.
+  const rumour = drawNews(92, 0, stocks.map(s => ({ ...s })), () => 0);
+  assert.deepEqual(rumour.moves, [{ company: 5, from: 15, to: 13, slump: false }]);
+  // Reset cards send travellers back to their price peg.
+  const reset = drawNews(103, 0, stocks.map(s => ({ ...s })), () => 0);
+  assert.equal(reset.moves.length, 5);
+  assert.ok(reset.moves.every(m => m.to === 10));
+  // 20% bonus pays a fifth of the price per share.
+  assert.deepEqual(drawNews(101, 2, stocks.map(s => ({ ...s, price: 150 })), () => 0).bonus, { company: 2, amount: 30 });
+});
+
+test('bots join the lobby, take their own turns on the server clock and keep the books balanced', () => {
+  const room = createRoom('BOTS22', makeSeat('A'), NOW);
+  const changes: Changes = { ledger: [], activity: [] };
+  for (const level of ['easy', 'medium', 'hard', 'extreme'] as const) {
+    act(room, room.players[0], { type: 'add-bot', level, revision: room.revision }, 'bot-' + level, NOW, changes);
+  }
+  assert.equal(room.players.length, 5);
+  assert.ok(room.players.slice(1).every(p => p.bot && /bot\)$/.test(p.name)));
+  assert.throws(() => act(room, room.players[1], { type: 'start', revision: room.revision }, 'x', NOW, changes), /Only the host/);
+  act(room, room.players[0], { type: 'remove-bot', seat: room.players[1].id, revision: room.revision }, 'rm', NOW, changes);
+  assert.equal(room.players.length, 4);
+  room.settings = { ...DEFAULTS, rounds: 3, target: 50_000 };
+  act(room, room.players[0], { type: 'start', revision: room.revision }, 'start', NOW, changes);
+  assert.ok(room.stocks.every(s => s.total === 5));
+  let now = NOW;
+  for (let step = 0; step < 4000 && room.phase !== 'finished'; step++) {
+    now += 500;
+    if (room.turn?.player === 'A') act(room, room.players[0], { type: 'roll', turn: room.turn.id }, 'r' + step, now, changes);
+    else {
+      const before = room.turn?.botAt;
+      if (before != null) assert.equal(advance(room, before - 1, changes), false);
+      advance(room, Math.max(now, before ?? now), changes);
+    }
+    verifyInventory(room);
+  }
+  assert.equal(room.phase, 'finished');
+  assert.ok(changes.activity.some(a => a.type === 'trade' && a.player !== 'A'), 'bots should trade');
+  assert.ok(room.players.every(p => p.cash >= 0));
+});
+
+test('an extreme bot buys a share that is about to pay out and does not buy a doomed one', () => {
+  const stocks = Array.from({ length: 6 }, () => ({ price: 100, traveller: 10, moved: false, supply: 3, total: 3 }));
+  stocks[2].traveller = 28; stocks[2].moved = true; // one or two rows from 20%
+  const seat = { id: 'X', name: 'X', cash: 300, lots: [0, 0, 0, 0, 0, 0], bot: 'extreme' as const };
+  assert.deepEqual(decide(stocks, seat, [seat], 'extreme', max => Math.floor(Math.random() * max)), { company: 2, side: 'buy' });
+  const holder = { ...seat, lots: [2, 0, 0, 0, 0, 0] };
+  const sell = decide(stocks, holder, [holder], 'extreme', max => Math.floor(Math.random() * max));
+  assert.deepEqual(sell, { company: 0, side: 'sell' });
 });

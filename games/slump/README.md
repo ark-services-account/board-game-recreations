@@ -1,16 +1,19 @@
-# Boom & Slump
+# Slump!
 
-Boom & Slump (code folder `market-floor`, served at flutter.arkservices.app) is a private browser stock-market board game for 2 to 8 players. The home page has **Create Game** and **Join Game**. **How to Play** is in the top bar. The host sets starting cash, target wealth, maximum rounds and an optional turn time (off by default) under **Match settings** in the lobby. A rematch reuses the same code.
+Slump! (code folder `market-floor`, served at flutter.arkservices.app) is a private browser stock-market board game for 2 to 8 players. The home page has **Create Game** and **Join Game**. **How to Play** is in the top bar. The host sets starting cash, target wealth, maximum rounds and an optional turn time (off by default) under **Match settings** in the lobby. A rematch reuses the same code. In the lobby the host can add bots (Easy, Medium, Hard, Extreme) and switch on **Public game**, which lists the room on the home page (`GET /api/public`).
+
+The match is one full-screen page built for phones: drag the 3D board to turn it, pinch or scroll to zoom, and tap a lane or its stack of certificates to trade. Player icons along the top (or the left on wide screens) show name and cash, highlight whose turn it is and open that player's portfolio. Leave, activity and settings are icons; leaving asks first.
 
 ## The rules
 
 - Six companies (lanes A to F) start at £100 (Par). Each company has one more share certificate than there are players.
 - Each lane runs Bankrupt, £10 to £200, a market news row, then 5%, 5%, 5%, 10%, Slump, 10%, 10%, Slump, 20%. Market news spots (the C marks) sit at £80, £130 and on the news row.
-- On your turn, tap a company to fan out its certificates. Free ones have **Buy**, yours have **Sell**, and other players' are greyed out with the owner's name. Trades happen at the board price with a £2 fee, and you confirm each one on the card first.
-- **Roll dice & end turn** throws a colour die (one company, no market-wide face) and a 1 to 6 die. The company's traveller peg moves up that many rows. Landing exactly on a slump drops it six rows. Landing on a news spot draws a card (`src/news.ts`) that moves pegs or pays a shareholder bonus.
+- On your turn, tap a company to fan out its certificates. Free ones have **Buy**, yours have **Sell**, and other players' are greyed out with the owner's name. One tap trades one certificate at the board price with a £2 fee.
+- **Roll dice & end turn** throws a colour die (one company, no market-wide face) and a 1 to 6 die. The company's traveller peg moves up that many rows. Landing exactly on a slump drops it six rows. Landing on a news spot draws a card from the owner's 100-headline deck plus four dividend and reset stories (`src/news.ts`). A +N or −N moves that traveller N rows; "momentum" means rows above the price peg.
 - When a traveller reaches 20%, the market closes. Every share pays £5, £10 or £20 by the row its traveller is on. Prices then move: 20% gives +£20, a dividend row +£10, lower −£10 (−£20 if never rolled), and a traveller pushed below its price peg pulls the price down to it. A company at Bankrupt cancels its shares and relists at £100. Travellers reset to their price pegs.
 - Wealth is cash plus shares at the board price. The richest player wins when someone reaches the target or the last round closes. Ties share the win.
 - The client shows a 5-second turn banner and vibrates on Android when it is your turn (iPhone browsers do not support vibration, so they get a sound and a tab-title marker). The 3D board (Three.js) throws real 3D dice; the flat board, used without WebGL or on request, uses CSS 3D dice.
+- Bots (`src/bot.ts`) act on the server clock (`turn.botAt`), one trade every 1.6 seconds, then roll. Easy trades at random; Medium, Hard and Extreme simulate the rest of the round 12, 80 and 320 times to value each share.
 - Rooms saved under the earlier Market Floor rules go back to their lobby with their seats kept (`upgrade` in `src/game.ts`).
 
 ## Run locally

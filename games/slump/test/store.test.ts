@@ -109,3 +109,19 @@ test('a new seat can join a rematch lobby and its fresh match gets one more shar
     assert.ok(read().stocks.every(stock => stock.total === 4 && stock.supply === 4));
   } finally { store.close(); }
 });
+
+test('public lobbies are listed until the match starts', () => {
+  const store = new RoomStore(':memory:', max => max - 1);
+  try {
+    const a = store.enter('Ada', null, '', NOW);
+    const read = () => store.get(a.code, a.token).room;
+    assert.deepEqual(store.publicRooms(NOW), []);
+    store.command(a.code, a.token, 'pub', { type: 'visibility', public: true, revision: read().revision }, NOW);
+    store.command(a.code, a.token, 'bot', { type: 'add-bot', level: 'easy', revision: read().revision }, NOW);
+    assert.deepEqual(store.publicRooms(NOW), [{ code: a.code, host: 'Ada', players: 1, bots: 1 }]);
+    assert.equal(store.snapshot(read(), read().host, NOW).public, true);
+    store.command(a.code, a.token, 'go', { type: 'start', revision: read().revision }, NOW);
+    assert.deepEqual(store.publicRooms(NOW), []);
+    assert.ok(read().turn);
+  } finally { store.close(); }
+});

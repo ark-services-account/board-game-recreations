@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { GameError } from './game.ts';
 import { normaliseCode } from './shared.ts';
-import type { Command, Settings } from './shared.ts';
+import type { BotLevel, Command, Settings } from './shared.ts';
 import { RoomStore, validCode } from './store.ts';
 
 const production = process.env.NODE_ENV === 'production';
@@ -82,6 +82,9 @@ function commandFrom(data: Record<string, unknown>): Command {
     case 'settings': return { type: 'settings', revision: data.revision as number, settings: data.settings as Settings };
     case 'start': case 'rematch': case 'claim':
       return { type: data.type, revision: data.revision as number };
+    case 'add-bot': return { type: 'add-bot', level: data.level as BotLevel, revision: data.revision as number };
+    case 'remove-bot': return { type: 'remove-bot', seat: typeof data.seat === 'string' ? data.seat : '', revision: data.revision as number };
+    case 'visibility': return { type: 'visibility', public: data.public === true, revision: data.revision as number };
     case 'trade':
       return {
         type: data.type, turn: typeof data.turn === 'string' ? data.turn : '', company: data.company as number,
@@ -134,6 +137,10 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/healthz') {
       store.health();
       return json(res, 200, { ok: true, version: clientVersion });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/public') {
+      touchRate('public:' + ip(req), 30, Date.now());
+      return json(res, 200, store.publicRooms(Date.now()));
     }
     if (req.method === 'POST') ensureSameOrigin(req);
     if (req.method === 'POST' && url.pathname === '/api/rooms') {
@@ -222,7 +229,7 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     if (res.headersSent) return res.end();
     if (error instanceof GameError) return json(res, error.status, { error: error.message });
-    console.error('Boom & Slump request failed', error instanceof Error ? error.name : 'unknown');
+    console.error('Slump! request failed', error instanceof Error ? error.name : 'unknown');
     json(res, 500, { error: 'The exchange could not respond. Try again shortly.' });
   }
 });
@@ -242,14 +249,14 @@ const clock = setInterval(() => {
       store.prune(now);
     }
   } catch (error) {
-    console.error('Boom & Slump clock failed', error instanceof Error ? error.name : 'unknown');
+    console.error('Slump! clock failed', error instanceof Error ? error.name : 'unknown');
     process.exit(1);
   }
 }, 500);
 
 server.requestTimeout = 15_000;
 server.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? '0.0.0.0', () => {
-  console.log('Boom & Slump listening on port ' + (process.env.PORT ?? 8080));
+  console.log('Slump! listening on port ' + (process.env.PORT ?? 8080));
 });
 function stop() {
   clearInterval(clock);

@@ -17,8 +17,16 @@ const SURFACE = 0.32;
 const PX = 110;
 export const laneX = (i: number) => (i - (COMPANIES.length - 1) / 2) * LANE;
 const stopZ = (stop: number) => Z0 + HEAD + (TOP - stop + 0.5) * ROW;
-const PRICE_DX = -0.24;
-const TRAVEL_DX = 0.24;
+const PEG_TOP = 0.37;
+
+function drawIcon(g: CanvasRenderingContext2D, path: string, cx: number, cy: number, size: number, colour: string) {
+  g.save();
+  g.translate(cx - size / 2, cy - size / 2);
+  g.scale(size / 24, size / 24);
+  g.fillStyle = colour;
+  g.fill(new Path2D(path), 'evenodd');
+  g.restore();
+}
 
 function boardTexture() {
   const canvas = document.createElement('canvas');
@@ -79,8 +87,7 @@ function boardTexture() {
     g.fillStyle = firm.ink;
     g.font = '700 40px Georgia, serif';
     g.fillText(firm.letter, X(laneX(i)), 40);
-    g.font = '700 34px system-ui, sans-serif';
-    g.fillText(firm.symbol, X(laneX(i)), 84);
+    drawIcon(g, firm.icon, X(laneX(i)), 82, 44, firm.ink);
     g.font = '700 34px Georgia, serif';
     g.fillText(firm.letter, X(laneX(i)), canvas.height - FOOT * PX / 2);
     for (let stop = 0; stop <= TOP; stop++) {
@@ -115,12 +122,10 @@ function boardTexture() {
         g.arc(cx, y, 15, Math.PI * 0.28, Math.PI * 1.72);
         g.stroke();
       } else {
-        for (const dx of [PRICE_DX, TRAVEL_DX]) {
-          g.fillStyle = '#00000088';
-          g.beginPath();
-          g.arc(cx + dx * PX, y, 5.5, 0, Math.PI * 2);
-          g.fill();
-        }
+        g.fillStyle = '#00000099';
+        g.beginPath();
+        g.arc(cx, y, 7, 0, Math.PI * 2);
+        g.fill();
       }
     }
   });
@@ -166,13 +171,12 @@ function makeDice(scene: THREE.Scene) {
     }
   }, '#fbf8f0') }));
   const colourMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.35, map: faceTexture(g => {
+    drawIcon(g, firm.icon, 64, 58, 66, firm.ink);
     g.fillStyle = firm.ink;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '700 62px system-ui, sans-serif';
-    g.fillText(firm.symbol, 64, 58);
     g.font = '700 22px Georgia, serif';
-    g.fillText(firm.letter, 64, 106);
+    g.fillText(firm.letter, 64, 108);
   }, firm.colour) }));
   const numberDie = new THREE.Mesh(geometry, numberMats);
   const colourDie = new THREE.Mesh(geometry, colourMats);
@@ -264,9 +268,13 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   camera.lookAt(target);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(target);
-  controls.enableRotate = false;
+  controls.enableRotate = true;
   controls.enablePan = false;
-  controls.enableZoom = false;
+  controls.enableZoom = !demo;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  controls.rotateSpeed = 0.7;
+  renderer.domElement.style.touchAction = demo ? 'pan-y' : 'none';
+  if (demo) controls.enableRotate = false;
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = 1.25;
   controls.minDistance = 8;
@@ -373,39 +381,71 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       scene.add(group);
     }
     return {
-      price: { group: price, x: laneX(i) + PRICE_DX, base: 10, segments: [] },
-      traveller: { group: traveller, x: laneX(i) + TRAVEL_DX, base: 10, segments: [] },
+      price: { group: price, x: laneX(i), base: 10, segments: [] },
+      traveller: { group: traveller, x: laneX(i), base: 10, segments: [] },
     };
   });
 
   // Piles of unsold certificates at the head of each lane.
-  const certGeo = new THREE.BoxGeometry(0.62, 0.025, 0.44);
+  const certGeo = new THREE.BoxGeometry(0.84, 0.035, 0.58);
+  const CARD_GAP = 0.07;
   const certMats = COMPANIES.map(firm => {
     const map = faceTexture(g => {
       g.fillStyle = '#f7f0dc';
       g.fillRect(14, 14, 100, 100);
-      g.fillStyle = firm.colour === '#f2eee2' ? '#9b8f6c' : firm.colour;
-      g.font = '700 46px system-ui';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(firm.symbol, 64, 66);
+      drawIcon(g, firm.icon, 64, 64, 64, firm.colour === '#f2eee2' ? '#7d725a' : firm.colour);
     }, firm.colour === '#f2eee2' ? '#9b8f6c' : firm.colour);
     return [material(0xe9dfc6), material(0xe9dfc6), new THREE.MeshStandardMaterial({ map, roughness: 0.8 }), material(0xe9dfc6), material(0xe9dfc6), material(0xe9dfc6)];
   });
   const piles: THREE.Group[] = COMPANIES.map((_, i) => {
     const pile = new THREE.Group();
-    pile.position.set(laneX(i), 0, Z0 - 0.75);
+    pile.position.set(laneX(i), 0, Z0 - 0.85);
     pile.userData.index = i;
     scene.add(pile);
     return pile;
   });
-  function stackPile(i: number, count: number) {
+  // A floating count above each pile so you can see at a glance how many certificates are left.
+  const labels = COMPANIES.map((_, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 96;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
+    sprite.scale.set(0.9, 0.675, 1);
+    sprite.renderOrder = 5;
+    sprite.position.set(laneX(i), 0.6, Z0 - 0.85);
+    sprite.userData.index = i;
+    scene.add(sprite);
+    return { canvas, texture, sprite };
+  });
+  function label(i: number, count: number, total: number) {
+    const { canvas, texture } = labels[i];
+    const g = canvas.getContext('2d')!;
+    g.clearRect(0, 0, 128, 96);
+    g.fillStyle = count ? '#fffdf6' : '#c9c1ad';
+    g.strokeStyle = '#1d2721';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.roundRect(8, 8, 112, 80, 22);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#1d2721';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '800 46px system-ui, sans-serif';
+    g.fillText(count + '/' + total, 64, 50);
+    texture.needsUpdate = true;
+  }
+  function stackPile(i: number, count: number, total: number) {
     const pile = piles[i];
+    label(i, count, total);
+    labels[i].sprite.position.y = 0.45 + count * CARD_GAP;
     if (pile.children.length === count) return;
     pile.clear();
     for (let k = 0; k < count; k++) {
       const card = new THREE.Mesh(certGeo, certMats[i]);
-      card.position.set((k % 2 ? 0.02 : -0.02), 0.013 + k * 0.03, (k % 3 - 1) * 0.015);
+      card.position.set((k % 2 ? 0.025 : -0.025), 0.02 + k * CARD_GAP, (k % 3 - 1) * 0.02);
       card.rotation.y = (k % 3 - 1) * 0.06;
       card.castShadow = true;
       card.userData.index = i;
@@ -461,13 +501,15 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     pegs.forEach((peg, i) => {
       slide(peg.price, stopOf(next[i].price), start, 600);
       slide(peg.traveller, next[i].traveller, start, 600);
-      stackPile(i, next[i].supply);
+      stackPile(i, next[i].supply, next[i].total);
     });
     dirty = true;
   }
-  function placePeg(peg: Peg, now: number) {
+  function placePeg(peg: Peg, now: number, under?: number) {
     const { stop, y } = stopAt(peg, now);
-    peg.group.position.set(peg.x, SURFACE + y, stopZ(stop));
+    // The traveller sits on top of its price peg when they share a row.
+    const lift = under === undefined ? 0 : PEG_TOP * THREE.MathUtils.clamp(1 - Math.abs(stop - under) * 1.6, 0, 1);
+    peg.group.position.set(peg.x, SURFACE + Math.max(y, lift), stopZ(stop));
     const last = peg.segments.at(-1);
     if (last && now >= last.start + last.dur) {
       peg.base = last.to;
@@ -483,8 +525,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const now = performance.now();
     let moving = controls.update();
     for (const peg of pegs) {
+      const under = stopAt(peg.price, now).stop;
       moving = placePeg(peg.price, now) || moving;
-      moving = placePeg(peg.traveller, now) || moving;
+      moving = placePeg(peg.traveller, now, under) || moving;
     }
     moving = dice.frame(now) || moving;
     if (pending && now >= busyUntil) {
@@ -499,13 +542,16 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     dirty = false;
   }
 
+  let top = 0.97;
+  let bottom = -0.97;
   function fit() {
     if (!host.clientWidth || !host.clientHeight) return;
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     camera.aspect = host.clientWidth / host.clientHeight;
     camera.updateProjectionMatrix();
-    const corners = [[-WIDTH / 2 - 0.4, Z0 - 1.3], [WIDTH / 2 + 0.4, Z0 - 1.3], [-WIDTH / 2 - 0.4, -Z0 + 0.4], [WIDTH / 2 + 0.4, -Z0 + 0.4]]
-      .map(([x, z]) => new THREE.Vector3(x, 0, z));
+    // The far corners are raised to cover the certificate stacks and their counts.
+    const corners = [[-WIDTH / 2 - 0.3, 1.1, Z0 - 1.3], [WIDTH / 2 + 0.3, 1.1, Z0 - 1.3], [-WIDTH / 2 - 0.4, 0, -Z0 + 0.4], [WIDTH / 2 + 0.4, 0, -Z0 + 0.4]]
+      .map(([x, y, z]) => new THREE.Vector3(x, y, z));
     let low = 6;
     let high = 90;
     for (let k = 0; k < 24; k++) {
@@ -515,13 +561,15 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       camera.updateMatrixWorld();
       const fits = corners.every(c => {
         const p = c.clone().project(camera);
-        return Math.abs(p.x) <= 0.96 && Math.abs(p.y) <= 0.96;
+        return Math.abs(p.x) <= 0.97 && p.y <= top && p.y >= bottom;
       });
       if (fits) high = distance; else low = distance;
     }
     distance = high;
     place();
     controls.target.copy(target);
+    controls.minDistance = distance * 0.35;
+    controls.maxDistance = distance * 1.5;
     controls.update();
     dirty = true;
   }
@@ -537,7 +585,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects([face, ...piles], true)[0];
+    const hit = ray.intersectObjects([...labels.map(l => l.sprite), ...piles, face], true)[0];
     if (!hit) return;
     const pile = hit.object.userData.index;
     if (typeof pile === 'number') return select(pile);
@@ -585,19 +633,14 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       dirty = true;
       return busyUntil - now;
     },
-    zoom(step: number) {
-      camera.zoom = THREE.MathUtils.clamp(camera.zoom + step, 0.7, 2.4);
-      camera.updateProjectionMatrix();
-      dirty = true;
-    },
-    orbit(value: boolean) {
-      controls.enableRotate = value;
-      controls.enableZoom = value;
-      renderer.domElement.style.touchAction = value ? 'none' : '';
+    /** Keep the board clear of the HUD: pixels covered at the top and bottom of the canvas. */
+    insets(topPx: number, bottomPx: number) {
+      const h = host.clientHeight || 1;
+      top = 0.97 - 2 * topPx / h;
+      bottom = -0.97 + 2 * bottomPx / h;
+      fit();
     },
     reset() {
-      camera.zoom = 1;
-      camera.updateProjectionMatrix();
       fit();
     },
     destroy() {

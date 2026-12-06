@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { CLOSE_MS, COMPANIES, DEFAULTS, FEE, GRACE_MS, SETTINGS, TURN_TIMES, initialStocks, money, wealth } from './shared.ts';
+import { BOT_LEVELS, BOT_NAMES, CLOSE_MS, COMPANIES, DEFAULTS, FEE, GRACE_MS, MAX_SEATS, SETTINGS, TURN_TIMES, initialStocks, levelName, money, wealth } from './shared.ts';
+import { decide } from './bot.ts';
 import type { Activity, Command, News, Player, Result, Settings, Snapshot, Stock, Summary, Turn } from './shared.ts';
 import { drawNews, newsDeck } from './news.ts';
 import { TOP, TRACK, closingStop, dividendAt, isNews, moveTraveller, priceOf, stopOf } from './track.ts';
@@ -17,7 +18,7 @@ export type Room = {
   code: string; revision: number; updated: number; phase: Snapshot['phase']; settings: Settings;
   host: string; players: Seat[]; stocks: Stock[]; order: string[]; cursor: number;
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
-  result: Result | null; deck: number[]; sequence: number; match: string | null; rules?: number;
+  result: Result | null; deck: number[]; sequence: number; match: string | null; rules?: number; public?: boolean;
 };
 
 export type Ledger = {
@@ -29,9 +30,12 @@ export type Random = (max: number) => number;
 
 export const RULES = 3;
 export const OFFLINE_MS = 16_000;
-export const online = (seat: Seat, now: number) => now < seat.lastSeen + OFFLINE_MS;
+export const BOT_FIRST_MS = 4500;
+export const BOT_STEP_MS = 1600;
+const botRandom: Random = max => Math.floor(Math.random() * max);
+export const online = (seat: Seat, now: number) => Boolean(seat.bot) || now < seat.lastSeen + OFFLINE_MS;
 export const awaySince = (seat: Seat, now: number) => online(seat, now) ? null : seat.lastSeen + OFFLINE_MS;
-export const expired = (seat: Seat, now: number) => now >= seat.lastSeen + OFFLINE_MS + GRACE_MS;
+export const expired = (seat: Seat, now: number) => !seat.bot && now >= seat.lastSeen + OFFLINE_MS + GRACE_MS;
 export const stopLabel = (stop: number) => /^\d+$/.test(TRACK[stop]) ? '£' + TRACK[stop] : TRACK[stop];
 
 function shuffled<T>(values: T[], rng: Random) {
@@ -92,10 +96,43 @@ function log(room: Room, changes: Changes, item: Omit<Activity, 'seq' | 'round'>
 
 function openTurn(room: Room, now: number) {
   const index = (room.round - 1 + room.cursor) % room.order.length;
+  const player = room.order[index];
+  const bot = room.players.find(seat => seat.id === player)?.bot;
   room.turn = {
-    id: randomUUID(), player: room.order[index],
-    deadline: room.settings.seconds ? now + room.settings.seconds * 1000 : null,
+    id: randomUUID(), player,
+    deadline: room.settings.seconds && !bot ? now + room.settings.seconds * 1000 : null,
+    ...(bot ? { botAt: now + BOT_FIRST_MS, botSteps: 0 } : {}),
   };
+}
+
+/** One bot action: a single trade, or the roll that ends its turn. */
+function botTurn(room: Room, now: number, changes: Changes, rng: Random) {
+  const turn = room.turn!;
+  const seat = room.players.find(player => player.id === turn.player)!;
+  const choice = (turn.botSteps ?? 0) < 4 ? decide(room.stocks, seat, room.players, seat.bot!, botRandom) : null;
+  if (choice) {
+    const stock = room.stocks[choice.company];
+    trade(room, seat, { type: 'trade', turn: turn.id, company: choice.company, side: choice.side, quantity: 1, cash: seat.cash, price: stock.price },
+      turn.id + ':' + (turn.botSteps ?? 0), changes);
+    turn.botSteps = (turn.botSteps ?? 0) + 1;
+    turn.botAt = now + BOT_STEP_MS;
+    return;
+  }
+  endTurn(room, now, rng, changes, turn.id, '');
+}
+
+function addBot(room: Room, level: Room['players'][number]['bot'], now: number) {
+  if (!level || !BOT_LEVELS.includes(level)) throw new GameError('Choose a bot level.', 400);
+  if (room.players.length >= MAX_SEATS) throw new GameError('This room is full (eight seats).');
+  const taken = new Set(room.players.map(player => player.name));
+  const base = BOT_NAMES[level].find(name => !taken.has(name + ' (' + levelName(level) + ' bot)')) ?? BOT_NAMES[level][0];
+  let name = base + ' (' + levelName(level) + ' bot)';
+  for (let n = 2; taken.has(name); n++) name = base + ' ' + n + ' (' + levelName(level) + ' bot)';
+  room.players.push({
+    id: randomUUID(), name, bot: level, digest: 'bot:' + randomUUID(), lastSeen: now,
+    cash: room.settings.cash, lots: Array(COMPANIES.length).fill(0),
+  });
+  for (const stock of room.stocks) { stock.total++; stock.supply++; }
 }
 
 function start(room: Room, changes: Changes, now: number, rng: Random) {
@@ -243,6 +280,10 @@ function endTurn(room: Room, now: number, rng: Random, changes: Changes, move: s
 }
 
 export function advance(room: Room, now: number, changes: Changes, rng: Random = randomInt) {
+  if (room.phase === 'playing' && room.turn?.botAt != null && room.turn.botAt <= now) {
+    botTurn(room, now, changes, rng);
+    return true;
+  }
   if (room.phase === 'closing' && room.nextAt !== null && room.nextAt <= now) {
     room.phase = 'playing';
     room.nextAt = null;
@@ -267,8 +308,21 @@ export function act(room: Room, actor: Seat, command: Command, move: string, now
     log(room, changes, { type: 'host', player: actor.id, text: actor.name + ' took over as host.' });
     return;
   }
-  if (command.type === 'start' || command.type === 'settings' || command.type === 'rematch' || command.type === 'skip') {
+  if (command.type !== 'roll' && command.type !== 'trade') {
     if (room.host !== actor.id) throw new GameError('Only the host can do that.', 403);
+  }
+  if (command.type === 'add-bot' || command.type === 'remove-bot' || command.type === 'visibility') {
+    if (room.phase !== 'lobby') throw new GameError('Seats are locked during a match.');
+    if (command.type === 'visibility') room.public = command.public === true;
+    else if (command.type === 'add-bot') addBot(room, command.level, now);
+    else {
+      const index = room.players.findIndex(player => player.id === command.seat && player.bot);
+      if (index < 0) throw new GameError('That bot has already left.');
+      room.players.splice(index, 1);
+      room.stocks = initialStocks(room.players.length + 1);
+      for (const player of room.players) player.lots = Array(COMPANIES.length).fill(0);
+    }
+    return;
   }
   if (command.type === 'rematch') {
     if (room.phase !== 'finished') throw new GameError('Finish this match before starting a rematch.');

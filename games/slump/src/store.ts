@@ -2,8 +2,8 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { act, advance, createRoom, GameError, online, awaySince, upgrade, verifyInventory, OFFLINE_MS } from './game.ts';
 import type { Changes, Random, Room, Seat } from './game.ts';
-import { CODE_ALPHABET, COMPANIES, DEFAULTS, wealth } from './shared.ts';
-import type { Activity, Command, Snapshot } from './shared.ts';
+import { CODE_ALPHABET, COMPANIES, DEFAULTS, MAX_SEATS, wealth } from './shared.ts';
+import type { Activity, Command, PublicRoom, Snapshot } from './shared.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -78,7 +78,8 @@ export class RoomStore {
     verifyInventory(room);
     if (revision) room.revision++;
     if (touch) room.updated = now;
-    const timers = room.players.filter(player => online(player, now)).map(player => player.lastSeen + OFFLINE_MS);
+    const timers = room.players.filter(player => !player.bot && online(player, now)).map(player => player.lastSeen + OFFLINE_MS);
+    if (room.turn?.botAt != null) timers.push(room.turn.botAt);
     if (room.turn?.deadline != null) timers.push(room.turn.deadline);
     if (room.nextAt !== null) timers.push(room.nextAt);
     const wake = timers.length ? Math.min(...timers) : null;
@@ -99,7 +100,7 @@ export class RoomStore {
       const existing = token && room?.players.find(player => player.digest === digest(token));
       if (room && existing) return { code: room.code, token };
       if (room?.phase !== undefined && room.phase !== 'lobby') throw new GameError('This match is already in progress. Wait for a rematch.');
-      if (room && room.players.length >= 8) throw new GameError('This room is full (eight seats).');
+      if (room && room.players.length >= MAX_SEATS) throw new GameError('This room is full (eight seats).');
       if (!room && Number(this.db.prepare('SELECT count(*) AS n FROM rooms').get()?.n) >= 2000) {
         throw new GameError('The exchange is at room capacity. Try again later.', 503);
       }
@@ -177,6 +178,17 @@ export class RoomStore {
     return due.map(row => String(row.code)).filter(code => this.tickRoom(code, now));
   }
 
+  /** Open public lobbies, newest first, whose host has been seen in the last few minutes. */
+  publicRooms(now: number): PublicRoom[] {
+    const rows = this.db.prepare(`SELECT state FROM rooms WHERE json_extract(state, '$.public') = 1
+      AND json_extract(state, '$.phase') = 'lobby' AND updated > ? ORDER BY updated DESC LIMIT 60`).all(now - 3 * 60 * 60 * 1000);
+    return rows.map(row => JSON.parse(String(row.state)) as Room)
+      .filter(room => room.players.length < MAX_SEATS && room.players.some(p => p.id === room.host && now < p.lastSeen + 5 * 60_000))
+      .slice(0, 20)
+      .map(room => ({ code: room.code, host: room.players.find(p => p.id === room.host)!.name,
+        players: room.players.filter(p => !p.bot).length, bots: room.players.filter(p => p.bot).length }));
+  }
+
   prune(now: number) {
     this.db.prepare('DELETE FROM rooms WHERE updated < ?').run(now - WEEK);
   }
@@ -190,9 +202,10 @@ export class RoomStore {
     const { code, revision, phase, settings, host, stocks, round, turn, nextAt, summary, result, sequence, match } = room;
     return {
       code, revision, now, phase, settings, host, you, stocks, round, turn, nextAt, summary, result, sequence, match, order: room.order,
+      public: room.public === true,
       activity: this.history(room),
       players: room.players.map(player => ({
-        id: player.id, name: player.name, cash: player.cash, lots: player.lots,
+        id: player.id, name: player.name, cash: player.cash, lots: player.lots, ...(player.bot ? { bot: player.bot } : {}),
         wealth: wealth(player, stocks), online: online(player, now), awaySince: awaySince(player, now),
       })),
     };
