@@ -30,8 +30,10 @@ export type Random = (max: number) => number;
 
 export const RULES = 3;
 export const OFFLINE_MS = 16_000;
-export const BOT_FIRST_MS = 4500;
-export const BOT_STEP_MS = 1600;
+// SLUMP_BOT_PACE (default 1) scales bot thinking time; tests set it lower so a bot round finishes quickly.
+const pace = Math.min(1, Math.max(0.05, Number(globalThis.process?.env?.SLUMP_BOT_PACE ?? 1) || 1));
+export const BOT_FIRST_MS = Math.round(4500 * pace);
+export const BOT_STEP_MS = Math.round(1600 * pace);
 const botRandom: Random = max => Math.floor(Math.random() * max);
 export const online = (seat: Seat, now: number) => Boolean(seat.bot) || now < seat.lastSeen + OFFLINE_MS;
 export const awaySince = (seat: Seat, now: number) => online(seat, now) ? null : seat.lastSeen + OFFLINE_MS;

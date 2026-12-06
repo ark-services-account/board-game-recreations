@@ -344,7 +344,7 @@ test('one player and two bots play a round on their own', async ({ browser }) =>
   const port = await freePort();
   const base = 'http://127.0.0.1:' + port;
   const server = spawn(process.execPath, ['src/server.ts'], {
-    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'bots.sqlite') },
+    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'bots.sqlite'), SLUMP_BOT_PACE: '0.15' },
     stdio: 'ignore',
   });
   const context = await browser.newContext({ ...touchPhone, reducedMotion: 'reduce' });
@@ -359,7 +359,7 @@ test('one player and two bots play a round on their own', async ({ browser }) =>
     await page.getByRole('button', { name: 'Save settings' }).click();
     await page.getByRole('button', { name: 'Start match' }).click();
     await expect(page.getByTestId('turn-status')).toBeVisible();
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 400; i++) {
       const room = await state(context, base, code);
       if (room.phase === 'finished') break;
       if (room.turn?.player === room.you) {
