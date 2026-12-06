@@ -733,7 +733,11 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
         newsAt = at + 900 - now;
         at += 1100;
         for (const move of roll.news.moves) slide(pegs[move.company].traveller, move.to, at, 700);
-        if (roll.news.moves.length) at += 750;
+        for (const price of roll.news.prices ?? []) {
+          slide(pegs[price.company].price, price.to, at, 700);
+          if (price.carried !== undefined) slide(pegs[price.company].traveller, price.carried, at, 700);
+        }
+        if (roll.news.moves.length || roll.news.prices?.length) at += 750;
       }
       busyUntil = at + 250;
       pending = after;

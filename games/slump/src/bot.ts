@@ -45,7 +45,7 @@ export function decide(stocks: Stock[], seat: Player, _players: Player[], level:
   const { samples, noise, margin, reserve } = PROFILE[level];
   const gain = expectedGain(stocks, samples, rng).map(v => v + (noise ? (rng(2 * noise * 10 + 1) / 10 - noise) : 0));
   const worst = owned.sort((a, b) => gain[a] - gain[b])[0];
-  if (worst !== undefined && gain[worst] < -(FEE + margin)) return { company: worst, side: 'sell' };
+  if (worst !== undefined && gain[worst] < -margin) return { company: worst, side: 'sell' };
   const best = affordable.filter(i => seat.cash - stocks[i].price - FEE >= reserve).sort((a, b) => gain[b] - gain[a])[0];
   if (best !== undefined && gain[best] > FEE + margin) return { company: best, side: 'buy' };
   return null;

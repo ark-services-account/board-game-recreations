@@ -533,3 +533,23 @@ html:not(.in-game) #overlay { top: 70px; }
 
 .flat-board .lane-head { position: relative; }
 .flat-board .traveller-peg.out { top: 2px; z-index: 4; }
+
+/* End-of-match leaderboard */
+.scorecard { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; text-align: left; }
+.scorecard li { display: grid; grid-template-columns: 24px 30px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--line); animation: score-in .4s ease-out both; }
+.scorecard li:nth-child(2) { animation-delay: .08s; } .scorecard li:nth-child(3) { animation-delay: .16s; } .scorecard li:nth-child(n+4) { animation-delay: .24s; }
+.scorecard li.first { background: #ffe9a8; border-color: #d9b65c; }
+.scorecard li.you { box-shadow: inset 0 0 0 2px var(--green-2); }
+.scorecard .place { font: 800 1.05rem var(--serif); text-align: center; }
+.scorecard li.first .place { color: var(--brass); }
+.scorecard .face { width: 30px; height: 30px; font-size: .7rem; }
+.scorecard div { display: grid; min-width: 0; }
+.scorecard div b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scorecard small { font-size: .75rem; color: var(--muted); }
+.scorecard .worth { display: grid; justify-items: end; font-family: var(--mono); }
+.scorecard .worth small.gain { color: var(--gain); } .scorecard .worth small.loss { color: var(--red); }
+.score-title { margin: 16px 0 0; }
+.result-float .result { max-height: calc(100dvh - 330px); overflow-y: auto; }
+@keyframes score-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .scorecard li { animation: none; } }

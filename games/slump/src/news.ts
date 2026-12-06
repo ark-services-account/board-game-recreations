@@ -1,13 +1,15 @@
 import { COMPANIES } from './shared.ts';
 import type { News, Stock } from './shared.ts';
-import { TOP, moveTraveller, stopOf } from './track.ts';
+import { PRICE_TOP, TOP, moveTraveller, priceOf, stopOf } from './track.ts';
 
-// The owner's 100-headline deck, plus four dividend and reset stories. Each +N or −N moves that company's traveller
-// N rows up or down. "Momentum" is how many rows a traveller sits above (or below) its price peg right now.
+// The owner's 100-headline deck (traveller pegs), plus dividend, price-peg and reset stories. On a traveller card each
+// +N or −N moves that company's traveller N rows; on a price card it moves the price peg N rows (£10 each); on a dividend
+// card it is pounds per share. "Momentum" is how many rows a traveller sits above (or below) its price peg right now.
 type Edge = 'lowPrice' | 'highPrice' | 'lowMomentum' | 'highMomentum' | 'furthest';
-type Target = 'random' | 'all' | 'positive' | 'negative' | 'zero' | 'oneZero' | 'stretched' | 'quiet' | 'bonus' | 'reset' | 'resetAll' | Edge;
-type Move = number | 'one' | 'two' | 'sign' | 'recover';
-type Card = [title: string, target: Target, moves: Move[]];
+type Target = 'random' | 'all' | 'positive' | 'negative' | 'zero' | 'oneZero' | 'stretched' | 'quiet' | 'landed' | 'reset' | 'resetAll' | Edge;
+type Move = number | 'one' | 'two' | 'sign' | 'recover' | 'fifth';
+export type Effect = 'peg' | 'price' | 'pay';
+type Card = [title: string, target: Target, moves: Move[], effect?: Effect];
 
 const cards: Card[] = [
   ["Flagship product sells out","random",[2]],
@@ -110,8 +112,57 @@ const cards: Card[] = [
   ["The market waits for tomorrow’s figures","quiet",[0]],
   ["Earnings reports match expectations","quiet",[0]],
   ["News conference postponed until after the bell","quiet",[0]],
-  ["Company pays out a special dividend","bonus",[10]],
-  ["Bumper dividend: shareholders receive 20% of the share price","bonus",[20]],
+  // Dividends: paid straight away to everyone holding the company's shares.
+  ["Company pays out a special dividend","landed",[10],"pay"],
+  ["Bumper dividend: shareholders receive 20% of the share price","landed",["fifth"],"pay"],
+  ["Record profits: the board declares a special dividend","landed",[15],"pay"],
+  ["Interim dividend paid early","landed",[5],"pay"],
+  ["Asset sale returns cash to shareholders","landed",[20],"pay"],
+  ["Good harvest season: every company pays a dividend","all",[5],"pay"],
+  ["Tax rebate shared out with investors","all",[5],"pay"],
+  ["Year-end bonanza: every company pays £10 a share","all",[10],"pay"],
+  ["Two boards raise their payouts","random",[10,10],"pay"],
+  ["Surprise payout from a forgotten subsidiary","random",[15],"pay"],
+  ["Share buyback cash handed back to holders","random",[10],"pay"],
+  ["Insurance claims settle in shareholders’ favour","random",[5,5,5],"pay"],
+  ["Court awards record damages, and holders get the winnings","random",[20],"pay"],
+  ["The market leader shares its success","highPrice",[15],"pay"],
+  ["Recovery plan includes a goodwill payout","lowPrice",[10],"pay"],
+  ["Rising stars reward loyal shareholders","positive",[5],"pay"],
+  // Price pegs: the share price itself moves £10 a row, straight away.
+  ["Credit rating upgraded","landed",[1],"price"],
+  ["Credit rating downgraded","landed",[-1],"price"],
+  ["Shares join the main market index","landed",[2],"price"],
+  ["Accounting scandal uncovered","landed",[-2],"price"],
+  ["Major contract win re-rates the shares","random",[1],"price"],
+  ["Analysts lift their price target","random",[1],"price"],
+  ["Strong half-year results","random",[1],"price"],
+  ["Activist investor buys a big stake","random",[2],"price"],
+  ["Profit warning knocks the share price","random",[-1],"price"],
+  ["Chief executive resigns without warning","random",[-1],"price"],
+  ["Write-down on a failed acquisition","random",[-1],"price"],
+  ["Regulator opens an investigation","random",[-2],"price"],
+  ["Merger talks lift two companies","random",[1,1],"price"],
+  ["Fund manager swaps one holding for another","random",[1,-1],"price"],
+  ["A rival’s breakthrough leaves another behind","random",[2,-1],"price"],
+  ["Price war hurts two rivals","random",[-1,-1],"price"],
+  ["Brokers upgrade three stocks","random",[1,1,1],"price"],
+  ["Short sellers circle three companies","random",[-1,-1,-1],"price"],
+  ["Interest rate cut lifts the whole market","all",[1],"price"],
+  ["Bull market declared","all",[1],"price"],
+  ["Recession fears drag every share price down","all",[-1],"price"],
+  ["Market correction wipes out recent gains","all",[-1],"price"],
+  ["Value investors pile into the cheapest stock","lowPrice",[2],"price"],
+  ["The cheapest company sells new shares at a discount","lowPrice",[-1],"price"],
+  ["The market leader joins a global index","highPrice",[1],"price"],
+  ["Analysts call the market leader overpriced","highPrice",[-2],"price"],
+  ["Investors rebalance: the leader slips, the laggard climbs","highPrice",[-1,1],"price"],
+  ["Momentum traders lock in the biggest rally","highMomentum",[1],"price"],
+  ["The weakest performer is marked down","lowMomentum",[-1],"price"],
+  ["Climbing companies are re-rated","positive",[1],"price"],
+  ["Struggling companies are marked down","negative",[-1],"price"],
+  ["Steady performers win quiet confidence","zero",[1],"price"],
+  // Resets.
   ["Financial trouble: traveller sent back to its price peg","reset",[0]],
   ["Trading halted across the floor: every traveller returns to its price peg","resetAll",[0]],
 ];
@@ -119,19 +170,26 @@ const cards: Card[] = [
 export const newsDeck = () => cards.map((_, index) => index);
 export const cardCount = cards.length;
 export const cardTitle = (index: number) => cards[index][0];
+export const cardEffect = (index: number): Effect => cards[index][3] ?? 'peg';
 
 const momentum = (stock: Stock) => stock.traveller - stopOf(stock.price);
 const rows = (n: number) => Math.abs(n) + (Math.abs(n) === 1 ? ' row' : ' rows');
 
-/** Applies card `index` to the travellers in `stocks`. `company` is the one whose traveller landed on the news spot. */
+/**
+ * Applies card `index` to `stocks`. `company` is the one whose traveller landed on the M.
+ * Traveller cards move travellers (slumps and Ms still count). Price cards move the price peg between £10 and £200;
+ * a traveller sitting on the price peg moves with it, and one the price peg passes on the way up is carried along.
+ * Dividend cards only report who pays: the game pays the holders.
+ */
 export function drawNews(index: number, company: number, stocks: Stock[], rng: (max: number) => number): News {
-  const [title, target, moves] = cards[index];
+  const [title, target, moves, effect = 'peg'] = cards[index];
   const steps = stocks.map(() => 0);
   const resets = new Set<number>();
   const pool = stocks.map((_, i) => i);
   const toward = (n: number, size: number) => n === 0 ? 0 : -Math.sign(n) * Math.min(size, Math.abs(n));
   const assign = (i: number, move: Move) => {
     const n = momentum(stocks[i]);
+    if (move === 'fifth') { steps[i] = Math.max(1, Math.floor(stocks[i].price / 5)); return; }
     if (move === 'recover' && n >= 0 || move === 'sign' && n === 0) return;
     steps[i] = typeof move === 'number' ? move : move === 'sign' ? Math.sign(n) : toward(n, move === 'one' ? 1 : 2);
   };
@@ -139,13 +197,8 @@ export function drawNews(index: number, company: number, stocks: Stock[], rng: (
   const pop = (candidate: number) => pool.splice(pool.indexOf(candidate), 1);
   const news: News = { card: index, title, text: '', moves: [] };
 
-  if (target === 'bonus') {
-    const amount = moves[0] === 20 ? Math.max(1, Math.floor(stocks[company].price / 5)) : moves[0] as number;
-    news.bonus = { company, amount };
-    news.text = COMPANIES[company].name + ' pays £' + amount + ' per share to everyone holding it.';
-    return news;
-  }
-  if (target === 'reset') resets.add(company);
+  if (target === 'landed') assign(company, moves[0]);
+  else if (target === 'reset') resets.add(company);
   else if (target === 'resetAll') pool.forEach(i => resets.add(i));
   else if (target === 'random') {
     for (const move of moves) {
@@ -175,6 +228,32 @@ export function drawNews(index: number, company: number, stocks: Stock[], rng: (
   }
 
   const parts: string[] = [];
+  if (effect === 'pay') {
+    const bonuses = steps.flatMap((amount, i) => amount > 0 ? [{ company: i, amount }] : []);
+    news.bonuses = bonuses;
+    for (const { company: i, amount } of bonuses) parts.push(COMPANIES[i].name + ' pays £' + amount + ' per share');
+    news.text = parts.length ? parts.join('; ') + ' to everyone holding it.' : 'Nobody pays out this time.';
+    return news;
+  }
+  if (effect === 'price') {
+    const prices: NonNullable<News['prices']> = [];
+    news.prices = prices;
+    stocks.forEach((stock, i) => {
+      if (!steps[i]) return;
+      const from = stopOf(stock.price);
+      const to = Math.max(1, Math.min(PRICE_TOP, from + steps[i]));
+      if (to === from) return;
+      const ride = steps[i] > 0 ? Math.max(stock.traveller, to) : stock.traveller === from ? to : stock.traveller;
+      stock.price = priceOf(to);
+      const carried = ride !== stock.traveller ? ride : undefined;
+      if (carried !== undefined) stock.traveller = carried;
+      prices.push({ company: i, from, to, ...(carried !== undefined ? { carried } : {}) });
+      parts.push(COMPANIES[i].name + ': price peg ' + (to > from ? 'up ' : 'down ') + rows(to - from) +
+        ' (£' + priceOf(from) + ' → £' + priceOf(to) + ')' + (carried !== undefined ? ', traveller carried with it' : ''));
+    });
+    news.text = parts.length ? parts.join('; ') + '.' : 'No pegs move.';
+    return news;
+  }
   stocks.forEach((stock, i) => {
     const from = stock.traveller;
     if (from === TOP) return;

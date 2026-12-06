@@ -41,12 +41,23 @@ export type Stock = { price: number; traveller: number; moved: boolean; supply: 
 export type Player = { id: string; name: string; cash: number; lots: number[]; bot?: BotLevel };
 export type PublicPlayer = Player & { wealth: number; online: boolean; awaySince: number | null };
 export type Turn = { id: string; player: string; deadline: number | null; botAt?: number; botSteps?: number };
-export type News = { card: number; title: string; text: string; moves: { company: number; from: number; to: number; slump: boolean; reset?: boolean; jump?: number }[]; bonus?: { company: number; amount: number } };
+/**
+ * What a market news card did. `moves` are traveller pegs; `prices` are price (parent) pegs, in stops, with `carried` set
+ * when a traveller sitting on (or passed by) the price peg moved with it; `bonuses` are dividends paid straight away.
+ */
+export type News = {
+  card: number; title: string; text: string;
+  moves: { company: number; from: number; to: number; slump: boolean; reset?: boolean; jump?: number }[];
+  prices?: { company: number; from: number; to: number; carried?: number }[];
+  bonuses?: { company: number; amount: number }[];
+};
 /** `landed` is set when the traveller landed on an M lower down and shot up to the market news row (`to`). */
 export type Roll = { company: number; die: number; from: number; to: number; slump: boolean; landed?: number; news?: News };
 /** A market news card everyone is reading. Play waits until every human has closed it or `until` passes. */
 export type Hold = { id: string; company: number; news: News; shownAt: number; until: number; acked: string[] };
-export type Result = { winners: string[]; reason: 'target' | 'rounds'; wealth: number; rounds: number };
+/** `standings` is every player's final net worth, best first, for the end-of-match leaderboard. */
+export type Standing = { id: string; wealth: number; cash: number; shares: number };
+export type Result = { winners: string[]; reason: 'target' | 'rounds'; wealth: number; rounds: number; standings?: Standing[] };
 export type Summary = {
   round: number; breakout: number;
   stocks: { old: number; price: number; stop: number; dividend: number; bankrupt: boolean }[];

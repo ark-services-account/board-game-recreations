@@ -28,7 +28,7 @@ export type Ledger = {
 export type Changes = { activity: Activity[]; ledger: Ledger[] };
 export type Random = (max: number) => number;
 
-export const RULES = 3;
+export const RULES = 4;
 export const OFFLINE_MS = 16_000;
 // SLUMP_BOT_PACE (default 1) scales bot thinking time; tests set it lower so a bot round finishes quickly.
 const pace = Math.min(1, Math.max(0.05, Number(globalThis.process?.env?.SLUMP_BOT_PACE ?? 1) || 1));
@@ -186,28 +186,29 @@ function trade(room: Room, actor: Seat, command: Extract<Command, { type: 'trade
   const cash = side === 'buy' ? -gross : gross;
   if (lots > stock.supply) throw new GameError('There are not enough certificates left to buy.');
   if (actor.lots[company] + lots < 0) throw new GameError('You do not own that many certificates.');
-  if (actor.cash + cash - FEE < 0) throw new GameError('You do not have enough cash, including the £' + FEE + ' fee.');
+  // The fee is charged on buying only; a sale pays the full market value.
+  const fee = side === 'buy' ? FEE : 0;
+  if (actor.cash + cash - fee < 0) throw new GameError('You do not have enough cash, including the £' + FEE + ' fee.');
   stock.supply -= lots;
   actor.lots[company] += lots;
-  actor.cash += cash - FEE;
-  changes.ledger.push(
-    { round: room.round, move, kind: side, player: actor.id, company, cash, lots },
-    { round: room.round, move, kind: 'fee', player: actor.id, company, cash: -FEE },
-  );
+  actor.cash += cash - fee;
+  changes.ledger.push({ round: room.round, move, kind: side, player: actor.id, company, cash, lots });
+  if (fee) changes.ledger.push({ round: room.round, move, kind: 'fee', player: actor.id, company, cash: -fee });
   log(room, changes, {
-    type: 'trade', move, player: actor.id, trade: { company, side, quantity, gross, fee: FEE, cash: actor.cash },
+    type: 'trade', move, player: actor.id, trade: { company, side, quantity, gross, fee, cash: actor.cash },
     text: actor.name + (side === 'buy' ? ' bought ' : ' sold ') + quantity + ' × ' + COMPANIES[company].name +
-      ' for ' + money(gross) + ' (+ ' + money(FEE) + ' fee)',
+      ' for ' + money(gross) + (fee ? ' (+ ' + money(fee) + ' fee)' : ''),
   });
 }
 
 function payBonus(room: Room, news: News, move: string, changes: Changes) {
-  if (!news.bonus) return;
-  for (const player of room.players) {
-    const cash = player.lots[news.bonus.company] * news.bonus.amount;
-    if (!cash) continue;
-    player.cash += cash;
-    changes.ledger.push({ round: room.round, move, kind: 'bonus', player: player.id, company: news.bonus.company, cash });
+  for (const bonus of news.bonuses ?? []) {
+    for (const player of room.players) {
+      const cash = player.lots[bonus.company] * bonus.amount;
+      if (!cash) continue;
+      player.cash += cash;
+      changes.ledger.push({ round: room.round, move, kind: 'bonus', player: player.id, company: bonus.company, cash });
+    }
   }
 }
 
@@ -257,6 +258,9 @@ function settle(room: Room, breakout: number, now: number, changes: Changes, mov
     room.result = {
       wealth: highest, winners: players.filter(player => player.after === highest).map(player => player.id),
       reason: highest >= room.settings.target ? 'target' : 'rounds', rounds: room.round,
+      standings: room.players
+        .map((player, index) => ({ id: player.id, wealth: players[index].after, cash: player.cash, shares: player.lots.reduce((a, b) => a + b, 0) }))
+        .sort((a, b) => b.wealth - a.wealth),
     };
     room.phase = 'finished';
   } else {

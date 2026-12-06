@@ -75,13 +75,33 @@ function roster(room: Snapshot, host: boolean, locked: boolean) {
     ${p.bot && host ? `<button class="text-button" data-do="remove-bot" data-value="${safe(p.id)}"${disabled(locked)} aria-label="Remove ${safe(p.name)}">Remove</button>` : ''}</li>`).join('')}</ul>`;
 }
 
+/** The final scorecard: every player's place and net worth, best first. Equal net worth shares a place. */
+export function leaderboard(room: Snapshot) {
+  if (!room.result) return '';
+  const standings = room.result.standings ?? [...room.players].sort((a, b) => b.wealth - a.wealth)
+    .map(p => ({ id: p.id, wealth: p.wealth, cash: p.cash, shares: p.lots.reduce((a, b) => a + b, 0) }));
+  const start = room.settings.cash;
+  return `<ol class="scorecard" data-testid="scorecard">${standings.map((s, i) => {
+    const place = standings.findIndex(o => o.wealth === s.wealth) + 1;
+    const p = room.players.find(o => o.id === s.id);
+    const name = p ? safe(p.name) : 'Former player';
+    const change = s.wealth - start;
+    return `<li class="${place === 1 ? 'first' : ''}${s.id === room.you ? ' you' : ''}">
+      <span class="place">${place}</span>
+      <span class="face seat-${Math.max(0, room.players.findIndex(o => o.id === s.id)) % 8}">${p?.bot ? iconSvg(UI.robot) : safe(initials(p?.name ?? '?'))}</span>
+      <div><b>${name}${s.id === room.you ? ' (you)' : ''}</b><small>${money(s.cash)} cash · ${s.shares} share${s.shares === 1 ? '' : 's'}</small></div>
+      <span class="worth"><b>${money(s.wealth)}</b><small class="${change < 0 ? 'loss' : 'gain'}">${signed(change)}</small></span></li>`;
+  }).join('')}</ol>`;
+}
+
 function result(room: Snapshot) {
   if (!room.result) return '';
   const { winners, wealth, reason, rounds } = room.result;
   const names = winners.map(id => safe(room.players.find(p => p.id === id)?.name ?? '')).join(' &amp; ');
   return `<div class="result"><p class="kicker">${room.phase === 'lobby' ? 'Previous match' : 'Final bell'}</p>
     <h2 data-testid="winner">${names} ${winners.length > 1 ? 'share the win' : 'wins'}</h2>
-    <p>${money(wealth)} · Round ${rounds} · ${reason === 'target' ? 'Target reached' : 'Round limit reached'}</p></div>`;
+    <p>${money(wealth)} · Round ${rounds} · ${reason === 'target' ? 'Target reached' : 'Round limit reached'}</p>
+    ${leaderboard(room)}</div>`;
 }
 
 function hostButton(room: Snapshot, now: number, locked: boolean) {
@@ -189,7 +209,7 @@ export function certificates(room: Snapshot, company: number, canTrade: boolean,
       <button class="primary buy-one" data-do="cert-buy"${disabled(!canBuy)}>Buy 1 · ${money(stock.price)}</button>
       <button class="secondary sell-one" data-do="cert-sell"${disabled(!canSell)}>Sell 1 · ${money(stock.price)}</button>
     </div>
-    <p class="small certs-hint">${canTrade ? 'Each trade costs a £' + FEE + ' fee. You have ' + money(you.cash) + '.'
+    <p class="small certs-hint">${canTrade ? 'Buying costs a £' + FEE + ' fee; selling pays the full price. You have ' + money(you.cash) + '.'
       : room.phase === 'playing' ? 'You can buy and sell on your turn.' : 'Trading opens when the next round starts.'}</p>
   </section>`;
 }
@@ -311,7 +331,8 @@ export function closeView(room: Snapshot, summary: Summary) {
       <td>${stopName(s.stop)}</td><td>${s.dividend ? money(s.dividend) : '–'}</td>
       <td class="${s.bankrupt ? 'loss' : s.price > s.old ? 'gain' : s.price < s.old ? 'loss' : ''}">${s.bankrupt ? 'Bankrupt → £100' : money(s.old) + ' → ' + money(s.price)}</td></tr>`).join('')}</tbody></table>
     ${you ? `<div class="close-person"><p>Your dividends <strong>${money(you.payout)}</strong></p>
-      <p>Your net worth <strong>${money(you.before)} → ${money(you.after)}</strong> <span class="${change < 0 ? 'loss' : 'gain'}">(${signed(change)})</span></p></div>` : ''}`;
+      <p>Your net worth <strong>${money(you.before)} → ${money(you.after)}</strong> <span class="${change < 0 ? 'loss' : 'gain'}">(${signed(change)})</span></p></div>` : ''}
+    ${room.result && room.result.rounds === summary.round ? `<h3 class="score-title">Final leaderboard</h3>${leaderboard(room)}` : ''}`;
 }
 
 /** The market news card everyone sees when a traveller lands on an M. Says exactly which peg moved and where to. */
@@ -327,22 +348,34 @@ export function newsCard(room: Snapshot, hold: Hold) {
     return `<li class="${steps > 0 ? 'up' : 'down'}">${firmBadge(m.company)}<div><b>${COMPANIES[m.company].name}</b><span>${what}</span></div>
       <small>${stopName(m.from)} → ${stopName(m.to)}</small></li>`;
   });
-  if (news.bonus) {
-    const holders = room.players.filter(p => p.lots[news.bonus!.company] > 0);
-    rows.push(`<li class="up">${firmBadge(news.bonus.company)}<div><b>${COMPANIES[news.bonus.company].name}</b>
-      <span>Pays ${money(news.bonus.amount)} for every share held. Price pegs do not move.</span></div><small></small></li>`);
-    rows.push(...holders.map(p => `<li class="up pay"><span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? '' : safe(initials(p.name))}</span>
-      <div><b>${p.id === room.you ? 'You' : safe(p.name)}</b><span>${p.lots[news.bonus!.company]} share${p.lots[news.bonus!.company] === 1 ? '' : 's'}</span></div>
-      <small class="gain">+${money(p.lots[news.bonus!.company] * news.bonus!.amount)}</small></li>`));
-    if (!holders.length) rows.push('<li class="none"><div><span>Nobody holds any shares, so nobody is paid.</span></div></li>');
+  for (const p of news.prices ?? []) {
+    const steps = p.to - p.from;
+    rows.push(`<li class="${steps > 0 ? 'up' : 'down'} price">${firmBadge(p.company)}<div><b>${COMPANIES[p.company].name}</b>
+      <span>Price peg ${steps > 0 ? '▲ up' : '▼ down'} ${Math.abs(steps)} row${Math.abs(steps) === 1 ? '' : 's'}${p.carried !== undefined ? ', carrying the traveller with it' : ''}</span></div>
+      <small>${money(p.from * 10)} → ${money(p.to * 10)}</small></li>`);
   }
+  const bonuses = news.bonuses ?? [];
+  for (const bonus of bonuses) {
+    rows.push(`<li class="up">${firmBadge(bonus.company)}<div><b>${COMPANIES[bonus.company].name}</b>
+      <span>Dividend: pays ${money(bonus.amount)} for every share held</span></div><small>${money(bonus.amount)} a share</small></li>`);
+  }
+  if (bonuses.length) {
+    const paid = room.players.map(p => [p, bonuses.reduce((sum, b) => sum + p.lots[b.company] * b.amount, 0)] as const).filter(([, cash]) => cash > 0);
+    rows.push(...paid.map(([p, cash]) => `<li class="up pay"><span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? '' : safe(initials(p.name))}</span>
+      <div><b>${p.id === room.you ? 'You' : safe(p.name)}</b><span>${bonuses.filter(b => p.lots[b.company] > 0).map(b => p.lots[b.company] + ' × ' + COMPANIES[b.company].name).join(', ')}</span></div>
+      <small class="gain">+${money(cash)}</small></li>`));
+    if (!paid.length) rows.push('<li class="none"><div><span>Nobody holds those shares, so nobody is paid.</span></div></li>');
+  }
+  const note = news.prices ? 'Price pegs move straight away. A traveller sitting on its price peg moves with it.'
+    : bonuses.length ? 'Dividends are paid now. No pegs move.'
+    : 'Only traveller pegs move on this card. Price pegs move at the market close.';
   return `<div class="news-card firm-${company}" role="dialog" aria-labelledby="news-title">
     <div class="news-top"><span class="news-m" aria-hidden="true">M</span><div><p class="kicker">Market news</p>
       <p class="news-by">${COMPANIES[company].name} landed on an M</p></div>
       <button class="news-x" data-do="news-close" aria-label="Close market news">×</button></div>
     <h3 id="news-title">${safe(news.title)}</h3>
     <ul class="news-moves">${rows.join('') || '<li class="none"><div><span>Nothing moves this time.</span></div></li>'}</ul>
-    <p class="news-note small">Only traveller pegs move on news. Price pegs move at the market close.</p>
+    <p class="news-note small">${note}</p>
     <div class="news-foot"><span class="news-timer"><i></i></span><span class="news-left small"></span>
       <button class="primary" data-do="news-close">Got it</button></div>
   </div>`;
@@ -350,11 +383,11 @@ export function newsCard(room: Snapshot, hold: Hold) {
 
 export const guide = `<h2 id="dialog-title">How to Play</h2><ol class="rules">
   <li><b>Get ready.</b> Six companies start at £100 (Par). Each has one more share certificate than there are players. Drag the board to turn it and pinch to zoom.</li>
-  <li><b>Trade on your turn.</b> Tap a company’s lane or its stack of certificates. Tap <i>Buy</i> on a free certificate or <i>Sell</i> on one of yours. You pay or get the board price, plus a £10 fee each trade. Greyed-out certificates show who owns them.</li>
+  <li><b>Trade on your turn.</b> Tap a company’s lane or its stack of certificates. Tap <i>Buy</i> on a free certificate or <i>Sell</i> on one of yours. You pay the board price plus a £10 fee to buy; selling pays the full board price with no fee. Greyed-out certificates show who owns them.</li>
   <li><b>Roll the dice.</b> Press <i>Roll dice &amp; end turn</i>. The colour die picks a company and the number die moves its traveller peg up 1 to 6 rows.</li>
-  <li><b>Slumps and news.</b> Land exactly on a slump and the traveller drops six rows. Land on an M and the traveller shoots up to the market news row, then a headline card pops up for everyone: it can move pegs up or down, send a traveller back to its price peg, or pay shareholders.</li>
+  <li><b>Slumps and news.</b> Land exactly on a slump and the traveller drops six rows. Land on an M and the traveller shoots up to the market news row, then a headline card pops up for everyone. It can move traveller pegs, move price pegs straight away (a traveller sitting on its price peg moves with it), pay a dividend to shareholders, or send travellers back to their price pegs.</li>
   <li><b>The close.</b> When any traveller goes beyond 20%, it lands on its company sign and the market closes. Every share pays by where its traveller sits: £5 in a 5% row, £10 in a 10% row and £20 at 20%. Three shares on 10% pay £30.</li>
-  <li><b>Prices move.</b> Going beyond 20% lifts the price peg £20; finishing on a 5%, 10% or 20% row lifts it £10. Lower than that drops it £10, or £20 if the dice never picked it. A traveller knocked below its price peg pulls the price down with it. Bankrupt wipes out the shares and the company relists at £100.</li>
-  <li><b>Win.</b> Net worth is your cash plus your shares at today’s price. The richest player wins once someone reaches the target, or when the last round closes.</li>
+  <li><b>Prices move.</b> Going beyond 20% lifts the price peg £20; finishing on a 5%, 10% or 20% row lifts it £10. A traveller on the market news row leaves the price where it is. Lower than that drops it £10, or £20 if the dice never picked it. A traveller knocked below its price peg pulls the price down with it. Bankrupt wipes out the shares and the company relists at £100.</li>
+  <li><b>Win.</b> Net worth is your cash plus your shares at today’s price. The richest player wins once someone reaches the target, or when the last round closes. A leaderboard then shows where everyone finished.</li>
   <li><b>Bots and public games.</b> The host can add Easy, Medium, Hard or Extreme bots in the lobby, and switch on <i>Public game</i> to list the room on the home page.</li>
 </ol>`;

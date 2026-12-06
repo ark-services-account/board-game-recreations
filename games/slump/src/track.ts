@@ -38,11 +38,12 @@ export function moveTraveller(from: number, steps: number): { to: number; slump:
   return { to: landed, slump: false };
 }
 
-/** The price stop after the close, given the traveller's final stop. */
+/** The price stop after the close, given the traveller's final stop. A traveller on the market news row leaves the price where it is. */
 export function closingStop(stock: Stock, traveller: number) {
   const parent = stopOf(stock.price);
   if (traveller === TOP) return Math.min(PRICE_TOP, parent + 2);
   if (dividendAt(traveller)) return Math.min(PRICE_TOP, parent + 1);
+  if (traveller === NEWS_ROW) return parent;
   if (traveller < parent) return traveller;
   return Math.max(0, parent - (stock.moved ? 1 : 2));
 }

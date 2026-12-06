@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { act, advance, createRoom, settingsFrom, upgrade, verifyInventory, OFFLINE_MS, RULES } from '../src/game.ts';
 import type { Seat, Changes, Random, Room } from '../src/game.ts';
 import { CLOSE_MS, COMPANIES, DEFAULTS, GRACE_MS, wealth } from '../src/shared.ts';
-import { TOP, TRACK, closingStop, dividendAt, isNews, isSlump, moveTraveller } from '../src/track.ts';
-import { cardCount, cardTitle, drawNews, newsDeck } from '../src/news.ts';
+import { NEWS_ROW, TOP, TRACK, closingStop, dividendAt, isNews, isSlump, moveTraveller } from '../src/track.ts';
+import { cardCount, cardEffect, cardTitle, drawNews, newsDeck } from '../src/news.ts';
 import { decide } from '../src/bot.ts';
 
 const NOW = 100_000;
@@ -38,7 +38,7 @@ test('six companies start at Par with one more certificate than players', () => 
   assert.equal(room.turn?.deadline, null);
 });
 
-test('buying and selling at the board price conserves certificates and charges a £10 fee each time', () => {
+test('buying costs the board price plus a £10 fee; selling pays the full board price with no fee', () => {
   const { room, changes } = fresh(3);
   const [a, b] = room.players;
   const base = { type: 'trade' as const, turn: room.turn!.id, company: 0, price: 100 };
@@ -48,13 +48,14 @@ test('buying and selling at the board price conserves certificates and charges a
   assert.throws(() => act(room, a, { ...base, cash: 500, side: 'buy', quantity: 1 }, 'stale', NOW, changes), /price changed/);
   assert.throws(() => act(room, a, { ...base, cash: 190, side: 'buy', quantity: 2 }, 'over', NOW, changes), /not enough certificates/);
   act(room, a, { ...base, cash: 190, side: 'sell', quantity: 2 }, 'sell', NOW, changes);
-  assert.deepEqual([a.cash, a.lots[0], room.stocks[0].supply, wealth(a, room.stocks)], [380, 1, 3, 480]);
-  assert.throws(() => act(room, a, { ...base, cash: 380, side: 'sell', quantity: 2 }, 'short', NOW, changes), /do not own/);
-  assert.throws(() => act(room, a, { ...base, cash: 380, side: 'buy', quantity: 1.5 }, 'half', NOW, changes), /whole number/);
-  assert.throws(() => act(room, a, { ...base, cash: 380, side: 'buy', quantity: 1, company: 6 }, 'firm', NOW, changes), /Choose a company/);
+  assert.deepEqual([a.cash, a.lots[0], room.stocks[0].supply, wealth(a, room.stocks)], [390, 1, 3, 490]);
+  assert.throws(() => act(room, a, { ...base, cash: 390, side: 'sell', quantity: 2 }, 'short', NOW, changes), /do not own/);
+  assert.throws(() => act(room, a, { ...base, cash: 390, side: 'buy', quantity: 1.5 }, 'half', NOW, changes), /whole number/);
+  assert.throws(() => act(room, a, { ...base, cash: 390, side: 'buy', quantity: 1, company: 6 }, 'firm', NOW, changes), /Choose a company/);
   assert.deepEqual(changes.ledger.map(row => [row.move, row.kind, row.cash]), [
-    ['buy', 'buy', -300], ['buy', 'fee', -10], ['sell', 'sell', 200], ['sell', 'fee', -10],
+    ['buy', 'buy', -300], ['buy', 'fee', -10], ['sell', 'sell', 200],
   ]);
+  assert.match(changes.activity.at(-1)!.text, /sold 2 × .* for £200$/);
   a.cash = 101;
   assert.throws(() => act(room, a, { ...base, cash: 101, side: 'buy', quantity: 1 }, 'poor', NOW, changes), /enough cash/);
   verifyInventory(room);
@@ -135,9 +136,12 @@ test('landing on a news spot draws a card: moves are applied and bonuses pay eve
     const stocks = room.stocks.map(s => ({ ...s }));
     const news = drawNews(index, 1, stocks, max => max - 1);
     assert.ok(stocks.every(s => s.traveller >= 0 && s.traveller <= TOP && !isSlump(s.traveller)));
+    assert.ok(stocks.every(s => s.price >= 10 && s.price <= 200));
     assert.ok(news.text.length > 0);
   }
-  assert.equal(cardCount, 104);
+  assert.equal(cardCount, 150);
+  const effects = newsDeck().map(cardEffect);
+  assert.deepEqual([effects.filter(e => e === 'pay').length, effects.filter(e => e === 'price').length], [16, 32]);
   verifyInventory(room);
 });
 
@@ -172,6 +176,9 @@ test('the close pays £5, £10 or £20 per share by row, moves prices and resets
     [['A', 0, 30], ['A', 1, 5], ['B', 1, 5], ['A', 4, 10]]);
   assert.equal(changes.ledger.at(-1)?.kind, 'settlement');
   assert.equal(closingStop({ price: 200, traveller: TOP, moved: true, supply: 0, total: 3 }, TOP), 20);
+  // A traveller left on the market news row does not move its price peg, moved or not.
+  assert.equal(closingStop({ price: 120, traveller: NEWS_ROW, moved: true, supply: 0, total: 3 }, NEWS_ROW), 12);
+  assert.equal(closingStop({ price: 120, traveller: NEWS_ROW, moved: false, supply: 0, total: 3 }, NEWS_ROW), 12);
   verifyInventory(room);
 });
 
@@ -204,7 +211,9 @@ test('the opener rotates each round after the market break and exact ties share 
     }
   }
   assert.equal(room.phase, 'finished');
-  assert.deepEqual(room.result, { reason: 'rounds', rounds: 2, wealth: 500, winners: ['A', 'B', 'C'] });
+  const { standings, ...rest } = room.result!;
+  assert.deepEqual(rest, { reason: 'rounds', rounds: 2, wealth: 500, winners: ['A', 'B', 'C'] });
+  assert.deepEqual(standings?.map(s => s.wealth), [500, 500, 500]);
 });
 
 test('reaching the target wins at the close for the richest player', () => {
@@ -215,7 +224,8 @@ test('reaching the target wins at the close for the richest player', () => {
   room.stocks[1].traveller = 29;
   roll(room, changes, queue(1, 1)); // beyond 20% pays £20 a share and lifts the price to £120
   assert.equal(room.phase, 'finished');
-  assert.deepEqual(room.result, { reason: 'target', rounds: 1, wealth: 400 + 60 + 360, winners: ['A'] });
+  assert.deepEqual({ ...room.result, standings: undefined }, { reason: 'target', rounds: 1, wealth: 400 + 60 + 360, winners: ['A'], standings: undefined });
+  assert.equal(room.result?.standings?.[0].id, 'A');
 });
 
 test('settings validate boundaries; claim and skip use the grace period in untimed games', () => {
@@ -272,11 +282,61 @@ test('the owner deck keeps all 100 headlines; momentum cards use rows above the 
   const rumour = drawNews(92, 0, stocks.map(s => ({ ...s })), () => 0);
   assert.deepEqual(rumour.moves, [{ company: 5, from: 19, to: 17, slump: false }]);
   // Reset cards send travellers back to their price peg.
-  const reset = drawNews(103, 0, stocks.map(s => ({ ...s })), () => 0);
+  const reset = drawNews(149, 0, stocks.map(s => ({ ...s })), () => 0);
   assert.equal(reset.moves.length, 6);
   assert.ok(reset.moves.every(m => m.to === 10));
   // 20% bonus pays a fifth of the price per share.
-  assert.deepEqual(drawNews(101, 2, stocks.map(s => ({ ...s, price: 150 })), () => 0).bonus, { company: 2, amount: 30 });
+  assert.deepEqual(drawNews(101, 2, stocks.map(s => ({ ...s, price: 150 })), () => 0).bonuses, [{ company: 2, amount: 30 }]);
+});
+
+const card = (title: string) => newsDeck().find(i => cardTitle(i) === title)!;
+
+test('price cards move the price peg straight away and carry a traveller that sits on it', () => {
+  const stocks = Array.from({ length: 6 }, () => ({ price: 100, traveller: 10, moved: true, supply: 3, total: 3 }));
+  stocks[1].traveller = 14; stocks[2].price = 200; stocks[2].traveller = 20; stocks[3].traveller = 11;
+  // Everyone up one row: travellers on their peg (or one row up) ride along, those further up stay put; £200 is the cap.
+  const bull = drawNews(card('Bull market declared'), 0, stocks, () => 0);
+  assert.deepEqual(stocks.map(s => s.price), [110, 110, 200, 110, 110, 110]);
+  assert.deepEqual(stocks.map(s => s.traveller), [11, 14, 20, 11, 11, 11]);
+  assert.deepEqual(bull.moves, []);
+  assert.deepEqual(bull.prices?.find(p => p.company === 1), { company: 1, from: 10, to: 11 });
+  assert.deepEqual(bull.prices?.find(p => p.company === 0), { company: 0, from: 10, to: 11, carried: 11 });
+  assert.equal(bull.prices?.length, 5);
+  // Down: a traveller on the peg goes down with it; one above stays where it is.
+  const down = drawNews(card('Recession fears drag every share price down'), 0, stocks, () => 0);
+  assert.deepEqual(stocks.map(s => s.price), [100, 100, 190, 100, 100, 100]);
+  assert.deepEqual(stocks.map(s => s.traveller), [10, 14, 19, 10, 10, 10]);
+  assert.match(down.text, /Redcap Railways: price peg down 1 row \(£110 → £100\), traveller carried with it/);
+  // The price never falls below £10 on a news card.
+  stocks[4].price = 10; stocks[4].traveller = 1;
+  drawNews(card('Accounting scandal uncovered'), 4, stocks, () => 0);
+  assert.equal(stocks[4].price, 10);
+});
+
+test('dividend cards can pay several companies at once, straight to every holder', () => {
+  const { room, changes } = fresh();
+  const [a, b] = room.players;
+  a.lots[0] = 2; b.lots[3] = 1; a.lots[5] = 1;
+  room.stocks.forEach((s, i) => { s.supply = s.total - a.lots[i] - b.lots[i]; });
+  room.deck = [card('Year-end bonanza: every company pays £10 a share')];
+  roll(room, changes, queue(2, 2)); // 10 → 13 (news)
+  const news = changes.activity.at(-1)!.roll!.news!;
+  assert.equal(news.bonuses?.length, 6);
+  assert.deepEqual([a.cash, b.cash], [530, 510]);
+  assert.deepEqual(changes.ledger.filter(r => r.kind === 'bonus').map(r => [r.player, r.company, r.cash]), [['A', 0, 20], ['B', 3, 10], ['A', 5, 10]]);
+  assert.deepEqual(room.stocks.map(s => s.price), [100, 100, 100, 100, 100, 100]);
+});
+
+test('the final close records a leaderboard of every player, best first', () => {
+  const { room, changes } = fresh(3, { rounds: 1, target: 50_000 });
+  const [a, b, c] = room.players;
+  b.cash = 700; c.cash = 600; c.lots[0] = 1; room.stocks[0].supply -= 1;
+  room.stocks[5].traveller = 30;
+  roll(room, changes, queue(5, 0)); // beyond 20%: the last round closes
+  assert.equal(room.phase, 'finished');
+  assert.deepEqual(room.result?.standings?.map(s => s.id), ['B', 'C', 'A']);
+  assert.deepEqual(room.result?.standings?.[1], { id: 'C', wealth: 600 + room.stocks[0].price, cash: 600, shares: 1 });
+  assert.equal(a.cash, 500);
 });
 
 test('bots join the lobby, take their own turns on the server clock and keep the books balanced', () => {

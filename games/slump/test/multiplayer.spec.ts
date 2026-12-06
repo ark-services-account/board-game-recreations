@@ -284,7 +284,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await actor.locator('#dialog').getByRole('button', { name: /^Sell certificate/ }).first().click();
     await expect(actor.locator('#dialog').locator('.cert.mine')).toHaveCount(1);
     await dismiss(actor);
-    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£470');
+    await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£480');
     await match(pages, contexts, base, code, 'playing');
 
     await actor.getByRole('button', { name: 'Roll dice & end turn' }).click();
@@ -328,6 +328,10 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
       expect(settled[0].stocks.every(stock => stock.traveller === stock.price / 10 && !stock.moved)).toBe(true);
       for (const page of pages) await expect(page.locator('#dialog').getByRole('heading', { name: 'Market close' })).toBeVisible({ timeout: 20_000 });
       if (round === 1) await shot(phone, 'phone-close');
+      if (round === 2) {
+        for (const page of pages) await expect(page.locator('#dialog').getByTestId('scorecard').locator('li')).toHaveCount(3);
+        await shot(phone, 'phone-final-leaderboard');
+      }
       await dismiss(host);
       await dismiss(second);
       await dismiss(phone);
@@ -340,6 +344,8 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     const winner = await host.getByTestId('winner').textContent();
     await expect(second.getByTestId('winner')).toHaveText(winner!);
     await expect(phone.getByTestId('winner')).toHaveText(winner!);
+    await expect(host.locator('#main').getByTestId('scorecard').locator('li')).toHaveCount(3);
+    await expect(host.locator('#main').getByTestId('scorecard').locator('li').first()).toContainText(winner!.replace(/ (wins|share the win)$/, '').split(' & ')[0]);
     await host.getByRole('button', { name: 'Rematch' }).click();
     for (const page of pages) {
       await expect(page.getByTestId('room-code')).toHaveText(displayCode(code));
