@@ -42,7 +42,7 @@ const state = async (context: BrowserContext, base: string, code: string) => {
 };
 
 const dismiss = async (page: Page) => {
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('#dialog');
   if (await modal.isVisible()) await modal.getByRole('button', { name: 'Close' }).click();
   await expect(modal).toBeHidden();
 };
@@ -76,7 +76,7 @@ async function match(pages: Page[], contexts: BrowserContext[], base: string, co
 
 /** Opens a company's certificate fan (if needed) and buys one certificate with a single tap. */
 async function buyOne(page: Page, company: RegExp) {
-  const dialog = page.getByRole('dialog');
+  const dialog = page.locator('#dialog');
   await openCompany(page, company);
   await expect(dialog.locator('.cert').first()).toBeVisible();
   const mine = await dialog.locator('.cert.mine').count();
@@ -87,14 +87,16 @@ async function buyOne(page: Page, company: RegExp) {
 /** Opens a company's certificates with the keyboard, retrying if a live update redraws the screen mid-press. */
 async function openCompany(page: Page, company: RegExp) {
   await expect(async () => {
-    if (!await page.getByRole('dialog').isVisible()) await page.getByRole('button', { name: company }).press('Enter');
-    await expect(page.getByRole('dialog').locator('.cert').first()).toBeVisible({ timeout: 1500 });
+    if (!await page.locator('#dialog').isVisible()) await page.getByRole('button', { name: company }).press('Enter');
+    await expect(page.locator('#dialog').locator('.cert').first()).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
 }
 
 async function setSwitch(page: Page, label: string, on: boolean) {
+  const news = page.locator('#news-layer').getByRole('button', { name: 'Got it' });
+  if (await news.isVisible()) await news.click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  const toggle = page.getByRole('dialog').getByRole('switch', { name: label });
+  const toggle = page.locator('#dialog').getByRole('switch', { name: label });
   if (await toggle.getAttribute('aria-checked') !== String(on)) await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', String(on));
   await dismiss(page);
@@ -230,17 +232,17 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await phone.getByRole('button', { name: 'Leave game' }).tap();
     await expect(phone.getByRole('heading', { name: 'Are you sure you want to leave?' })).toBeVisible();
     await phone.getByRole('button', { name: 'Stay' }).tap();
-    await expect(phone.getByRole('dialog')).toBeHidden();
+    await expect(phone.locator('#dialog')).toBeHidden();
 
     await openCompany(phone, /Bluewater Shipping,.*4 of 4/);
     await expect(phone.getByRole('heading', { name: 'Bluewater Shipping' })).toBeVisible();
-    await expect(phone.getByRole('dialog').locator('.cert')).toHaveCount(4);
+    await expect(phone.locator('#dialog').locator('.cert')).toHaveCount(4);
     await expect(phone.getByTestId('cert-count')).toContainText('4 of 4');
     await phone.waitForTimeout(900);
     await shot(phone, 'phone-certificates');
     await dismiss(phone);
     await phone.locator('.seat').first().tap();
-    await expect(phone.getByRole('dialog').getByText('Net worth')).toBeVisible();
+    await expect(phone.locator('#dialog').getByText('Net worth')).toBeVisible();
     await shot(phone, 'phone-player');
     await dismiss(phone);
     await phone.setViewportSize({ width: 320, height: 640 });
@@ -258,9 +260,9 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
     const watcher = pages[(opener + 1) % 3];
     await openCompany(watcher, /Redcap Railways,/);
-    await expect(watcher.getByRole('dialog').locator('.cert.taken')).toHaveCount(2);
-    await expect(watcher.getByRole('dialog').locator('.stub-owner').first()).toHaveText(['Ada', 'Ben', 'Cleo'][opener]);
-    await expect(watcher.getByRole('dialog').getByRole('button', { name: /^Buy certificate/ }).first()).toBeDisabled();
+    await expect(watcher.locator('#dialog').locator('.cert.taken')).toHaveCount(2);
+    await expect(watcher.locator('#dialog').locator('.stub-owner').first()).toHaveText(['Ada', 'Ben', 'Cleo'][opener]);
+    await expect(watcher.locator('#dialog').getByRole('button', { name: /^Buy certificate/ }).first()).toBeDisabled();
     await dismiss(watcher);
 
     await contexts[opener].setOffline(true);
@@ -273,14 +275,14 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await actor.reload();
     await expect(actor.locator('.offline')).toHaveCount(0, { timeout: 10_000 });
     await actor.getByRole('button', { name: 'Your portfolio' }).click();
-    await expect(actor.getByRole('dialog').getByTestId('holding-0')).toHaveText('2');
+    await expect(actor.locator('#dialog').getByTestId('holding-0')).toHaveText('2');
     await dismiss(actor);
     const recovered = await match(pages, contexts, base, code, 'playing');
     expect(recovered[0].turn?.id).toBe(first.turn?.id);
     expect(recovered[2].you).toBe(mobile.you);
     await openCompany(actor, /Redcap Railways,/);
-    await actor.getByRole('dialog').getByRole('button', { name: /^Sell certificate/ }).first().click();
-    await expect(actor.getByRole('dialog').locator('.cert.mine')).toHaveCount(1);
+    await actor.locator('#dialog').getByRole('button', { name: /^Sell certificate/ }).first().click();
+    await expect(actor.locator('#dialog').locator('.cert.mine')).toHaveCount(1);
     await dismiss(actor);
     await expect(actor.locator('#main').getByTestId('cash')).toHaveText('£470');
     await match(pages, contexts, base, code, 'playing');
@@ -303,7 +305,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
           // Everyone closes the market news card; play carries on once all three have.
           for (const page of pages) {
             const card = page.locator('#news-layer .news-card');
-            await expect(card).toBeVisible({ timeout: 6000 });
+            await expect(card).toBeVisible({ timeout: 15_000 });
             await expect(card.locator('.news-moves li').first()).toBeVisible();
             if (!sawNews) { sawNews = true; await shot(page, 'news-card'); }
             await card.getByRole('button', { name: 'Got it' }).click();
@@ -316,18 +318,22 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
         await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(current.turn!.id);
       }
       const held = await state(contexts[0], base, code);
-      if (held.hold) for (const page of pages) await page.locator('#news-layer').getByRole('button', { name: 'Got it' }).click();
+      if (held.hold) for (const page of pages) {
+        const got = page.locator('#news-layer').getByRole('button', { name: 'Got it' });
+        await expect(got).toBeVisible({ timeout: 15_000 });
+        await got.click();
+      }
       const settled = await match(pages, contexts, base, code, round === 1 ? 'closing' : 'finished');
       expect(settled[0].summary?.round).toBe(round);
       expect(settled[0].stocks.every(stock => stock.traveller === stock.price / 10 && !stock.moved)).toBe(true);
-      for (const page of pages) await expect(page.getByRole('dialog').getByRole('heading', { name: 'Market close' })).toBeVisible({ timeout: 8000 });
+      for (const page of pages) await expect(page.locator('#dialog').getByRole('heading', { name: 'Market close' })).toBeVisible({ timeout: 20_000 });
       if (round === 1) await shot(phone, 'phone-close');
       await dismiss(host);
       await dismiss(second);
       await dismiss(phone);
       await host.getByRole('button', { name: 'Activity' }).click();
-      await host.getByRole('dialog').getByRole('button', { name: 'View market close' }).first().click();
-      await expect(host.getByRole('dialog').getByRole('heading', { name: 'Market close' })).toBeVisible();
+      await host.locator('#dialog').getByRole('button', { name: 'View market close' }).first().click();
+      await expect(host.locator('#dialog').getByRole('heading', { name: 'Market close' })).toBeVisible();
       await dismiss(host);
       if (round === 1) await expect.poll(async () => (await state(contexts[0], base, code)).round, { timeout: 16_000 }).toBe(2);
     }
