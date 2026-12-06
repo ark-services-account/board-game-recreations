@@ -13,6 +13,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
+    "qrcode-generator": "2.0.4",
     "three": "0.184.0"
   },
   "devDependencies": {

@@ -75,6 +75,16 @@ export type Snapshot = {
   round: number; turn: Turn | null; nextAt: number | null; summary: Summary | null;
   result: Result | null; activity: Activity[]; sequence: number; match: string | null;
 };
+/**
+ * What the TV page sees: the room as a spectator (`you` is empty) plus each round's closing net worth
+ * and running totals for the whole match.
+ */
+export type Watch = Snapshot & {
+  tv: {
+    rounds: { round: number; wealth: Record<string, number> }[];
+    stats: { slumps: number; news: number; traded: number; fees: number; dividends: number };
+  };
+};
 export type PublicRoom = { code: string; host: string; players: number; bots: number };
 export type Command =
   | { type: 'settings'; settings: Settings; revision: number }

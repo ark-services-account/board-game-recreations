@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { act, advance, createRoom, GameError, online, awaySince, upgrade, verifyInventory, OFFLINE_MS } from './game.ts';
 import type { Changes, Random, Room, Seat } from './game.ts';
 import { CODE_ALPHABET, COMPANIES, DEFAULTS, MAX_SEATS, wealth } from './shared.ts';
-import type { Activity, Command, PublicRoom, Snapshot } from './shared.ts';
+import type { Activity, Command, PublicRoom, Snapshot, Summary, Watch } from './shared.ts';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -197,6 +197,30 @@ export class RoomStore {
   history(room: Room, before = room.sequence + 1): Activity[] {
     return this.db.prepare('SELECT data FROM activity WHERE code = ? AND match = ? AND seq < ? ORDER BY seq DESC LIMIT 40')
       .all(room.code, room.match ?? '', before).map(row => JSON.parse(String(row.data)) as Activity);
+  }
+
+  /** The read-only view for the TV page: no seat, nobody's credentials, plus match history for the charts. */
+  watch(code: string, now: number): Watch {
+    const room = this.read(code);
+    const base = this.snapshot(room, '', now);
+    const match = room.match ?? '';
+    const stats = { slumps: 0, news: 0, traded: 0, fees: 0, dividends: 0 };
+    const rounds: Watch['tv']['rounds'] = [];
+    for (const row of this.db.prepare('SELECT data FROM ledger WHERE code = ? AND match = ? ORDER BY id').all(code, match)) {
+      const item = JSON.parse(String(row.data)) as { kind: string; cash?: number; lots?: number; summary?: Summary };
+      if (item.kind === 'buy' || item.kind === 'sell') stats.traded += Math.abs(item.lots ?? 0);
+      else if (item.kind === 'fee') stats.fees -= item.cash ?? 0;
+      else if (item.kind === 'dividend' || item.kind === 'bonus') stats.dividends += item.cash ?? 0;
+      else if (item.kind === 'settlement' && item.summary) {
+        rounds.push({ round: item.summary.round, wealth: Object.fromEntries(item.summary.players.map(p => [p.id, p.after])) });
+      }
+    }
+    for (const row of this.db.prepare(`SELECT data FROM activity WHERE code = ? AND match = ? AND json_extract(data, '$.type') = 'roll'`).all(code, match)) {
+      const roll = (JSON.parse(String(row.data)) as Activity).roll;
+      if (roll?.slump) stats.slumps++;
+      if (roll?.news) stats.news++;
+    }
+    return { ...base, tv: { rounds, stats } };
   }
 
   snapshot(room: Room, you: string, now: number): Snapshot {

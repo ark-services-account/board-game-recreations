@@ -255,7 +255,8 @@ function makeDice(scene: THREE.Scene) {
 type Segment = { from: number; to: number; start: number; dur: number; hop: boolean };
 type Peg = { group: THREE.Group; x: number; base: number; segments: Segment[] };
 
-export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, demo = false) {
+/** `tv` fixes the camera for a screen nobody touches; it eases in towards the rolled company's lane and back. */
+export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, demo = false, tv = false) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
@@ -292,6 +293,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     controls.autoRotate = true;
     controls.autoRotateSpeed = 0.6;
   }
+  if (tv) controls.enabled = false;
   controls.update();
 
   scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a4a3f, 1.9));
@@ -530,6 +532,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   let dirty = true;
   let busyUntil = 0;
   let pending: Stock[] | null = null;
+  let focus: { i: number; start: number; end: number } | null = null;
   controls.addEventListener('change', () => { dirty = true; });
 
   const ease = (t: number) => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
@@ -596,7 +599,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     frame = requestAnimationFrame(draw);
     if (!host.isConnected || !host.clientWidth) return;
     const now = performance.now();
-    let moving = controls.update();
+    let moving = tv ? aim(now) : controls.update();
     for (const peg of pegs) {
       const under = stopAt(peg.price, now).stop;
       moving = placePeg(peg.price, now) || moving;
@@ -632,6 +635,20 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     if (!dirty && !moving && !demo) return;
     renderer.render(scene, camera);
     dirty = false;
+  }
+
+  /** TV camera: a fixed view that pushes in on the rolled lane while the dice and pegs play out. */
+  function aim(now: number) {
+    let k = 0;
+    if (focus) {
+      if (now >= focus.end + 800) focus = null;
+      else k = ease(Math.max(0, Math.min(1, (now - focus.start) / 800, (focus.end + 800 - now) / 800)));
+    }
+    const d = distance * (1 - 0.18 * k);
+    const x = target.x + laneX(focus?.i ?? 0) * 0.5 * k;
+    camera.position.set(x, target.y + Math.sin(tilt) * d, target.z + Math.cos(tilt) * d);
+    camera.lookAt(x, target.y, target.z);
+    return focus !== null;
   }
 
   let top = 0.97;
@@ -740,6 +757,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
         if (roll.news.moves.length || roll.news.prices?.length) at += 750;
       }
       busyUntil = at + 250;
+      if (tv) focus = { i: roll.company, start: now + 600, end: busyUntil };
       pending = after;
       dirty = true;
       return { duration: busyUntil - now, newsAt };

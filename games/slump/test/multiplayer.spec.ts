@@ -406,6 +406,81 @@ test('one player and two bots play a round on their own', async ({ browser }) =>
   }
 });
 
+test('the TV screen shows the lobby, the live game and the final podium without taking a seat', async ({ browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const directory = mkdtempSync(join(tmpdir(), 'slump-tv-'));
+  const port = await freePort();
+  const base = 'http://127.0.0.1:' + port;
+  const server = spawn(process.execPath, ['src/server.ts'], {
+    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'tv.sqlite'), SLUMP_BOT_PACE: '0.15' },
+    stdio: 'ignore',
+  });
+  const phoneContext = await browser.newContext({ ...touchPhone, reducedMotion: 'reduce' });
+  const tvContext = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  const snap = async (page: Page, name: string) => {
+    const body = await page.screenshot();
+    await testInfo.attach(name, { body, contentType: 'image/png' });
+    if (process.env.SLUMP_SHOTS) await page.screenshot({ path: join(process.env.SLUMP_SHOTS, name + '.png') });
+  };
+  try {
+    await expect.poll(async () => { try { return (await fetch(base + '/healthz')).status; } catch { return 0; } }, { timeout: 8000 }).toBe(200);
+    const phone = await phoneContext.newPage();
+    const code = await create(phone, base);
+    await expect(phone.getByTestId('tv-link')).toHaveAttribute('href', '/tv/' + displayCode(code));
+    const tv = await tvContext.newPage();
+    await tv.goto(base + '/tv/' + displayCode(code));
+    await expect(tv).toHaveTitle('Slump! TV');
+    await expect(tv.getByTestId('tv-code')).toHaveText(displayCode(code));
+    await expect(tv.getByRole('img', { name: 'QR code to join this room' })).toBeVisible();
+    await phone.getByRole('button', { name: '+ Easy' }).click();
+    await phone.getByRole('button', { name: '+ Hard' }).click();
+    await expect(tv.locator('.tv-roster li')).toHaveCount(3);
+    await snap(tv, 'tv-lobby');
+    // The TV never takes a seat.
+    expect((await state(phoneContext, base, code)).players).toHaveLength(3);
+    expect((await (await fetch(base + '/api/watch/' + code + '/state')).json()).you).toBe('');
+    await phone.getByLabel('Maximum rounds').fill('1');
+    await phone.getByRole('button', { name: 'Save settings' }).click();
+    await phone.getByRole('button', { name: 'Start match' }).click();
+    await expect(tv.getByTestId('tv-leaderboard').locator('li')).toHaveCount(3);
+    await expect(tv.locator('.tv-stock')).toHaveCount(6);
+    await expect(tv.locator('#tv-status')).toContainText('Round 1 of 1');
+    let bought = false;
+    for (let i = 0; i < 400; i++) {
+      const room = await state(phoneContext, base, code);
+      if (room.phase === 'finished') break;
+      if (room.turn?.player === room.you && !room.hold) {
+        if (!bought) {
+          await buyOne(phone, /Redcap Railways,/);
+          await dismiss(phone);
+          await expect(tv.locator('.tv-flash')).toContainText('Ada bought 1 × Redcap Railways');
+          await snap(tv, 'tv-game');
+          bought = true;
+        }
+        const roll = phone.getByRole('button', { name: 'Roll dice & end turn' });
+        await expect(roll).toBeEnabled({ timeout: 8000 });
+        await roll.click();
+      }
+      await phone.waitForTimeout(400);
+    }
+    expect(bought).toBe(true);
+    await expect(tv.getByTestId('tv-winner')).toBeVisible({ timeout: 30_000 });
+    await expect(tv.getByTestId('tv-podium').locator('.step')).toHaveCount(3);
+    await tv.waitForTimeout(1500);
+    await snap(tv, 'tv-podium');
+    await tv.getByRole('button', { name: 'Switch light or dark mode' }).click();
+    await expect(tv.locator('.tv')).toHaveAttribute('data-theme', 'light');
+    await snap(tv, 'tv-podium-light');
+  } finally {
+    await phoneContext.close();
+    await tvContext.close();
+    const closed = once(server, 'exit');
+    server.kill();
+    await closed;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('two independent browser sessions see the same production trade', async ({ browser }) => {
   const base = process.env.MARKET_LIVE_URL;
   test.skip(!base, 'Set MARKET_LIVE_URL for the deployed site');

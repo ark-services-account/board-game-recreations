@@ -553,3 +553,8 @@ html:not(.in-game) #overlay { top: 70px; }
 .result-float .result { max-height: calc(100dvh - 330px); overflow-y: auto; }
 @keyframes score-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .scorecard li { animation: none; } }
+
+/* "Show on a TV" link in the lobby and settings */
+.tv-share { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.tv-share p { margin: 0 0 8px; }
+a.button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

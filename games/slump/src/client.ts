@@ -706,12 +706,13 @@ async function perform(target: HTMLButtonElement, event: Event) {
   if (!room) return;
   if (action === 'settings') return showSettings();
   if (action === 'log') return showDialog(activityView(room, older, allHistory), undefined, 'log');
-  if (action === 'copy-code' || action === 'copy-link') {
+  if (action === 'copy-code' || action === 'copy-link' || action === 'copy-tv') {
     const value = action === 'copy-code' ? displayCode(room.code)
+      : action === 'copy-tv' ? location.origin + '/tv/' + displayCode(room.code)
       : location.origin + '/?room=' + displayCode(room.code);
     try {
       await navigator.clipboard.writeText(value);
-      alertUser(action === 'copy-code' ? 'Room code copied.' : 'Invite link copied.');
+      alertUser(action === 'copy-code' ? 'Room code copied.' : action === 'copy-tv' ? 'TV link copied.' : 'Invite link copied.');
       if (inDialog) dialog.close();
     } catch {
       showDialog('<h2 id="dialog-title">Copy invite</h2><label>Share with a friend<input readonly value="' + safe(value) + '"></label>');

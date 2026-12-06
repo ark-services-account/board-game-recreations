@@ -16,6 +16,17 @@ The match is one full-screen page built for phones: drag the 3D board to turn it
 - Bots (`src/bot.ts`) act on the server clock (`turn.botAt`), one trade every 1.6 seconds, then roll. Easy trades at random; Medium, Hard and Extreme simulate the rest of the round 12, 80 and 320 times to value each share.
 - Rooms saved under the earlier Market Floor rules go back to their lobby with their seats kept (`upgrade` in `src/game.ts`).
 
+## TV screen
+
+Every room has a read-only screen at `/tv/<room code>` (for example `/tv/ABC-123`). The lobby and the in-game settings have **Open TV screen** and **Copy TV link** buttons. Put it on a TV or laptop that everyone can see:
+
+- **Lobby:** the room code in large type, a QR code to join from a phone, the players and the settings.
+- **In play:** the 3D board with a fixed camera that pushes in on each roll. Alongside it are a live leaderboard with target bars, a net worth chart by round, round awards, match totals (shares traded, fees, dividends, slumps and news cards), a ticker for all six companies and the latest actions. Each trade flashes up large for a couple of seconds.
+- **Big moments:** market news, the market close and the final podium take over the screen. The TV never holds play up and never takes a seat.
+- **Controls:** light and dark mode, full screen and *Tap for sound*. Browsers only play audio after someone taps the page. The page asks the screen not to sleep and reconnects by itself.
+
+Anyone with the room code can watch, just as they could join. The watch feed (`/api/watch/<code>/state|live`) is rate limited and allows six screens per room.
+
 ## Run locally
 
 Use Node 24.15 or later. From `apps/market-floor`:

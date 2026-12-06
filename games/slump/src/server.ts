@@ -15,10 +15,12 @@ if (production && (!origin || !/^https:\/\/[^/]+$/.test(origin))) throw new Erro
 const database = resolve(process.env.DATABASE_PATH ?? 'data/market-floor.sqlite');
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const index = readFileSync(resolve(dist, 'index.html'));
+const tvIndex = readFileSync(resolve(dist, 'tv.html'));
 mkdirSync(dirname(database), { recursive: true });
 const store = new RoomStore(database);
 const clientVersion = process.env.BUILD_SHA ?? 'local';
-const streams = new Map<string, Set<{ token: string; res: ServerResponse }>>();
+const streams = new Map<string, Set<{ token: string; res: ServerResponse; watch?: boolean }>>();
+const WATCHERS = 6;
 const rates = new Map<string, { used: number; until: number }>();
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -110,7 +112,7 @@ function send(res: ServerResponse, line: string) {
 function broadcast(code: string) {
   for (const stream of streams.get(code) ?? []) {
     try {
-      const state = snapshot(code, stream.token);
+      const state = stream.watch ? store.watch(code, Date.now()) : snapshot(code, stream.token);
       send(stream.res, 'id: ' + state.revision + '\ndata: ' + JSON.stringify(state) + '\n\n');
     } catch {
       stream.res.end();
@@ -142,6 +144,31 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/public') {
       touchRate('public:' + ip(req), 30, Date.now());
       return json(res, 200, store.publicRooms(Date.now()));
+    }
+    // The TV page: read-only, no seat. Anyone with the room code can watch, as they could join.
+    const watching = /^\/api\/watch\/([A-Z2-9]{6})\/(state|live)$/.exec(url.pathname);
+    if (req.method === 'GET' && watching && validCode(watching[1])) {
+      const [, code, route] = watching;
+      const now = Date.now();
+      touchRate('watch:' + ip(req), 40, now);
+      const state = store.watch(code, now);
+      if (route === 'state') return json(res, 200, state);
+      const group = streams.get(code) ?? new Set();
+      if ([...group].filter(stream => stream.watch).length >= WATCHERS) throw new GameError('Too many screens are watching this room.', 429);
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      });
+      const stream = { token: '', res, watch: true };
+      group.add(stream);
+      streams.set(code, group);
+      res.on('close', () => {
+        group.delete(stream);
+        if (!group.size) streams.delete(code);
+      });
+      send(res, 'retry: 1500\n\n');
+      send(res, 'id: ' + state.revision + '\ndata: ' + JSON.stringify(state) + '\n\n');
+      return;
     }
     if (req.method === 'POST') ensureSameOrigin(req);
     if (req.method === 'POST' && url.pathname === '/api/rooms') {
@@ -210,10 +237,11 @@ const server = createServer(async (req, res) => {
         return json(res, 200, snapshot(code, token));
       }
     }
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/assets/'))) {
-      if (url.pathname === '/') {
+    const tvPage = /^\/tv\/[A-Za-z2-9-]{6,7}$/.test(url.pathname);
+    if (req.method === 'GET' && (url.pathname === '/' || tvPage || url.pathname.startsWith('/assets/'))) {
+      if (url.pathname === '/' || tvPage) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-        return res.end(index);
+        return res.end(tvPage ? tvIndex : index);
       }
       const asset = resolve(dist, '.' + url.pathname);
       const type = contentTypes[extname(asset)];

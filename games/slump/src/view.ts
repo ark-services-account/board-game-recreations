@@ -19,8 +19,8 @@ const UI = {
   recentre: 'M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1V2Zm1 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10Zm0 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4Z',
 };
 const logo = '<span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>';
-const initials = (name: string) => name.replace(/\(.*\)/, '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-const firmBadge = (i: number, css = '') => `<span class="badge firm-${i} ${css}">${iconSvg(COMPANIES[i].icon)}</span>`;
+export const initials = (name: string) => name.replace(/\(.*\)/, '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+export const firmBadge = (i: number, css = '') => `<span class="badge firm-${i} ${css}">${iconSvg(COMPANIES[i].icon)}</span>`;
 
 export function header(code: string, live: boolean, sound: boolean, reduced: boolean) {
   return `<header class="top"><div class="top-inner">
@@ -94,6 +94,12 @@ export function leaderboard(room: Snapshot) {
   }).join('')}</ol>`;
 }
 
+/** "Show on a TV": a read-only screen for the room at /tv/<code>, for a television or laptop everyone can see. */
+function tvLink(room: Snapshot) {
+  return `<div class="tv-share"><p class="small"><b>Show on a TV.</b> Open this link on a TV or laptop. It shows the board, leaderboard and news, and never takes a seat.</p>
+    <div class="row"><a class="button secondary" href="/tv/${displayCode(room.code)}" target="_blank" rel="noopener" data-testid="tv-link">Open TV screen</a>${button('copy-tv', 'Copy TV link')}</div></div>`;
+}
+
 function result(room: Snapshot) {
   if (!room.result) return '';
   const { winners, wealth, reason, rounds } = room.result;
@@ -121,6 +127,7 @@ export function lobby(room: Snapshot, settings: Settings, dirty: boolean, locked
     ${result(room)}
     <div class="lobby-grid"><section class="panel invite"><p class="kicker">Room code</p><p class="code" data-testid="room-code">${displayCode(room.code)}</p>
       <div class="row">${button('copy-code', 'Copy code')}${button('copy-link', 'Copy invite link')}</div>
+      ${tvLink(room)}
       ${room.summary ? button('latest-close', 'Last market close') : ''}
       <h2>Players <span class="muted">${room.players.length} / ${MAX_SEATS}</span></h2>${roster(room, host, locked)}${hostButton(room, now, locked)}
       ${host ? `<div class="add-bots"><p class="small">Add a bot to fill a seat:</p><div class="row">${BOT_LEVELS.map(level =>
@@ -312,6 +319,7 @@ export function settingsView(room: Snapshot, sound: boolean, vibrate: boolean, r
     ${row('sound', 'Sound', sound)}${row('vibrate', 'Vibrate on my turn', vibrate)}${row('motion', 'Reduced motion', reduced)}${row('view', '3D board', boardMode)}</ul>
     <div class="settings-buttons">
       ${button('guide', 'How to Play')}${button('copy-link', 'Copy invite link')}
+      ${tvLink(room)}
       ${skip ? button('skip', 'Skip ' + safe(active!.name) + '’s turn', 'secondary', locked) : ''}
       ${hostButton(room, now, locked)}
     </div>
