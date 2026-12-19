@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: './test',
   testMatch: '*.spec.ts',
   workers: 1,
+  retries: process.env.CI ? 2 : 0,
   timeout: 70_000,
   use: {
     browserName: 'chromium',
