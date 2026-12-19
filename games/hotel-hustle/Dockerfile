@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM node:24-alpine
 ARG BUILD_ID=local
-LABEL org.opencontainers.image.source="https://github.com/Ark-Services-Organisation/ark-services"
+LABEL org.opencontainers.image.source="https://github.com/ark-services-account/board-game-recreations"
 ENV NODE_ENV=production PORT=8080 DATABASE_PATH=/data/hotel-hustle.sqlite BUILD_SHA=$BUILD_ID
 WORKDIR /app
 RUN mkdir /data && chown node:node /data

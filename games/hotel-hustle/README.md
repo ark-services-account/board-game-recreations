@@ -1,8 +1,10 @@
 # Hotel Hustle
 
-Hotel Hustle (code folder `hotel-hustle`, served at hotelhustle.arkservices.app) is a 3D hotel-building board game for 2 to 4 players, made for phones held sideways. The shell (rooms, lobby, seat cookies, live updates, bots, deploy) is copied from Slump! in `apps/market-floor`.
+> Unofficial fan-made game, inspired by classic hotel-building board games. Not affiliated with any publisher. See [DISCLAIMER](../../DISCLAIMER.md).
 
-It plays like the classic hotel-building board games, but the board, hotels, models and cards are this game's own design. The owner asked for a copy of Hotel Tycoon; that was declined. Keep it that way: no original hotel names, board layout or artwork.
+Hotel Hustle is a 3D hotel-building board game for 2 to 4 players, made for phones held sideways. The shell (rooms, lobby, seat cookies, live updates, bots) is shared with Slump! in `games/slump`.
+
+It is inspired by classic hotel-building board games, but the board, hotels, models and cards are this game's own design. Keep it that way: no names, board layout or artwork from any commercial game.
 
 ## The rules
 
@@ -48,8 +50,6 @@ npm run test:browser
 
 Open http://localhost:8080. `HOTEL_BOT_PACE` (0.02 to 1) speeds up bots for testing. `PORT`, `HOST` and `DATABASE_PATH` work as in Slump!.
 
-## Production
+## Hosting
 
-Target `https://hotelhustle.arkservices.app`, the same way as Slump!. The image is `ghcr.io/ark-services-organisation/ark-hotel-hustle:sha-<commit>`. CI (Verify, Build ARK images, Deploy ARK apps) already knows the app as `hotel-hustle`, and the deploy check reads `/healthz`.
-
-First provisioning matches Slump!: create the `ark-hotel-hustle` Docker Image application in the ARK Coolify project on `arkhosting`. Use internal port 8080, `PUBLIC_ORIGIN=https://hotelhustle.arkservices.app`, a named volume at `/data` writable by UID 1000, health check `GET /healthz` and one replica. Add proxied DNS through `ark-host`, and set `TRUST_CLOUDFLARE=1` when the tunnel is the only way in. Do not buffer `/api/rooms/*/live`.
+The `Dockerfile` matches Slump!: port 8080, `GET /healthz`, a volume at `/data` writable by UID 1000 and one replica. Set `PUBLIC_ORIGIN` to the public URL, and `TRUST_CLOUDFLARE=1` only when Cloudflare is the sole public ingress.
