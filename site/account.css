@@ -207,3 +207,13 @@ button.compact {
 button[hidden] {
   display: none;
 }
+button.launch:not(.alert) {
+  background: linear-gradient(#246193, #174271);
+  border-color: #8ecfff88;
+}
+[data-action='guest'] {
+  display: block;
+  margin: 12px auto 0;
+  width: 100%;
+  background: transparent;
+}

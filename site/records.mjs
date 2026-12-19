@@ -49,7 +49,7 @@ export function record(name, game, code, status, winner, match = code, seat = na
 // Resolve the account once and keep the association even if the session expires mid-game.
 export function report({ game, code, match, players, winners, status }) {
   if (
-    !['slump', 'hotel-tycoon', 'island-hoteliers'].includes(game) ||
+    !['slump', 'hotel-tycoon'].includes(game) ||
     !/^[A-Z0-9]{4,6}$/.test(code) ||
     !match ||
     !Array.isArray(players) ||

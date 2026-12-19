@@ -51,7 +51,7 @@ test(
     const sealed = await a.ask('read')
     assert.equal(sealed.g.players[0].avatar, 6)
     assert.ok(!sealed.g.players[0].mission && !sealed.g.pool)
-    assert.ok(sealed.g.board.every((t) => t.owner === -1 && t.n === 0))
+    assert.ok(sealed.g.board.every((t) => t.owner >= 0 && (t.owner === 3 ? t.n > 0 : t.n === 0)))
     await a.ask('choose', { slot: 5 }, 400)
     for (const [i, client] of [a, b, c].entries()) {
       const g = (await client.ask('choose', { slot: 4 })).g
@@ -59,16 +59,12 @@ test(
       await client.ask('choose', { slot: 1 }, 400)
     }
     let draft = await a.ask('read')
-    while (draft.g.claiming)
-      draft = await [a, b, c][draft.g.turn].ask('claim', {
-        v: draft.v,
-        to: draft.g.board.findIndex((t) => t.owner === -1),
-      })
     for (const [i, client] of [a, b, c].entries()) {
       const g = draft.g
       const allocation = g.board.map(() => 0)
       await client.ask('muster', { allocation }, 400)
-      allocation[g.board.findIndex((t) => t.owner === i)] = g.players[i].reserve
+      g.board.forEach((t, id) => (allocation[id] = Number(t.owner === i)))
+      allocation[allocation.indexOf(1)] += g.players[i].reserve - allocation.reduce((a, b) => a + b, 0)
       await client.ask('muster', { allocation })
     }
     await a.ask('chat', { to: 1, text: 'private' })
@@ -137,11 +133,10 @@ test(
     const ask = (i, type, extra = {}) => players[i]('/risk/api', { type, code, v: state.v, ...extra })
     await ask(1, 'join')
     state = await ask(0, 'start')
-    while (state.g.claiming)
-      state = await ask(state.g.turn, 'claim', { to: state.g.board.findIndex((t) => t.owner === -1) })
     for (let i = 0; i < 2; i++) {
       const allocation = state.g.board.map(() => 0)
-      allocation[state.g.board.findIndex((t) => t.owner === i)] = state.g.players[i].reserve
+      state.g.board.forEach((t, id) => (allocation[id] = Number(t.owner === i)))
+      allocation[allocation.indexOf(1)] += state.g.players[i].reserve - allocation.reduce((a, b) => a + b, 0)
       state = await ask(i, 'muster', { allocation })
     }
     for (let i = 0; i < 2000 && state.g.phase !== 'over'; i++) {

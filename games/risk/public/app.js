@@ -112,7 +112,7 @@ async function send(type, fields = {}, quiet = false) {
       if (sheet.open && tab !== 'draft') sheet.close()
     }
     if (changed || !old?.g) {
-      from = to = null
+      if (!(old?.g?.phase === 'setup' && g.phase === 'setup' && allocating())) from = to = null
       n = 1
       cardSet = []
       if (g.phase === 'move') n = g.minMove
@@ -192,6 +192,19 @@ function startPage() {
  <div class="divider">or join a room</div>
  <div class="join"><input id="join" maxlength="6" placeholder="Room code" aria-label="Room code">${btn('join', 'Join')}${btn('watch', 'TV')}</div>
  ${last ? btn('return', '↻ &nbsp; Resume ' + esc(last), 'wide ghost') : ''}</section>`
+  if (!sessionStorage.riskSideways && matchMedia('(orientation:portrait)').matches) {
+    $('desk').insertAdjacentHTML(
+      'beforeend',
+      '<aside id="sideways"><span aria-hidden="true">↻</span><div><b>Try landscape</b><br>Turn your device sideways for a wider board.</div><button aria-label="Dismiss tip">×</button></aside>',
+    )
+    const tip = $('sideways')
+    $('desk').prepend(tip)
+    tip.querySelector('button').onclick = () => tip.remove()
+    sessionStorage.riskSideways = '1'
+    setTimeout(() => {
+      if (getComputedStyle(tip).position === 'fixed') tip.remove()
+    }, 7000)
+  }
   $('join').value = params.get('room') || ''
   if ($('name')) $('name').value = localStorage.riskName || ''
 }
@@ -239,9 +252,25 @@ function plan() {
 function place(i) {
   if (room.g.players[room.me].cards.length >= 5) return cards()
   if (room.g.board[i].owner !== room.me) return notify('Choose one of your highlighted territories')
-  if (draft.length >= pool()) return notify('Confirm your deployment or undo a placement')
-  draft.push(i)
   to = i
+  board.focus(i, true)
+  draw()
+}
+function unguarded(allocation) {
+  return room.g.board.flatMap((t, j) => (t.owner === room.me && !t.n && !allocation[j] ? [j] : []))
+}
+function adjust(delta) {
+  if (!allocating() || to === null) return
+  const allocation = plan(),
+    missing = unguarded(allocation)
+  if (delta > 0) {
+    if (draft.length >= pool() || (pool() - draft.length <= missing.length && !missing.includes(to))) return
+    draft.push(to)
+  } else {
+    const last = draft.lastIndexOf(to)
+    if (last < 0) return
+    draft.splice(last, 1)
+  }
   sessionStorage.setItem('risk/' + draftKey, JSON.stringify(draft))
   if (!localStorage.noBuzz && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12)
   audio('place')
@@ -264,7 +293,7 @@ function briefing() {
     setTimeout(() => {
       if (tab === 'draft')
         open(
-          `<div class="eyebrow">For your eyes only</div><h2>Your secret mission</h2><div class="mission reveal">♜<br>${esc(self.mission)}</div>${btn('brief', 'Choose my territory →', 'primary wide')}`,
+          `<div class="eyebrow">For your eyes only</div><h2>Your secret mission</h2><div class="mission reveal">♜<br>${esc(self.mission)}</div>${btn('brief', 'See my territories →', 'primary wide')}`,
           'reveal',
         )
     }, 420)
@@ -273,9 +302,9 @@ function briefing() {
 function explain() {
   const { g, me } = room
   open(
-    `<div class="eyebrow">Field orders &nbsp; / &nbsp; 02</div><h2>Raise your army</h2><p>${esc(g.players[me].mission || goals[g.mode])}</p>
+    `<div class="eyebrow">Field orders &nbsp; / &nbsp; 02</div><h2>Deploy your army</h2><p>${esc(g.players[me].mission || goals[g.mode])}</p>
  <div class="ordersIntro">${portrait(g.players[me])}<b>${num(g.board, me)} territories · ${pool()} reserves</b></div>
- <p>Start with an empty map. Take turns tapping an unclaimed territory to place one soldier. Once all 42 are claimed, divide your remaining troops between your lands.</p>
+ <p>${g.claiming ? 'Take turns claiming one empty territory at a time.' : 'Your territories were dealt at random. Place at least one unit on each. Tap a highlighted land, then use − and + to set its army. Keep going until your reserves are empty.'}</p>
  <div class="values"><b>♟ 1<small>Infantry</small></b><b>♞ 5<small>Cavalry</small></b><b>♜ 10<small>Artillery</small></b></div>
  ${btn('understood', 'Place my armies →', 'primary wide')}`,
     'brief',
@@ -493,11 +522,41 @@ function draw() {
     const allocation = plan(),
       remaining = pool() - draft.length
     shown = { ...g, board: map.map((t, i) => ({ ...t, n: t.n + allocation[i] })) }
-    title = `<span class="reserve">${remaining}</span> ${remaining ? (phase === 'setup' ? 'starting armies' : 'reinforcements') : 'Ready to march'}${to === null ? '' : ' · ' + land(to)}`
+    const missing = unguarded(allocation)
+    const count = to === null ? 0 : map[to].n + allocation[to]
+    const locked = remaining <= missing.length && !missing.includes(to)
+    title = to === null ? 'Choose a territory' : land(to)
     details =
       g.players[me].cards.length >= 5
         ? btn('cards', 'Trade a set first', 'primary')
-        : `<div class="row">${remaining ? '<small>Tap a territory to add one</small>' : btn('commit', 'Deploy armies', 'primary')}${btn('undo', '↶ Undo', '', !draft.length)}${draft.length > 1 ? btn('reset', 'Reset', 'ghost') : ''}</div>`
+        : '<div class="distribute"><small><b>' +
+          remaining +
+          '</b> in reserve' +
+          (missing.length ? ' · ' + missing.length + ' empty' : '') +
+          '</small>' +
+          (to === null
+            ? '<span>Tap a highlighted land</span>'
+            : '<div class="counter">' +
+              btn('less', '−', '', !allocation[to]).replace(
+                '<button',
+                '<button aria-label="Remove one unit"',
+              ) +
+              '<strong aria-live="polite">' +
+              count +
+              '</strong>' +
+              btn('more', '+', '', !remaining || locked).replace(
+                '<button',
+                '<button aria-label="Add one unit"',
+              ) +
+              '</div>') +
+          '<div class="actions">' +
+          (to === null ? '' : btn('overview', 'Map', 'ghost')) +
+          (missing.length
+            ? btn('empty', 'Next empty', 'primary')
+            : remaining
+              ? btn('cycle', 'Next land')
+              : btn('commit', 'Deploy', 'primary')) +
+          '</div></div>'
   } else if (phase === 'move') {
     title = 'Advance into ' + land(b.to)
     details = amount(g.minMove, map[b.from].n - 1, 'move', 'Advance')
@@ -914,18 +973,26 @@ async function dispatch(id) {
       sessionStorage.setItem('brief/' + room.code + '/' + room.me, '1')
       sheet.close()
       return
-    case 'undo':
-    case 'reset':
-      if (type === 'undo') draft.pop()
-      else draft = []
-      sessionStorage.setItem('risk/' + draftKey, JSON.stringify(draft))
-      to = draft.at(-1) ?? null
-      draw()
-      return
+    case 'less':
+      return adjust(-1)
+    case 'more':
+      return adjust(1)
+    case 'overview':
+      to = null
+      board.home()
+      return draw()
+    case 'empty':
+    case 'cycle': {
+      const options = type === 'empty' ? unguarded(plan()) : targets()
+      return place(options.find((j) => j > (to ?? -1)) ?? options[0])
+    }
     case 'commit': {
       const key = draftKey
       await send(room.g.phase === 'setup' ? 'muster' : 'place', { allocation: plan(), v: room.v })
-      if (!allocating() || draftKey !== key) sessionStorage.removeItem('risk/' + key)
+      if (!allocating() || draftKey !== key) {
+        sessionStorage.removeItem('risk/' + key)
+        board.home()
+      }
       return
     }
     case 'in':
@@ -1093,7 +1160,7 @@ document.addEventListener('input', (e) => {
 })
 $('help').onclick = () =>
   open(
-    `<h2>Field manual</h2><p>Pick a sealed mission, then claim one free land per turn. Place your remaining units after all lands are claimed. Play a direct duel or bring up to six armies. Win by completing your objective, owning all 42 lands or taking 24 in Quick Conquest.</p><h3>1 · Reinforce</h3><p>Trade sets, then tap your lands to deploy. Earn one army per three lands, at least three, plus continent bonuses.</p><h3>2 · Attack</h3><p>Gold routes cross the sea. Tap a lit stack to see every attack route, including the Pacific crossing, or tap an enemy to choose the strongest adjacent force. Choose up to three dice, then tap or flick Roll dice upwards. Repeat keeps rolling against that neighbour until stopped, conquered or down to one army. After red rolls, the defender chooses and rolls up to two blue dice. Compare highest pairs, ties favour defence. Advance after victory.</p><h3>3 · Fortify</h3><p>Move once to an adjacent friendly territory or end your turn. Earn a card if you took land. Trade at five cards.</p><p>Drag to pan, pinch to zoom and twist to rotate. Shift-drag to tilt on desktop. Tap ⌖ to reset. Open TV on another device using the same room code. Sign in before joining to resume on another device.</p>${['Music', 'Effects'].map((channel) => `<label>${channel}<input type="range" min="0" max="100" value="${Number(localStorage['risk' + channel] ?? 80)}" data-volume="${channel}"></label>`).join('')}<label>Feedback</label>${btn('shake', shake ? 'Disable shake' : 'Shake to roll')} ${btn('buzz', localStorage.noBuzz ? 'Enable vibrations' : 'Mute vibrations')}`,
+    `<h2>Field manual</h2><p>Territories are dealt randomly. Place at least one unit on each of yours. Use Next empty to find the rest. Play a direct duel or bring up to six armies. Win by completing your objective, owning all 42 lands or taking 24 in Quick Conquest.</p><h3>1 · Reinforce</h3><p>Trade sets, then select a territory and use − and + to allocate your units. Earn one army per three lands, at least three, plus continent bonuses.</p><h3>2 · Attack</h3><p>Fine dotted routes cross the sea. Tap a lit stack to see every attack route, including the Pacific crossing, or tap an enemy to choose the strongest adjacent force. Choose up to three dice, then tap or flick Roll dice upwards. Repeat keeps rolling against that neighbour until stopped, conquered or down to one army. After red rolls, the defender chooses and rolls up to two blue dice. Compare highest pairs, ties favour defence. Advance after victory.</p><h3>3 · Fortify</h3><p>Move once to an adjacent friendly territory or end your turn. Earn a card if you took land. Trade at five cards.</p><p>Drag to pan, pinch to zoom and twist to rotate. Shift-drag to tilt on desktop. Tap ⌖ to reset. Open TV on another device using the same room code. Sign in before joining to resume on another device.</p>${['Music', 'Effects'].map((channel) => `<label>${channel}<input type="range" min="0" max="100" value="${Number(localStorage['risk' + channel] ?? 80)}" data-volume="${channel}"></label>`).join('')}<label>Feedback</label>${btn('shake', shake ? 'Disable shake' : 'Shake to roll')} ${btn('buzz', localStorage.noBuzz ? 'Enable vibrations' : 'Mute vibrations')}`,
   )
 $('home').onclick = () => board.home()
 $('sound').onclick = () => soundToggle($('sound'))

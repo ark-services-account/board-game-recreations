@@ -6,7 +6,7 @@ import { db, history, session } from './records.mjs'
 const derive = promisify(scrypt)
 const digest = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 30 * 86400
-const games = ['slump', 'hotel-tycoon', 'island-hoteliers', 'risk']
+const games = ['slump', 'hotel-tycoon', 'risk']
 const rates = new Map()
 const fail = (status, message) => {
   throw Object.assign(Error(message), { status })

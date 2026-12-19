@@ -16,7 +16,7 @@ one action for the current bot without changing the game.
 | Phase | Action fields | Effect |
 | --- | --- | --- |
 | setup | type choose, slot 0–4 | Secret Mission only. Select one of five eligible face-down cards from the shuffled pool. |
-| setup | type claim, to | In turn, place one unit on an empty territory until all 42 are held. |
+| setup | type claim, to | Only for saved rooms already in a manual draft. |
 | setup | type muster, allocation | Submit an array of 42 counts, one per territory, summing to the full reserve. All players must finish before the first turn. |
 | deploy | type place, allocation | Place all current reinforcements at once using the same format. |
 | deploy | type trade, cards [i,j,k] | Three distinct zero-based hand indices. Mandatory at five or more cards before placing armies. |
@@ -43,7 +43,7 @@ The reference archive lacks an authenticated complete manual. We use the
 [later UK rules and optional escalating sets](https://www.kent.ac.uk/smsas/personal/odl/riskfaq.htm)
 with these conventions for online play.
 
-* Territories start empty. Each claim spends one starting army. Players place their remaining starting armies. Each seat starts with 40/35/30/25/20
+* Shuffle territory ownership with equal counts (within one). Any surplus lands go to randomly chosen seats. Each player manually distributes their full army with at least one on each land. Each seat starts with 40/35/30/25/20
   armies for 2/3/4/5/6 players. Two players duel directly without neutrals.
 * Each turn awards max(3, floor(territories / 3)) plus full region bonuses.
   Card IDs are territory indices, with −1 wild. ID modulo 3 gives the symbol

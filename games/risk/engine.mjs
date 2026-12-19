@@ -30,7 +30,9 @@ export function start(players, mode) {
   const colors = new Set(players.map((p) => p.color))
   check(colors.size === players.length, 'Choose different colours')
   const pool = shuffle(missions.filter((_, i) => goals[i].color == null || colors.has(goals[i].color)))
-  const board = ids.map(() => ({ owner: -1, n: 0 }))
+  // Shuffle every territory without geographical constraints. Randomise who gets any remainder too.
+  const order = shuffle(players.map((_, i) => i))
+  const board = shuffle(ids.map((i) => ({ owner: order[i % players.length], n: 0 })))
   const seats = players.map(({ name, color, bot = '' }, seat) => {
     check(inRange(color, 0, 5) && levels.includes(bot), 'Invalid colour or bot')
     return {
@@ -72,13 +74,14 @@ export function start(players, mode) {
   g.phase = 'setup'
   g.left = 0
   g.pool = pool
-  g.claiming = true
+  g.claiming = false
   for (const [index, p] of seats.entries())
     if (p.bot && mode === 'mission') act(g, index, { type: 'choose', slot: randomInt(5) })
   advanceClaims(g)
   return g
 }
 
+// Older saved campaigns may still be partway through a manual land draft.
 function claim(g, id) {
   check(Number.isInteger(id) && g.board[id]?.owner === -1, 'Pick an unclaimed territory')
   g.board[id] = { owner: g.turn, n: 1 }
@@ -100,8 +103,9 @@ function advanceClaims(g) {
     if (!p.bot) continue
     const places = ids.filter((id) => g.board[id].owner === index)
     const front = places.filter((id) => links[id].some((j) => g.board[j].owner !== index))
-    const allocation = ids.map(() => 0)
-    for (let i = 0; i < p.reserve; i++) allocation[pick(p.bot === 'easy' || !front.length ? places : front)]++
+    const allocation = ids.map((id) => Number(g.board[id].owner === index && !g.board[id].n))
+    for (let i = allocation.reduce((a, b) => a + b, 0); i < p.reserve; i++)
+      allocation[pick(p.bot === 'easy' || !front.length ? places : front)]++
     act(g, index, { type: 'muster', allocation })
   }
 }
@@ -304,6 +308,11 @@ function distribute(g, index, allocation, total) {
       allocation.reduce((sum, n) => sum + n, 0) === total,
     'Allocate the exact reserve to your own territories',
   )
+  if (g.phase === 'setup')
+    check(
+      g.board.every((t, id) => t.owner !== index || t.n + allocation[id] >= 1),
+      'Place at least one unit on every territory',
+    )
   ids.forEach((id) => (g.board[id].n += allocation[id]))
 }
 

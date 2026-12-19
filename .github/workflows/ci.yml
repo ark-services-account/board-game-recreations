@@ -25,10 +25,6 @@ jobs:
             node: '24'
             build: npm run build
             test: npm test
-          - game: island-hoteliers
-            node: '22'
-            build: npm run build
-            test: npm test
     defaults:
       run:
         working-directory: games/${{ matrix.game }}
@@ -92,7 +88,6 @@ jobs:
         include:
           - { game: slump, context: games/slump, base: /flutter }
           - { game: hotel-tycoon, context: games/hotel-tycoon, base: /hotel-tycoon }
-          - { game: island-hoteliers, context: games/island-hoteliers, base: /island-hoteliers }
           - { game: site, context: ., dockerfile: site/Dockerfile, base: / }
     steps:
       - uses: actions/checkout@v4

@@ -229,6 +229,7 @@ export function createBoard(
     piece.position.copy(anchor)
     const marker = new THREE.Group()
     marker.position.copy(anchor)
+    marker.position.y = 0.128
     const halo = new THREE.Mesh(ring, white)
     const edge = new THREE.Mesh(line, white)
     const outline = new THREE.Mesh(backing, dark)
@@ -259,7 +260,7 @@ export function createBoard(
     const pixels = fit * zoom
     const side = h <= 600 && w > h && w <= 950
     const dx = side ? 66 : 0,
-      dy = side ? -20 : portrait ? 0 : 22
+      dy = side ? -20 : portrait ? 13 : 22
     camera.left = (-w / 2 + dx) / pixels
     camera.right = (w / 2 + dx) / pixels
     camera.bottom = (-h / 2 - dy) / pixels
@@ -279,10 +280,18 @@ export function createBoard(
   function home() {
     moveTo(homeView())
   }
-  function focus(index) {
+  function focus(index, placing = false) {
     if (!units[index]) return
     const { x, z } = units[index].anchor
-    moveTo({ ...view, x, z, zoom: clamp(Math.min(w, h) / (4.6 * fit), 1.6, 5) })
+    moveTo(
+      {
+        ...view,
+        x,
+        z,
+        zoom: placing ? clamp(view.zoom, 1.45, 3) : clamp(Math.min(w, h) / (4.6 * fit), 1.6, 5),
+      },
+      placing ? 300 : 480,
+    )
   }
   function resize() {
     const oldPortrait = portrait
@@ -292,7 +301,7 @@ export function createBoard(
     const width = portrait ? H : W,
       height = portrait ? W : H
     const side = h <= 600 && w > h && w <= 950
-    const inset = side ? 54 : portrait ? Math.min(h * 0.36, 270) : Math.min(h * 0.25, 174)
+    const inset = side ? 54 : portrait ? Math.min(h * 0.43, 334) : Math.min(h * 0.25, 174)
     fit = Math.min((w - (side ? 266 : 0)) / (width + 0.42), (h - inset) / (height * cos(0.39) + 0.28))
     ratio = Math.min(devicePixelRatio || 1, 1.85, Math.max(1, Math.sqrt(4500000 / (w * h))))
     renderer.setPixelRatio(ratio)
@@ -304,6 +313,7 @@ export function createBoard(
       view = homeView()
       tween = null
       if (fight) fight.restore = null
+      else if (selected != null && targets.has(selected)) focus(selected, true)
     }
     applyView()
     invalidate(true)
@@ -444,7 +454,7 @@ export function createBoard(
         ctx.save()
         ctx.translate(a.x, a.y)
         ctx.rotate(Math.atan2(dy, dx))
-        ctx.globalAlpha = active ? (aimed == null || chosen ? 1 : 0.48) : focus ? 0.32 : 0.86
+        ctx.globalAlpha = active ? (aimed == null || chosen ? 1 : 0.48) : focus ? 0.08 : 0.45
         const ink = chosen ? '#ff8656' : active ? '#fffbd1' : '#ffda80'
         const bend = Math.min(d * 0.19, 35)
         ctx.beginPath()
@@ -452,11 +462,12 @@ export function createBoard(
         ctx.quadraticCurveTo(d / 2, -bend, d, 0)
         ctx.lineCap = 'round'
         ctx.strokeStyle = '#102534'
-        ctx.lineWidth = active ? 6 : 3.6
+        if (!active) ctx.setLineDash([1.3, 4])
+        ctx.lineWidth = active ? 4 : 1.9
         ctx.stroke()
-        ctx.lineWidth = active ? 3 : 1.8
+        ctx.lineWidth = active ? 2.3 : 1.2
         ctx.strokeStyle = ink
-        if (!active) ctx.setLineDash([4, 5])
+        if (!active) ctx.setLineDash([1.3, 4])
         ctx.stroke()
         ctx.setLineDash([])
         ctx.translate(wrap ? d : d / 2, wrap ? 0 : -bend / 2)
@@ -470,7 +481,7 @@ export function createBoard(
           ctx.lineTo(-2, 0)
           ctx.lineTo(-5, 6)
           ctx.closePath()
-        } else ctx.arc(0, 0, wrap ? 6 : 2.8, 0, PI * 2)
+        } else if (wrap) ctx.arc(0, 0, 4, 0, PI * 2)
         ctx.stroke()
         ctx.fill()
         if (wrap && !active) {
@@ -580,18 +591,28 @@ export function createBoard(
         y = u.by
       ctx.beginPath()
       ctx.arc(x, y, u.radius, 0, PI * 2)
-      ctx.fillStyle = colors[u.color]
+      ctx.fillStyle = u.n ? colors[u.color] : '#102432de'
       ctx.shadowColor = '#150c06e6'
       ctx.shadowBlur = 3 * ratio
       ctx.shadowOffsetY = ratio
       ctx.fill()
       ctx.shadowColor = 'transparent'
-      ctx.strokeStyle = highlight ? '#ffcf48' : '#fff8e8'
+      ctx.strokeStyle = highlight ? '#ffcf48' : u.n ? '#fff8e8' : colors[u.color]
       ctx.lineWidth = highlight ? 3 : targets.has(u.i) ? 2 : 1.2
       ctx.stroke()
       const { r: red, g, b } = paints[u.color].color
       ctx.fillStyle = 0.2126 * red + 0.7152 * g + 0.0722 * b > 0.195 ? '#14110d' : 'white'
-      ctx.fillText(u.n, x, y + 0.35, u.radius * 1.72)
+      if (!u.n) {
+        ctx.fillStyle = targets.has(u.i) ? '#ffe19e' : '#ffffff9c'
+        if (targets.has(u.i)) {
+          ctx.beginPath()
+          ctx.arc(x, y, u.radius + 2, 0, PI * 2)
+          ctx.strokeStyle = '#ffe19e'
+          ctx.lineWidth = 1
+          ctx.stroke()
+        }
+      }
+      ctx.fillText(u.n || (targets.has(u.i) ? '+' : '·'), x, y + 0.35, u.radius * 1.72)
     }
     const scale = fit * view.zoom
     if (!fight)

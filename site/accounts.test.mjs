@@ -143,3 +143,20 @@ test('server-only results, ties, rematches, winner identity, expiry and replay',
   ])
   assert.ok(data.games.some((g) => g.winner === 'Alex, Alex'))
 })
+
+test('Game Room offers three games and a standalone app with working icons', async () => {
+  const base = address(site)
+  const html = await (await fetch(base)).text()
+  assert.equal(html.match(/class="card"/g).length, 3)
+  assert.ok(!html.includes('island-hoteliers'))
+  const response = await fetch(base + '/app.webmanifest')
+  assert.match(response.headers.get('content-type'), /application\/manifest\+json/)
+  const manifest = await response.json()
+  assert.equal(manifest.display, 'standalone')
+  assert.equal(manifest.start_url, '/')
+  for (const icon of manifest.icons) {
+    const data = Buffer.from(await (await fetch(base + icon.src)).arrayBuffer())
+    assert.equal(icon.sizes, data.readUInt32BE(16) + 'x' + data.readUInt32BE(20))
+  }
+  for (const file of ['/install.js', '/sw.js']) assert.equal((await fetch(base + file)).status, 200)
+})

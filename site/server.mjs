@@ -4,11 +4,29 @@ import { account, identify, read } from './accounts.mjs'
 import { db, report } from './records.mjs'
 import { risk } from '../games/risk/server.mjs'
 
-const mime = { html: 'text/html', svg: 'image/svg+xml', js: 'text/javascript', css: 'text/css' }
+const mime = {
+  html: 'text/html',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webmanifest: 'application/manifest+json',
+  js: 'text/javascript',
+  css: 'text/css',
+}
 const assets = new Map(
-  ['index.html', 'favicon.svg', 'slump.svg', 'island.svg', 'risk.svg', 'account.js', 'account.css'].map(
-    (file) => ['/' + file, readFileSync(new URL(file, import.meta.url))],
-  ),
+  [
+    'index.html',
+    'favicon.svg',
+    'slump.svg',
+    'app.webmanifest',
+    'install.js',
+    'sw.js',
+    'icon-192.png',
+    'icon-512.png',
+    'touch.png',
+    'risk.svg',
+    'account.js',
+    'account.css',
+  ].map((file) => ['/' + file, readFileSync(new URL(file, import.meta.url))]),
 )
 
 function json(res, status, data) {
@@ -33,7 +51,7 @@ export const site = createServer(async (req, res) => {
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
-      'Content-Type': mime[key.split('.').pop()] + '; charset=utf-8',
+      'Content-Type': mime[key.split('.').pop()] + (key.endsWith('.png') ? '' : '; charset=utf-8'),
       'Cache-Control': 'no-cache',
     })
     res.end(assets.get(key))

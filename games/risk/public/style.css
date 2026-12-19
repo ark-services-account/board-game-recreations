@@ -1097,3 +1097,162 @@ progress {
     white-space: normal;
   }
 }
+#sideways {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(92vw, 390px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #082431fa;
+  border: 1px solid #bb965a;
+  border-radius: 18px;
+  box-shadow: 0 8px 34px #0008;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #e9decc;
+}
+#sideways span {
+  font-size: 34px;
+  color: var(--g);
+}
+#sideways b {
+  font: bold 18px Georgia;
+  color: #ffde99;
+}
+#sideways button {
+  margin-left: auto;
+}
+@media (orientation: landscape) {
+  #sideways {
+    display: none;
+  }
+}
+.distribute,
+.counter,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.distribute {
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.distribute small {
+  color: #eddab5;
+}
+.distribute b {
+  color: #ffdc96;
+  font-size: 17px;
+}
+.counter {
+  border: 1px solid #bc995d77;
+  border-radius: 26px;
+  background: #041922;
+  box-shadow: inset 0 3px 9px #0006;
+  padding: 2px;
+}
+.counter strong {
+  min-width: 2ch;
+  font: bold 24px Georgia;
+  color: #fff1ce;
+  font-variant-numeric: tabular-nums;
+}
+#orders .counter button {
+  border-radius: 100%;
+  width: 44px;
+  min-height: 44px;
+  font: bold 24px Georgia;
+  padding: 0;
+  background: linear-gradient(#315569, #112932);
+  border: 1px solid #daa962;
+}
+#orders .actions button {
+  min-height: 42px;
+}
+#orders:has(.distribute) {
+  background: linear-gradient(150deg, #143441fa, #081820fa);
+  border-color: #b38e53;
+  box-shadow:
+    0 6px 24px #0006,
+    inset 0 1px #ffe9ae35;
+}
+@media (orientation: portrait), (max-height: 600px) and (max-width: 950px) {
+  .distribute small {
+    width: 100%;
+    line-height: 1.1;
+  }
+  #orders:has(.distribute) {
+    padding: 8px 10px;
+  }
+  .distribute {
+    gap: 5px;
+  }
+  #orders .actions button {
+    padding: 6px 10px;
+  }
+  .actions {
+    gap: 4px;
+  }
+}
+@media (orientation: portrait) and (max-width: 950px) {
+  #orders:has(.distribute) {
+    width: min(96vw, 430px);
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: landscape) and (max-width: 950px) and (max-height: 600px) {
+  .distribute {
+    flex-direction: column;
+  }
+  #orders:has(.distribute) {
+    width: 184px;
+  }
+}
+
+body:not(.playing) #code,
+.playing #ark-account {
+  display: none;
+}
+@media (max-width: 410px) {
+  header {
+    left: 7px;
+    right: 7px;
+    gap: 4px;
+  }
+  header button,
+  header a {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  #help {
+    width: 32px;
+  }
+}
+@media (orientation: portrait) and (max-height: 730px) {
+  #sideways {
+    position: static;
+    transform: none;
+    margin: 0 auto 12px;
+    width: 100%;
+  }
+}
+@media (orientation: landscape) and (min-width: 951px) and (max-width: 1180px) {
+  nav {
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+  }
+  nav button {
+    font-size: 11px;
+    padding: 4px;
+  }
+}

@@ -11,7 +11,7 @@
     document.getElementById('ark-account') || document.body.appendChild(document.createElement('div'))
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = `<link rel="stylesheet" href="/account.css">
-    <button class="launch ${game ? (host.id ? 'compact' : 'floating') : ''}" aria-haspopup="dialog">Sign in</button>
+    <button class="launch ${game ? (host.id ? 'compact' : 'floating') : ''}" aria-haspopup="dialog">Create account</button>
     <dialog aria-label="ARK Game Room">
       <header><a href="/">ARK Game Room</a><button data-action="close" aria-label="Close">×</button></header>
       <main></main><div role="status"></div>
@@ -24,7 +24,7 @@
   let state = { name: null },
     tab = 'friends',
     busy = false,
-    register = false
+    register = true
   const esc = (value) => String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const action = (key, label, target = '') =>
     `<button data-action="${key}" data-target="${esc(target)}">${label}</button>`
@@ -62,7 +62,7 @@
       ${!room && state.friends.length ? '<p>Open a game lobby to invite friends.</p>' : ''}`
   }
   function games() {
-    const playing = state.games.filter((g) => g.status === 'playing')
+    const playing = state.games.filter((g) => g.status === 'playing' && g.game !== 'island-hoteliers')
     const finished = state.games.filter((g) => g.status === 'finished')
     const date = (g) =>
       new Date(g.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -93,12 +93,13 @@
     const y = panel.scrollTop
     if (!state.name) {
       main.innerHTML = `<h2>${register ? 'Create account' : 'Sign in'}</h2>
-        <p>Use one account for all four games. See who’s online, invite friends and track your wins.</p>
+        <p>Keep your wins, invite friends and pick up your Risk campaigns on another device. One account works across every game.</p>
         <form class="auth">
           <label>Account name<input name="name" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none"></label>
           <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters" autocomplete="${register ? 'new' : 'current'}-password"></label>
           <button class="go">${register ? 'Create account' : 'Sign in'}</button>
         </form>${action('switch', register ? 'I already have an account' : 'Create account')}
+        ${destination ? action('guest', 'Continue as guest') : ''}
         <p>Guest play is always available. Sign in before joining a room to save your results.</p>`
     } else {
       main.innerHTML = `<div class="row"><h2>${esc(state.name)}</h2>${action('logout', 'Sign out')}</div>
@@ -129,7 +130,8 @@
       const count =
         state.name && state.invites.length + state.friends.filter((f) => f.incoming && !f.accepted).length
       button.textContent =
-        (state.name ? (game ? 'Friends' : state.name) : 'Sign in') + (count ? ' · ' + count : '')
+        (state.name ? (game ? 'Friends' : state.name) : game ? 'Sign up' : 'Create account') +
+        (count ? ' · ' + count : '')
       button.classList.toggle('alert', !!count)
       if (
         panel.open &&
@@ -140,6 +142,7 @@
         render()
       if (action !== 'sync')
         notice.textContent = action === 'invite' ? 'Invite sent to ' + data.target + '.' : ''
+      if (state.name && destination && panel.open) return location.assign(destination)
       if (changed && game && action !== 'sync') location.reload()
     } catch (error) {
       notice.textContent = error.message || 'Please try again.'
@@ -147,10 +150,32 @@
       busy = false
     }
   }
+  let destination = null
+  panel.addEventListener('close', () => {
+    destination = null
+  })
+  if (!game)
+    document.querySelectorAll('a.card').forEach((card) =>
+      card.addEventListener('click', (event) => {
+        if (
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button ||
+          state.name ||
+          sessionStorage.arkGuest
+        )
+          return
+        event.preventDefault()
+        destination = card.href
+        button.click()
+      }),
+    )
   button.onclick = () => {
     notice.textContent = ''
     tab = 'friends'
-    register = false
+    register = true
     render()
     panel.showModal()
     request()
@@ -168,6 +193,10 @@
     if (!action) return
     notice.textContent = ''
     if (action === 'close') return panel.close()
+    if (action === 'guest' && destination) {
+      sessionStorage.arkGuest = '1'
+      return location.assign(destination)
+    }
     if (action === 'switch') register = !register
     else if (action === 'friends' || action === 'games') tab = action
     else {

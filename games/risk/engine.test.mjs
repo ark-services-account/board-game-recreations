@@ -8,28 +8,29 @@ if (!existsSync(new URL('./edition/edition.mjs', import.meta.url))) {
   const { start, act, botAction, actor, progress } = await import('./engine.mjs')
   const { names, links, regions, missions, goals, crossings } = await import('./edition/edition.mjs')
   const seats = (count) => Array.from({ length: count }, (_, color) => ({ name: String(color), color }))
-  function claimAll(g) {
-    while (g.claiming) act(g, g.turn, { type: 'claim', to: g.board.findIndex((t) => t.owner === -1) })
+  function allocate(g, i) {
+    const allocation = g.board.map((t) => Number(t.owner === i))
+    allocation[allocation.indexOf(1)] += g.players[i].reserve - allocation.reduce((a, b) => a + b, 0)
+    return allocation
   }
-  test('all units start in reserve and only the active player can claim vacant land', () => {
+  test('random land deal leaves every human army in reserve and requires guards', () => {
     const g = start(seats(2), 'quick')
-    assert.ok(g.board.every((t) => t.n === 0 && t.owner === -1))
+    assert.ok(g.board.every((t) => t.n === 0 && [0, 1].includes(t.owner)))
     assert.equal(g.players[0].reserve, 40)
-    rejects(g, { type: 'claim', to: 0 }, 1)
-    act(g, 0, { type: 'claim', to: 0 })
-    assert.equal(g.players[0].reserve, 39)
+    assert.equal(progress(g, 0), 0)
     rejects(g, { type: 'claim', to: 0 })
-    claimAll(g)
+    const bad = g.board.map(() => 0)
+    bad[g.board.findIndex((t) => t.owner === 0)] = 40
+    rejects(g, { type: 'muster', allocation: bad })
+    act(g, 0, { type: 'muster', allocation: allocate(g, 0) })
     assert.equal(progress(g, 0), 87)
-    for (const [i, j] of crossings) assert.ok(links[i].includes(j), i + ' to ' + j)
+    for (const [i, j] of crossings) assert.ok(links[i].includes(j))
   })
   function game(count = 3, mode = 'world') {
     const g = start(seats(count), mode)
     if (mode === 'mission') g.players.forEach((_, i) => act(g, i, { type: 'choose', slot: i % 5 }))
-    claimAll(g)
     for (const [i, p] of g.players.entries()) {
-      const allocation = g.board.map(() => 0)
-      allocation[g.board.findIndex((t) => t.owner === i)] = p.reserve
+      const allocation = allocate(g, i)
       act(g, i, { type: 'muster', allocation })
     }
     return g
@@ -101,7 +102,7 @@ if (!existsSync(new URL('./edition/edition.mjs', import.meta.url))) {
       const bonus = regions
         .filter((r) => r.ids.every((id) => !g.board[id].owner))
         .reduce((s, r) => s + r.bonus, 0)
-      assert.equal(g.left, g.winner === 0 ? 0 : Math.max(3, Math.floor(Math.ceil(42 / count) / 3)) + bonus)
+      assert.equal(g.left, g.winner === 0 ? 0 : Math.max(3, Math.floor(g.opening[0] / 3)) + bonus)
     }
   })
 
@@ -118,14 +119,11 @@ if (!existsSync(new URL('./edition/edition.mjs', import.meta.url))) {
       act(g, i, { type: 'choose', slot: 4 })
     }
     assert.ok([...options].filter((m) => goals[missions.indexOf(m)].color != null).length <= 1)
-    claimAll(g)
     for (const i of [4, 3, 5, 0, 2, 1]) {
       const allocation = g.board.map(() => 0)
       allocation[g.board.findIndex((t) => t.owner !== i)] = g.players[i].reserve
       rejects(g, { type: 'muster', allocation }, i)
-      allocation.fill(0)
-      allocation[g.board.findIndex((t) => t.owner === i)] = g.players[i].reserve
-      act(g, i, { type: 'muster', allocation })
+      act(g, i, { type: 'muster', allocation: allocate(g, i) })
     }
     assert.equal(new Set(g.players.map((p) => p.mission)).size, 6)
     assert.equal(g.phase, 'deploy')
