@@ -35,6 +35,16 @@ body:has(.landing) { background:radial-gradient(ellipse at 65% 27%,#106473 0,#07
 .recentre { bottom:calc(162px + env(safe-area-inset-bottom)) }
 .hud-bottom {padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 .avatars {justify-content:safe center}
+@media(orientation:landscape) and (min-width:700px) {
+ .avatars{max-height:calc(100dvh - 144px);overflow-y:auto;scrollbar-width:thin;pointer-events:auto}
+ .avatars .seat{width:65px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .avatars .seat {grid-template-columns:25px 1fr;display:grid;width:94px;gap:2px;padding:4px 6px}
+ .avatars .seat .face{grid-row:span 2;width:24px;height:24px;font-size:.65rem}
+ .avatars .seat b{max-width:54px}
+ .avatars .seat .turn-tag{display:none}
+}
 .avatars .seat {background:#fff9e9;box-shadow:0 3px 0 #001b2b55,0 6px 10px #00192830}
 .avatars .seat.current {background:#ffe6a0;box-shadow:0 0 0 3px #ffbf38,0 5px 14px #04151d77}
 .avatars .face {background-image:linear-gradient(#ffffff30,transparent 48%,#00173330)}
