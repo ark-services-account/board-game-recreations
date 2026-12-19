@@ -1,0 +1,216 @@
+import * as THREE from "three";
+import type { HotelId } from "@hotel-tycoon/game-data";
+import { mat, put } from "./kit";
+
+// Traced contours of the eight removable die-cut leisure pieces in P09.
+// The cutouts allow board artwork to remain visible between the buildings.
+const outline: Record<HotelId, number[][]> = {
+  harbour_heights: [
+    [69, 506],
+    [88, 400],
+    [207, 395],
+    [240, 192],
+    [361, 188],
+    [373, 95],
+    [678, 77],
+    [698, 89],
+    [686, 94],
+    [555, 116],
+    [466, 142],
+    [384, 182],
+    [342, 227],
+    [322, 282],
+    [316, 359],
+    [341, 507],
+    [208, 499],
+    [133, 509],
+  ],
+  ember_lodge: [
+    [468, 193],
+    [482, 165],
+    [511, 183],
+    [552, 166],
+    [597, 148],
+    [610, 160],
+    [592, 175],
+    [626, 225],
+    [659, 201],
+    [671, 214],
+    [642, 241],
+    [629, 302],
+    [712, 323],
+    [702, 341],
+    [608, 360],
+    [544, 353],
+    [498, 327],
+    [470, 287],
+  ],
+  shell_palace: [
+    [671, 167],
+    [720, 175],
+    [802, 174],
+    [810, 216],
+    [840, 210],
+    [821, 147],
+    [883, 122],
+    [893, 135],
+    [984, 111],
+    [977, 92],
+    [1023, 79],
+    [1061, 137],
+    [1082, 126],
+    [1109, 193],
+    [1106, 109],
+    [1067, 47],
+    [1019, 53],
+    [955, 79],
+    [870, 118],
+    [794, 148],
+    [723, 162],
+  ],
+  mango_grove: [
+    [1148, 203],
+    [1248, 145],
+    [1257, 238],
+    [1324, 248],
+    [1329, 236],
+    [1482, 249],
+    [1479, 272],
+    [1401, 309],
+    [1341, 341],
+    [1326, 404],
+    [1319, 466],
+    [1282, 370],
+    [1259, 352],
+    [1225, 355],
+    [1163, 399],
+  ],
+  coral_terraces: [
+    [741, 351],
+    [769, 311],
+    [833, 269],
+    [910, 246],
+    [968, 241],
+    [1047, 253],
+    [1111, 284],
+    [1106, 357],
+    [952, 351],
+    [953, 268],
+    [875, 265],
+    [869, 350],
+  ],
+  lagoon_huts: [
+    [524, 530],
+    [532, 486],
+    [570, 450],
+    [635, 396],
+    [685, 383],
+    [768, 395],
+    [828, 420],
+    [880, 451],
+    [897, 481],
+    [931, 504],
+    [935, 527],
+    [911, 536],
+    [877, 527],
+    [889, 479],
+    [855, 447],
+    [791, 412],
+    [748, 402],
+    [730, 418],
+    [703, 491],
+    [676, 513],
+    [657, 505],
+    [655, 459],
+    [614, 438],
+    [572, 469],
+    [544, 493],
+    [532, 533],
+  ],
+  driftwood_inn: [
+    [713, 550],
+    [740, 574],
+    [806, 579],
+    [856, 600],
+    [922, 583],
+    [984, 550],
+    [1008, 512],
+    [1036, 445],
+    [1023, 407],
+    [948, 376],
+    [1103, 375],
+    [1119, 388],
+    [1110, 436],
+    [1133, 492],
+    [1180, 508],
+    [1259, 533],
+    [1267, 559],
+    [1244, 584],
+    [1149, 578],
+    [1028, 575],
+    [916, 597],
+    [828, 641],
+    [807, 687],
+    [770, 715],
+    [759, 751],
+    [710, 761],
+  ],
+  lighthouse: [
+    [974, 664],
+    [1020, 680],
+    [1090, 687],
+    [1180, 675],
+    [1268, 632],
+    [1335, 572],
+    [1374, 483],
+    [1398, 488],
+    [1446, 861],
+    [1415, 861],
+    [1385, 756],
+    [1348, 724],
+    [1209, 729],
+    [1166, 750],
+    [1159, 855],
+    [956, 853],
+    [983, 774],
+  ],
+};
+let atlas: THREE.Texture | undefined;
+export function facility(parent: THREE.Object3D, id: HotelId) {
+  const vertices = outline[id],
+    xs = vertices.map((p) => p[0]),
+    zs = vertices.map((p) => p[1]);
+  const l = Math.min(...xs),
+    r = Math.max(...xs),
+    t = Math.min(...zs),
+    b = Math.max(...zs);
+  const shape = new THREE.Shape(vertices.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(shape),
+    pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = -pos.getY(i);
+    geo.attributes.uv.setXY(i, x / 1600, 1 - z / 898);
+    pos.setXYZ(i, (x - l) / (r - l) - 0.5, 0.5 - (z - t) / (b - t), 0);
+  }
+  if (!atlas && typeof document !== "undefined") {
+    atlas = new THREE.TextureLoader().load(new URL(import.meta.env.BASE_URL + "edition/textures/P09.jpg", document.baseURI).href);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = 8;
+  }
+  // P09 was photographed on black velvet. Clip the thin fringe around
+  // concave die cuts so the board can show through the printed aperture.
+  const material = mat("#ffffff", { map: atlas, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\nif (max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b) < 0.012) discard;",
+    );
+  };
+  put(parent, geo, material, {
+    rx: -Math.PI / 2,
+    y: 0.008,
+    name: "printed-leisure-overlay",
+    castShadow: false,
+  });
+}

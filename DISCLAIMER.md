@@ -2,12 +2,12 @@
 
 ## What these games are
 
-Slump!, Hotel Hustle and Island Hoteliers are unofficial, fan-made recreations. They were inspired by classic board games: a stock-market dice game, and hotel-building games such as Hotel Tycoon (Asmodee). We adapted the ideas into versions that work on a phone, with live rooms, bots and a 3D board.
+Slump!, Hotel Tycoon and Island Hoteliers are unofficial, fan-made recreations. They were inspired by classic board games: a stock-market dice game, and hotel-building games such as Hotel Tycoon (Asmodee). We adapted the ideas into versions that work on a phone, with live rooms, bots and a 3D board.
 
 ## What they are not
 
 - They are not the original games, and they are not affiliated with, endorsed by, sponsored by or approved by the publishers or designers of those games.
-- Product names and trademarks mentioned here, including Hotel Tycoon and Asmodee, belong to their owners. We name them only to say what inspired us.
+- Product names and trademarks mentioned here, including Hotel Tycoon and Asmodee, belong to their owners. Their use identifies the inspiration for each game.
 - The games are free, carry no adverts and make no money.
 
 ## What is in this repository

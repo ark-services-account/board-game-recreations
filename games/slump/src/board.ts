@@ -307,7 +307,23 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
 
   const material = (colour: THREE.ColorRepresentation, roughness = 0.55, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color: colour, roughness, metalness });
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), material(0x1d4a35, 0.95));
+  // A single repeating weave keeps the felt tactile even when zoomed in.
+  const cloth = document.createElement('canvas');
+  cloth.width = cloth.height = 256;
+  const fabric = cloth.getContext('2d')!;
+  const swatch = fabric.createImageData(256,256);
+  let seed = 457;
+  for (let i=0; i<256*256; i++) {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+    const grain = (seed / 4294967296 - 0.5) * 29 + ((i + (i >> 8)) % 4 === 0 ? 6 : 0);
+    swatch.data.set([7 + grain,77 + grain,87 + grain,255], i*4);
+  }
+  fabric.putImageData(swatch,0,0);
+  const woven = new THREE.CanvasTexture(cloth);
+  woven.colorSpace = THREE.SRGBColorSpace;
+  woven.wrapS = woven.wrapT = THREE.RepeatWrapping;
+  woven.repeat.set(14,14);
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map:woven,roughness:0.98 }));
   table.rotation.x = -Math.PI / 2;
   table.receiveShadow = true;
   scene.add(table);
@@ -322,6 +338,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     rail.position.set(x, SURFACE + 0.04, z);
     rail.castShadow = rail.receiveShadow = true;
     scene.add(rail);
+    const inlay = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : 0.052,0.018,d > w ? d : 0.052),material(0xffcf65,0.36,0.28));
+    inlay.position.set(x,SURFACE+0.125,z);
+    scene.add(inlay);
   }
   const faceMap = boardTexture();
   const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, LENGTH), new THREE.MeshStandardMaterial({ map: faceMap, roughness: 0.7 }));
@@ -632,7 +651,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     }
     glow.visible = selected >= 0;
     if (selected >= 0) glow.position.x = laneX(selected);
-    if (!dirty && !moving && !demo) return;
+    if (!dirty && !moving && !controls.autoRotate) return;
     renderer.render(scene, camera);
     dirty = false;
   }
@@ -707,6 +726,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   return {
     /** New confirmed state. Waits for any dice animation to finish first. */
     update(next: Stock[], index: number, lessMotion: boolean) {
+      if (demo) controls.autoRotate = !lessMotion && index < 0;
       selected = index;
       reduced = lessMotion;
       dirty = true;

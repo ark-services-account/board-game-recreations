@@ -24,7 +24,7 @@ export const firmBadge = (i: number, css = '') => `<span class="badge firm-${i} 
 
 export function header(code: string, live: boolean, sound: boolean, reduced: boolean) {
   return `<header class="top"><div class="top-inner">
-    <a class="brand" href="/" data-do="brand" aria-label="${GAME_NAME} home">${logo}<span>${GAME_NAME}</span></a>
+    <a class="brand" href="${import.meta.env.BASE_URL}" data-do="brand" aria-label="${GAME_NAME} home">${logo}<span>${GAME_NAME}</span></a>
     <nav aria-label="Game options">
       ${code ? `<span class="connection ${live ? 'live' : ''}" role="status"><i></i>${live ? 'Live' : 'Reconnecting'}</span>` : ''}
       ${button('guide', 'How to Play', 'quiet')}
@@ -36,9 +36,9 @@ export function header(code: string, live: boolean, sound: boolean, reduced: boo
 export function landing(mode: string, code: string, name: string, loading: boolean, boardMode: boolean, rooms: PublicRoom[] | null) {
   return `<main id="main" class="landing">
     <section class="hero-copy">
-      <p class="kicker">The family stock-market board game</p>
+      <div class="sky" aria-hidden="true"></div><p class="kicker">The stock-market board game</p>
       <h1>Slump<span>!</span></h1>
-      <p class="intro">Buy share certificates, roll the dice and ride six companies up the board. Watch out for the slumps.</p>
+      <p class="intro">Buy shares. Roll the dice. Beat your friends to the closing bell.</p>
       <div class="join-tabs" aria-label="Room entry">
         <button data-do="create-mode"${pressed(mode === 'create')}>Create Game</button>
         <button data-do="join-mode"${pressed(mode === 'join')}>Join Game</button>
@@ -58,6 +58,7 @@ export function landing(mode: string, code: string, name: string, loading: boole
       </section>
     </section>
     <section class="hero-board" aria-label="Board preview">
+      <div class="demo-strip"><span class="demo-info" role="status">Tap a lane or try the dice</span>${boardMode ? button('demo-roll','Try a roll','trial') : ''}</div>
       ${boardMode ? '<div id="board-slot" class="hero-canvas"></div>' : `<div class="hero-flat">${flatBoard(null, -1)}</div>`}
     </section>
     <section class="steps" aria-label="How it works">
@@ -97,7 +98,7 @@ export function leaderboard(room: Snapshot) {
 /** "Show on a TV": a read-only screen for the room at /tv/<code>, for a television or laptop everyone can see. */
 function tvLink(room: Snapshot) {
   return `<div class="tv-share"><p class="small"><b>Show on a TV.</b> Open this link on a TV or laptop. It shows the board, leaderboard and news, and never takes a seat.</p>
-    <div class="row"><a class="button secondary" href="/tv/${displayCode(room.code)}" target="_blank" rel="noopener" data-testid="tv-link">Open TV screen</a>${button('copy-tv', 'Copy TV link')}</div></div>`;
+    <div class="row"><a class="button secondary" href="${import.meta.env.BASE_URL}tv/${displayCode(room.code)}" target="_blank" rel="noopener" data-testid="tv-link">Open TV screen</a>${button('copy-tv', 'Copy TV link')}</div></div>`;
 }
 
 function result(room: Snapshot) {
@@ -291,10 +292,12 @@ export function gameView(room: Snapshot, shown: Stock[], locked: boolean, pendin
           <b>${p.id === room.you ? 'You' : safe(p.name.replace(/\s*\(.*\)/, ''))}</b><small>${money(p.cash)}</small>${turn ? '<em class="turn-tag">Turn</em>' : ''}</button>`;
       }).join('')}
     </div>
-    <nav class="sr-only" aria-label="Companies">${COMPANIES.map((firm, i) => `<button data-do="company" data-value="${i}"
-      aria-label="${firm.name}, ${money(shown[i].price)}, ${shown[i].supply} of ${shown[i].total} certificates available">${firm.name}</button>`).join('')}</nav>
+
     ${boardMode ? `<button class="icon-btn recentre" data-do="reset" aria-label="Reset the view">${iconSvg(UI.recentre)}</button>` : ''}
     <div class="hud-bottom">
+      <nav class="quotes" aria-label="Companies">${COMPANIES.map((firm, i) => `<button data-do="company" class="firm-${i}" data-value="${i}"
+        aria-label="${firm.name}, ${money(shown[i].price)}, ${shown[i].supply} of ${shown[i].total} certificates available">
+        <span>${iconSvg(firm.icon)}${firm.ticker}</span><b>${money(shown[i].price)}</b></button>`).join('')}</nav>
       <p class="ticker" aria-live="polite">${safe(latest)}</p>
       <div class="hud-row">
         <button class="me" data-do="portfolio" data-value="${safe(room.you)}" aria-label="Your portfolio">

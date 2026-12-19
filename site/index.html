@@ -3,132 +3,129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Board games to play on your phone</title>
-<meta name="description" content="Three fan-made board games for your browser. Pick one, share a room code and play with friends or bots.">
-<meta name="theme-color" content="#14161A">
+<title>ARK Game Room · Play board games online</title>
+<meta name="description" content="Play board games with friends or bots in your browser. Pick a game, create a room and share your code.">
+<meta name="theme-color" content="#07182f">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#14161A;--slate:#3A3F47;--slate-mid:#8A9099;--ember:#FF5B2E;--bone:#F3EFE8;--sand:#D9D2C3;--panel:#1B1E23;--gutter:clamp(20px,4vw,56px)}
-*{box-sizing:border-box;margin:0;padding:0;border-radius:0}
-html{background:var(--ink);color:var(--bone)}
-body{font:400 17px/1.55 'Archivo',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+html{background:#07182f;color:#f7fbff;color-scheme:dark}
+body{min-height:100svh;margin:0;background:radial-gradient(ellipse at 50% 40%,#164873 0,transparent 66%),radial-gradient(circle at 0 20%,#07475366,transparent 36%);font:600 16px/1.5 Nunito,"Segoe UI",Arial,sans-serif}
+main,header,footer{width:min(1180px,92%);margin:auto}
+header,footer,.brand,.play,.guide,summary,.meta{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:12px}
+header{padding:22px 0;border-bottom:1px solid #9fd7ff2b;position:relative;z-index:1}
+.brand,h1,h2{font-family:"Lilita One","Arial Black",system-ui,sans-serif;font-weight:900}
+@supports(font-size-adjust: .5){.brand,h1,h2{font-weight:400}}
+.brand{gap:10px;font-size:25px;letter-spacing:-.5px}
+.brand b{color:#ffda69;font-weight:inherit}
+.brand img{width:40px}
 a{color:inherit}
-.mono{font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
-.wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 var(--gutter)}
-header{padding:28px 0;border-bottom:1px solid rgba(243,239,232,.14)}
-header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.logo{display:inline-flex;align-items:flex-end;gap:6px;text-decoration:none}
-.logo b{font:900 28px/.85 'Archivo',system-ui,sans-serif;letter-spacing:.04em}
-.logo i{width:7px;height:7px;background:var(--ember);display:block}
-header .mono{color:var(--slate-mid)}
-.hero{padding:clamp(56px,9vw,120px) 0 clamp(40px,6vw,72px)}
-.hero .mono{color:var(--slate-mid);margin-bottom:24px;display:flex;align-items:center;gap:10px}
-.hero .mono:before{content:"";width:8px;height:8px;background:var(--bone);display:block}
-h1{font:900 clamp(48px,9vw,128px)/.92 'Archivo',system-ui,sans-serif;letter-spacing:-.01em;max-width:11ch}
-.hero p{max-width:52ch;margin-top:28px;font-size:clamp(17px,2vw,20px);color:var(--sand)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px;background:rgba(243,239,232,.14);border:1px solid rgba(243,239,232,.14)}
-.card{background:var(--ink);display:flex;flex-direction:column;text-decoration:none;position:relative;transition:background .25s cubic-bezier(.2,.7,.2,1)}
-.card:hover,.card:focus-visible{background:var(--panel)}
-.card:focus-visible{outline:2px solid var(--bone);outline-offset:-2px}
-.art{aspect-ratio:16/10;border-bottom:1px solid rgba(243,239,232,.14);display:block;width:100%;background:var(--panel)}
-.body{padding:28px 28px 32px;display:flex;flex-direction:column;gap:14px;flex:1}
-.body .mono{color:var(--slate-mid)}
-h2{font:900 clamp(28px,3vw,34px)/1.05 'Archivo',system-ui,sans-serif}
-.body p{color:var(--sand);font-size:16px;flex:1}
-.go{display:inline-flex;align-items:center;gap:10px;margin-top:8px;color:var(--bone)}
-.go:before{content:"";width:8px;height:8px;background:var(--slate-mid);display:block;transition:background .2s}
-.card:hover .go:before,.card:focus-visible .go:before{background:var(--ember)}
-.how{padding:clamp(48px,7vw,96px) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px}
-.how div{border-top:1px solid rgba(243,239,232,.14);padding-top:16px}
-.how .mono{color:var(--slate-mid);display:block;margin-bottom:10px}
-.how p{color:var(--sand);font-size:16px;max-width:36ch}
-footer{margin-top:clamp(56px,8vw,120px);border-top:1px solid rgba(243,239,232,.14);padding:32px 0 48px;color:var(--slate-mid);font-size:14px}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px}
-footer p{max-width:70ch}
-footer a{color:var(--sand)}
-main{flex:1}
-.reveal{opacity:0;transform:translateY(24px);animation:in .9s cubic-bezier(.2,.7,.2,1) forwards}
-.card:nth-child(2).reveal{animation-delay:.1s}.card:nth-child(3).reveal{animation-delay:.2s}
-@keyframes in{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.reveal{animation:none;opacity:1;transform:none}.card{transition:none}}
+details{position:relative}
+summary{cursor:pointer;border-radius:24px;gap:8px;border:1px solid #82bee25e;min-height:44px;padding:8px 16px;font-size:14px;font-weight:900;background:#162e4c}
+summary::-webkit-details-marker{display:none}
+summary:hover,details[open] summary{background:#25517b}
+summary svg{width:19px;height:19px}
+.guide{position:absolute;top:calc(100% + 10px);right:0;background:#fff9e9;padding:20px;border-radius:18px;box-shadow:0 14px 44px #0006;width:min(345px,90vw);color:#112b43;font-size:15px}
+ol{margin:0;padding-left:22px}
+li{padding-left:4px}
+li+li{margin-top:10px}
+li::marker{color:#be4d16;font-weight:900}
+.intro{text-align:center;padding:clamp(28px,5vh,68px) 0 clamp(26px,4.8vh,57px)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(46px,6vw,82px);line-height:1.04;letter-spacing:-.025em;text-shadow:0 5px #04173088}
+h1 span{color:#ffdb6d}
+.intro p{color:#cee6ff;font-size:clamp(16px,1.6vw,20px);margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2vw,26px)}
+.card{--accent:#ffdb62;--edge:#c7770f;--panel:#0c385f;position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;border-radius:26px;text-decoration:none;background:linear-gradient(var(--panel) 55%,#0a1c35);border:1px solid #8ad4ff47;box-shadow:0 8px 0 #041327,0 18px 28px #010b2355;transition:transform .22s,border-color .22s}
+.card:nth-child(2){--accent:#83f4c5;--panel:#063d48;--edge:#16887d}
+.card:nth-child(3){--accent:#ffc392;--panel:#372955;--edge:#c95f53}
+.cover{position:relative;aspect-ratio:1.5;overflow:hidden;background:var(--panel)}
+.cover:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 70%,var(--panel))}
+.cover img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;transition:transform .45s}
+.copy{display:flex;flex-direction:column;gap:12px;flex:1;padding:0 clamp(18px,2vw,26px) 25px;margin-top:-10px;position:relative}
+h2{font-size:clamp(22px,2.48vw,35px);line-height:1.05;letter-spacing:-.015em}
+.meta{font-size:14px;font-weight:900;gap:7px;color:var(--accent)}
+.meta svg,.play svg{width:20px;height:20px}
+.meta i{width:4px;height:4px;background:currentColor;border-radius:50%;margin:0 3px}
+.copy p{flex:1;color:#d6e8fa;font-size:16px;line-height:1.42;margin-bottom:10px}
+.play{justify-content:center;background:linear-gradient(#fff3,transparent),var(--accent);border-radius:15px;min-height:51px;color:#0b2541;font-weight:900;gap:9px;box-shadow:0 5px var(--edge),inset 0 2px #fff7;font-size:18px}
+.play svg{width:16px}
+@media(hover:hover){.card:hover{transform:translateY(-6px);border-color:var(--accent)}.card:hover img{transform:scale(1.05)}}
+.card:active .play{box-shadow:0 1px var(--edge);transform:translateY(4px)}
+:focus-visible{outline:3px solid #ffdd7b;outline-offset:5px}
+footer{border-top:1px solid #9fd7ff2b;margin-top:clamp(42px,7vh,76px);padding:24px 0 32px;color:#a9c5dd;font-size:13px}
+footer nav{display:flex;gap:20px;white-space:nowrap}
+footer a{color:#d8ecfc;text-underline-offset:4px}
+@media(max-width:900px){.grid{gap:12px}.copy{padding:0 14px 21px}.copy p{font-size:15px}.meta{font-size:13px}.card{border-radius:20px}}
+@media(max-width:760px){
+main,header,footer{width:min(92%,480px)}header{padding:13px 0}.brand{font-size:clamp(15px,4.8vw,21px);gap:7px;white-space:nowrap}.brand img{width:32px}summary{white-space:nowrap;padding:7px 10px;font-size:13px;gap:6px}
+.grid{grid-template-columns:1fr;gap:26px}.intro p{max-width:32ch;margin:10px auto 0}.cover{aspect-ratio:1.88}.cover img{object-position:center 40%}.copy{padding:0 20px 23px;gap:9px}.meta{font-size:14px}h2{font-size:clamp(27px,8vw,36px)}
+footer{align-items:start;flex-direction:column;gap:12px}
+}
+@media(max-width:360px){.brand{font-size:15px}.brand img{width:26px}.play{font-size:16px}h2{font-size:29px}summary svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="players" viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.2 3.2 0 0 1 0 6m2 3q4 1 4 6"/></g></symbol>
+<symbol id="play" viewBox="0 0 20 20"><path fill="currentColor" d="M3 3Q3 0 6 2L18 9Q20 10 18 12L6 19Q3 20 3 17Z"/></symbol>
+</svg>
 <header>
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="ARK"><b>ARK</b><i></i></a>
-    <span class="mono">Board game recreations</span>
-  </div>
+<div class="brand"><img src="/favicon.svg" alt=""><span><b>ARK</b> Game Room</span></div>
+<details>
+<summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1"/></svg>How to play</summary>
+<div class="guide"><ol>
+<li><strong>Choose a game.</strong> Everyone opens the same game on their own device.</li>
+<li><strong>Create a room.</strong> Share the room code so your friends can join. Add bots to fill empty seats.</li>
+<li><strong>Start the game.</strong> The host starts when everyone is ready. Each game has its own rules inside.</li>
+</ol></div>
+</details>
 </header>
 <main>
-<div class="wrap">
-  <section class="hero">
-    <div class="mono">Free in your browser</div>
-    <h1>Board games for your phone.</h1>
-    <p>Three fan-made games, rebuilt so they work on a small screen. Pick one, share the room code with your friends and play. Bots fill any empty seat.</p>
-  </section>
-
-  <section class="grid" aria-label="Games">
-    <a class="card reveal" href="/flutter/">
-      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="Bars rising and falling, like a share price chart">
-        <g fill="#3A3F47"><rect x="30" y="130" width="28" height="40"/><rect x="72" y="104" width="28" height="66"/><rect x="114" y="78" width="28" height="92"/><rect x="156" y="52" width="28" height="118"/><rect x="198" y="112" width="28" height="58"/><rect x="240" y="90" width="28" height="80"/></g>
-        <rect x="156" y="52" width="28" height="118" fill="#F3EFE8"/><rect x="20" y="170" width="280" height="2" fill="#8A9099"/>
-      </svg>
-      <div class="body">
-        <span class="mono">2 to 8 players · Bots</span>
-        <h2>Slump!</h2>
-        <p>A stock-market dice game. Buy and sell shares in six companies while news cards push the prices around. The richest player wins.</p>
-        <span class="go mono">Play →</span>
-      </div>
-    </a>
-
-    <a class="card reveal" href="/hotel-hustle/">
-      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="A hotel block with rows of windows">
-        <g fill="#3A3F47"><rect x="60" y="60" width="90" height="110"/><rect x="160" y="96" width="100" height="74"/></g>
-        <g fill="#14161A"><rect x="72" y="74" width="16" height="16"/><rect x="100" y="74" width="16" height="16"/><rect x="128" y="74" width="12" height="16"/><rect x="72" y="104" width="16" height="16"/><rect x="100" y="104" width="16" height="16"/><rect x="128" y="104" width="12" height="16"/><rect x="72" y="134" width="16" height="16"/><rect x="128" y="134" width="12" height="16"/><rect x="172" y="110" width="16" height="16"/><rect x="200" y="110" width="16" height="16"/><rect x="228" y="110" width="22" height="16"/><rect x="172" y="140" width="16" height="16"/><rect x="228" y="140" width="22" height="16"/></g>
-        <rect x="98" y="134" width="20" height="36" fill="#F3EFE8"/><rect x="20" y="170" width="280" height="2" fill="#8A9099"/>
-      </svg>
-      <div class="body">
-        <span class="mono">2 to 4 players · Bots</span>
-        <h2>Hotel Hustle</h2>
-        <p>Drive round the board, buy land, win building permits and charge your rivals for every night they stay. Best with the phone held sideways.</p>
-        <span class="go mono">Play →</span>
-      </div>
-    </a>
-
-    <a class="card reveal" href="/island-hoteliers/">
-      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="A stepped hotel on a small island">
-        <rect x="0" y="150" width="320" height="50" fill="#1B1E23"/>
-        <g fill="#8A9099"><rect x="30" y="164" width="60" height="2"/><rect x="230" y="176" width="70" height="2"/><rect x="110" y="186" width="50" height="2"/></g>
-        <g fill="#3A3F47"><rect x="70" y="140" width="180" height="14"/><rect x="92" y="126" width="136" height="14"/></g>
-        <g fill="#8A9099"><rect x="124" y="104" width="72" height="22"/></g>
-        <rect x="146" y="70" width="28" height="34" fill="#F3EFE8"/>
-        <polygon points="146,70 160,54 174,70" fill="#F3EFE8"/>
-      </svg>
-      <div class="body">
-        <span class="mono">2 to 5 players · Bots</span>
-        <h2>Island Hoteliers</h2>
-        <p>Buy land on a small tropical island, roll for building permits and put up hotels. Auctions keep every turn tense.</p>
-        <span class="go mono">Play →</span>
-      </div>
-    </a>
-  </section>
-
-  <section class="how" aria-label="How it works">
-    <div><span class="mono">01 Pick</span><p>Choose a game above. Each one opens in your browser, with nothing to install.</p></div>
-    <div><span class="mono">02 Share</span><p>Create a game and send the room code to your friends. They join from their own phones.</p></div>
-    <div><span class="mono">03 Play</span><p>Add bots for empty seats, set the rules and start. Rooms are temporary, so finish the game while it is open.</p></div>
-  </section>
+<div class="intro"><h1>Pick a <span>game.</span></h1><p>Play free in your browser with friends or bots.</p></div>
+<section class="grid" aria-label="Games">
+<a class="card" href="/hotel-tycoon/">
+<div class="cover"><img src="/hotel-tycoon/island.png" alt="" width="600" height="400"></div>
+<div class="copy">
+<h2>Hotel Tycoon</h2>
+<span class="meta"><svg aria-hidden="true"><use href="#players"/></svg>2–5 players <i></i> Bots available</span>
+<p>Buy land, build luxury hotels and make your rivals pay for every night they stay.</p>
+<span class="play"><svg aria-hidden="true"><use href="#play"/></svg>Play Hotel Tycoon</span>
 </div>
+</a>
+<a class="card" href="/flutter/">
+<div class="cover"><img src="/slump.svg" alt="" width="600" height="400"></div>
+<div class="copy">
+<h2>Slump!</h2>
+<span class="meta"><svg aria-hidden="true"><use href="#players"/></svg>2–8 players <i></i> Bots available</span>
+<p>Trade shares in six companies and ride out market crashes to finish on top.</p>
+<span class="play"><svg aria-hidden="true"><use href="#play"/></svg>Play Slump!</span>
+</div>
+</a>
+<a class="card" href="/island-hoteliers/">
+<div class="cover"><img src="/island.svg" alt="" width="600" height="400"></div>
+<div class="copy">
+<h2>Island Hoteliers</h2>
+<span class="meta"><svg aria-hidden="true"><use href="#players"/></svg>2–5 players <i></i> Bots available</span>
+<p>Fly along the coast, outbid your friends and turn a tropical island into your resort empire.</p>
+<span class="play"><svg aria-hidden="true"><use href="#play"/></svg>Play Island Hoteliers</span>
+</div>
+</a>
+</section>
 </main>
 <footer>
-  <div class="wrap">
-    <p>Unofficial, fan-made games inspired by classic board games. They are not affiliated with, endorsed by or sponsored by any publisher or designer. All trademarks belong to their owners. The games are free and carry no adverts.</p>
-    <p><a href="https://github.com/ark-services-account/board-game-recreations/blob/main/DISCLAIMER.md">Disclaimer ↗</a> &nbsp; <a href="https://github.com/ark-services-account/board-game-recreations">Source code ↗</a></p>
-  </div>
+<p>Unofficial fan-made games. No affiliation with the original publishers or designers.</p>
+<nav><a href="https://github.com/ark-services-account/board-game-recreations/blob/main/DISCLAIMER.md">Disclaimer</a><a href="https://github.com/ark-services-account/board-game-recreations">Source code</a></nav>
 </footer>
+<script>
+const guide=document.querySelector('details');
+document.addEventListener('click',e=>{if(!guide.contains(e.target))guide.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&guide.open){guide.open=false;guide.querySelector('summary').focus()}});
+</script>
 </body>
 </html>

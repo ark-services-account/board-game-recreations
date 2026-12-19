@@ -3,6 +3,8 @@ import type { Activity, BotLevel, Command, PublicRoom, Roll, Settings, Snapshot,
 import { activityView, certificates, closeView, gameView, guide, header, landing, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
+import './exchange.css';
+import { moveTraveller } from './track.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
@@ -27,6 +29,15 @@ let message = '';
 let entryBusy = false;
 let draft: Settings | null = null;
 let selected = -1;
+let practice = initialStocks();
+let trialEnds = 0;
+function demoInfo(index: number, steps?: number) {
+  const info = root.querySelector<HTMLElement>('.demo-info');
+  if (!info || !COMPANIES[index]) return;
+  const firm = COMPANIES[index];
+  info.textContent = firm.name + (steps ? ' +' + steps + (practice[index].traveller === 21 ? ' · Market news!' : '') : ' · £100 per share');
+  board?.update(practice,index,reduced);
+}
 let publicRooms: PublicRoom[] | null = null;
 let front = -1;
 let older: Activity[] = [];
@@ -136,7 +147,7 @@ function mountCanvas() {
   }
   slot.append(canvas);
   if (board) {
-    board.update(room?.stocks ?? initialStocks(), room ? selected : -1, reduced);
+    board.update(room?.stocks ?? practice, room ? selected : -1, reduced);
     return;
   }
   if (boardLoading) return;
@@ -144,8 +155,8 @@ function mountCanvas() {
   import('./board.ts').then(({ mountBoard: mount }) => {
     if (!canvas.isConnected || !boardMode) return;
     boardDemo = demo;
-    board = mount(canvas, index => { if (inGame()) choose(index); }, useFallback, demo);
-    board.update(room?.stocks ?? initialStocks(), room ? selected : -1, reduced);
+    board = mount(canvas, index => { if (inGame()) choose(index); else if (!room) demoInfo(index); }, useFallback, demo);
+    board.update(room?.stocks ?? practice, room ? selected : -1, reduced);
     insetKey = '';
     fitInsets();
   }).catch(useFallback).finally(() => { boardLoading = false; });
@@ -659,6 +670,25 @@ async function unlockAudio() {
 async function perform(target: HTMLButtonElement, event: Event) {
   const action = target.dataset.do;
   const inDialog = dialog.contains(target);
+  if (!room && action === 'company') return demoInfo(Number(target.dataset.value));
+  if (!room && action === 'demo-roll') {
+    if (!board || performance.now() < trialEnds) return;
+    const company = Math.floor(Math.random() * COMPANIES.length);
+    const die = 1 + Math.floor(Math.random() * 6);
+    const before = initialStocks();
+    const from = before[company].traveller;
+    const {to, slump, jump} = moveTraveller(from,die);
+    practice = initialStocks();
+    practice[company].traveller = to;
+    const {duration} = board.play({company,die,from,to,slump,landed:jump},before,practice,reduced);
+    trialEnds = performance.now() + duration;
+    target.disabled = true;
+    target.textContent = 'Rolling…';
+    bell('trade');
+    demoInfo(company,die);
+    window.setTimeout(()=>{ target.disabled=false; target.textContent='Roll again'; },duration);
+    return;
+  }
   if (action === 'brand') {
     event.preventDefault();
     return room ? confirmLeave() : undefined;
@@ -792,7 +822,7 @@ dialog.addEventListener('close', () => {
   if (dialog.open) return;
   if (dialog.dataset.content === 'certs') {
     selected = -1;
-    board?.update(room?.stocks ?? initialStocks(), -1, reduced);
+    board?.update(room?.stocks ?? practice, -1, reduced);
   }
   dialog.replaceChildren();
   dialog.dataset.content = '';

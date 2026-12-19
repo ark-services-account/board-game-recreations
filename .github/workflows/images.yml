@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - { game: slump, context: games/slump, base: /flutter }
-          - { game: hotel-hustle, context: games/hotel-hustle, base: /hotel-hustle }
+          - { game: hotel-tycoon, context: games/hotel-tycoon, base: /hotel-tycoon }
           - { game: island-hoteliers, context: games/island-hoteliers, base: /island-hoteliers }
           - { game: site, context: site, base: / }
     steps:
