@@ -1,0 +1,269 @@
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { dirname, extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isIP } from 'node:net';
+import { GameError } from './game.ts';
+import { normaliseCode } from './shared.ts';
+import type { BotLevel, Command, Settings } from './shared.ts';
+import { RoomStore, validCode } from './store.ts';
+
+const production = process.env.NODE_ENV === 'production';
+const origin = process.env.PUBLIC_ORIGIN;
+if (production && (!origin || !/^https:\/\/[^/]+$/.test(origin))) throw new Error('Set PUBLIC_ORIGIN to the HTTPS site origin.');
+const database = resolve(process.env.DATABASE_PATH ?? 'data/hotel-hustle.sqlite');
+const dist = fileURLToPath(new URL('../dist', import.meta.url));
+const index = readFileSync(resolve(dist, 'index.html'));
+mkdirSync(dirname(database), { recursive: true });
+const store = new RoomStore(database);
+const clientVersion = process.env.BUILD_SHA ?? 'local';
+const streams = new Map<string, Set<{ token: string; res: ServerResponse }>>();
+const rates = new Map<string, { used: number; until: number }>();
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+function touchRate(key: string, max: number, now: number) {
+  let rate = rates.get(key);
+  if (!rate || rate.until <= now) {
+    if (rates.size >= 20_000 && !rate) throw new GameError('The server is busy. Try again shortly.', 429);
+    rate = { used: 0, until: now + 60_000 };
+    rates.set(key, rate);
+  }
+  if (++rate.used > max) throw new GameError('Too many requests. Wait a minute and try again.', 429);
+}
+
+function ip(req: IncomingMessage) {
+  const forwarded = req.headers['cf-connecting-ip'];
+  return production && process.env.TRUST_CLOUDFLARE === '1' && typeof forwarded === 'string' && isIP(forwarded)
+    ? forwarded : req.socket.remoteAddress ?? 'unknown';
+}
+
+function credential(req: IncomingMessage, code: string) {
+  const cookie = (req.headers.cookie ?? '').split(';').map(value => value.trim())
+    .find(value => value.startsWith('hh_' + code + '='));
+  const token = cookie?.slice(10) ?? '';
+  return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
+}
+
+function ensureSameOrigin(req: IncomingMessage) {
+  const requestedOrigin = origin ?? 'http://' + req.headers.host;
+  if (req.headers.origin !== requestedOrigin || req.headers['x-ark'] !== '1' ||
+      req.headers['sec-fetch-site'] === 'cross-site') {
+    throw new GameError('This action must come from the game page.', 403);
+  }
+}
+
+async function body(req: IncomingMessage) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw new GameError('Expected JSON.', 415);
+  if (Number(req.headers['content-length']) > 4096) throw new GameError('The request is too large.', 413);
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 4096) throw new GameError('The request is too large.', 413);
+    chunks.push(chunk);
+  }
+  try {
+    const data = JSON.parse(Buffer.concat(chunks).toString());
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
+    return data as Record<string, unknown>;
+  } catch {
+    throw new GameError('Invalid request.', 400);
+  }
+}
+
+const int = (value: unknown) => typeof value === 'number' ? value : NaN;
+const text = (value: unknown) => typeof value === 'string' ? value : '';
+
+function commandFrom(data: Record<string, unknown>): Command {
+  const turn = text(data.turn);
+  switch (data.type) {
+    case 'settings': return { type: 'settings', revision: int(data.revision), settings: data.settings as Settings };
+    case 'start': case 'rematch': case 'claim':
+      return { type: data.type, revision: int(data.revision) };
+    case 'add-bot': return { type: 'add-bot', level: data.level as BotLevel, revision: int(data.revision) };
+    case 'remove-bot': return { type: 'remove-bot', seat: text(data.seat), revision: int(data.revision) };
+    case 'visibility': return { type: 'visibility', public: data.public === true, revision: int(data.revision) };
+    case 'roll': case 'end': case 'pass': case 'skip': return { type: data.type, turn };
+    case 'buy': case 'free-build': case 'facility': case 'sell': return { type: data.type, turn, site: int(data.site) };
+    case 'permit': return { type: 'permit', turn, site: int(data.site), count: int(data.count) };
+    case 'door': return { type: 'door', turn, site: int(data.site), square: int(data.square), paid: data.paid === true };
+    case 'bid': return { type: 'bid', auction: text(data.auction), amount: int(data.amount) };
+    default: throw new GameError('Unknown game action.', 400);
+  }
+}
+
+function snapshot(code: string, token: string, now = Date.now()) {
+  const { room, seat } = store.get(code, token);
+  return store.snapshot(room, seat.id, now);
+}
+
+function send(res: ServerResponse, line: string) {
+  if (res.writableLength > 256_000) res.destroy();
+  else if (!res.destroyed) res.write(line);
+}
+
+function broadcast(code: string) {
+  for (const stream of streams.get(code) ?? []) {
+    try {
+      const state = snapshot(code, stream.token);
+      send(stream.res, 'id: ' + state.revision + '\ndata: ' + JSON.stringify(state) + '\n\n');
+    } catch {
+      stream.res.end();
+    }
+  }
+}
+
+const contentTypes: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml',
+};
+
+const server = createServer(async (req, res) => {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (production) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  try {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (origin && process.env.TRUST_CLOUDFLARE === '1' && req.headers['cf-visitor'] === '{"scheme":"http"}') {
+      res.writeHead(308, { Location: origin + url.pathname + url.search });
+      return res.end();
+    }
+    if (req.method === 'GET' && url.pathname === '/healthz') {
+      store.health();
+      return json(res, 200, { ok: true, version: clientVersion });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/public') {
+      touchRate('public:' + ip(req), 30, Date.now());
+      return json(res, 200, store.publicRooms(Date.now()));
+    }
+    if (req.method === 'POST') ensureSameOrigin(req);
+    if (req.method === 'POST' && url.pathname === '/api/rooms') {
+      const now = Date.now();
+      touchRate('entry:' + ip(req), 22, now);
+      const input = await body(req);
+      const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
+      const code = typeof input.code === 'string' ? normaliseCode(input.code) : null;
+      if (code !== null && !validCode(code)) throw new GameError('Enter the six characters on your invite.', 400);
+      if (!name || [...name].length > 24 || /[\p{Cc}\p{Cf}]/u.test(name)) throw new GameError('Enter a display name of 1 to 24 characters.', 400);
+      const entry = store.enter(name, code, code ? credential(req, code) : '', now);
+      res.setHeader('Set-Cookie', 'hh_' + entry.code + '=' + entry.token +
+        '; Path=/api/rooms; HttpOnly; SameSite=Strict; Max-Age=2592000' + (production ? '; Secure' : ''));
+      broadcast(entry.code);
+      return json(res, 200, { code: entry.code });
+    }
+    const match = /^\/api\/rooms\/([A-Z2-9]{6})\/(state|live|act|pulse|history)$/.exec(url.pathname);
+    if (match && validCode(match[1])) {
+      const [, code, route] = match;
+      const token = credential(req, code);
+      const now = Date.now();
+      if (!token) throw new GameError('Join this room to take a seat.', 401);
+      if (req.method === 'GET' && route === 'state') return json(res, 200, snapshot(code, token, now));
+      if (req.method === 'GET' && route === 'history') {
+        const { room } = store.get(code, token);
+        const before = Number(url.searchParams.get('before'));
+        if (!Number.isSafeInteger(before) || before < 1) throw new GameError('Invalid history cursor.', 400);
+        return json(res, 200, store.history(room, before));
+      }
+      if (req.method === 'GET' && route === 'live') {
+        store.get(code, token);
+        const group = streams.get(code) ?? new Set();
+        if (group.size >= 32 || [...group].filter(stream => stream.token === token).length >= 4) {
+          throw new GameError('Too many open tabs for this room.', 429);
+        }
+        store.heartbeat(code, token, now);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-store, no-transform',
+          'X-Accel-Buffering': 'no',
+        });
+        const stream = { token, res };
+        group.add(stream);
+        streams.set(code, group);
+        res.on('close', () => {
+          group.delete(stream);
+          if (!group.size) streams.delete(code);
+        });
+        send(res, 'retry: 1300\n\n');
+        broadcast(code);
+        return;
+      }
+      if (req.method === 'POST' && (route === 'act' || route === 'pulse')) {
+        const { seat } = store.get(code, token);
+        touchRate('seat:' + seat.id, 100, now);
+        if (route === 'pulse') {
+          if (store.heartbeat(code, token, now)) broadcast(code);
+          return json(res, 200, { now });
+        }
+        const data = await body(req);
+        if (typeof data.id !== 'string' || !uuid.test(data.id)) throw new GameError('Missing action identifier.', 400);
+        try {
+          store.command(code, token, data.id, commandFrom(data), Date.now());
+        } finally {
+          broadcast(code);
+        }
+        return json(res, 200, snapshot(code, token));
+      }
+    }
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/assets/'))) {
+      if (url.pathname === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        return res.end(index);
+      }
+      const asset = resolve(dist, '.' + url.pathname);
+      const type = contentTypes[extname(asset)];
+      if (asset.startsWith(dist + sep + 'assets' + sep) && type) {
+        let data: Buffer | undefined;
+        try { data = readFileSync(asset); } catch { /* Unknown asset */ }
+        if (data) {
+          res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable' });
+          return res.end(data);
+        }
+      }
+    }
+    json(res, 404, { error: 'Page unavailable.' });
+  } catch (error) {
+    if (res.headersSent) return res.end();
+    if (error instanceof GameError) return json(res, error.status, { error: error.message });
+    console.error('Hotel Hustle request failed', error instanceof Error ? error.name : 'unknown');
+    json(res, 500, { error: 'The server could not respond. Try again shortly.' });
+  }
+});
+
+let beat = 0;
+const clock = setInterval(() => {
+  const now = Date.now();
+  try {
+    for (const code of store.tick(now)) broadcast(code);
+    if (++beat % 10 === 0) {
+      for (const group of streams.values()) {
+        for (const stream of group) send(stream.res, 'event: heartbeat\ndata: ' + now + '\n\n');
+      }
+    }
+    if (beat % 120 === 0) {
+      for (const [key, value] of rates) if (value.until <= now) rates.delete(key);
+      store.prune(now);
+    }
+  } catch (error) {
+    console.error('Hotel Hustle clock failed', error instanceof Error ? error.name : 'unknown');
+    process.exit(1);
+  }
+}, 500);
+
+server.requestTimeout = 15_000;
+server.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? '0.0.0.0', () => {
+  console.log('Hotel Hustle listening on port ' + (process.env.PORT ?? 8080));
+});
+function stop() {
+  clearInterval(clock);
+  for (const group of streams.values()) for (const stream of group) stream.res.end();
+  server.close(() => store.close());
+}
+process.once('SIGTERM', stop);
+process.once('SIGINT', stop);
