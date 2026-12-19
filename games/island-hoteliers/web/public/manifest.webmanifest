@@ -1,21 +1,21 @@
 {
   "name": "Island Hoteliers",
   "short_name": "Island Hoteliers",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#063e48",
   "theme_color": "#073841",
   "icons": [
     {
-      "src": "/hotel-192.png",
+      "src": "hotel-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/hotel-512.png",
+      "src": "hotel-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

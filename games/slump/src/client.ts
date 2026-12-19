@@ -68,8 +68,9 @@ class RequestError extends Error {
   }
 }
 
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 async function api<T>(path: string, post?: object): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(BASE + path, {
     credentials: 'same-origin',
     signal: AbortSignal.timeout(6500),
     ...(post ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ark': '1' }, body: JSON.stringify(post) } : {}),
@@ -510,7 +511,7 @@ function disconnect(text = 'Connection interrupted. Recovering your seat…') {
 function openStream() {
   source?.close();
   if (!code) return;
-  const current = new EventSource(endpoint('live'));
+  const current = new EventSource(BASE + endpoint('live'));
   source = current;
   current.onmessage = event => {
     if (source === current) accept(JSON.parse(event.data) as Snapshot, true);
@@ -546,7 +547,7 @@ function leave() {
   source?.close();
   source = null;
   if (dialog.open) dialog.close();
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', BASE + '/');
   code = '';
   room = null;
   connected = false;
@@ -708,8 +709,8 @@ async function perform(target: HTMLButtonElement, event: Event) {
   if (action === 'log') return showDialog(activityView(room, older, allHistory), undefined, 'log');
   if (action === 'copy-code' || action === 'copy-link' || action === 'copy-tv') {
     const value = action === 'copy-code' ? displayCode(room.code)
-      : action === 'copy-tv' ? location.origin + '/tv/' + displayCode(room.code)
-      : location.origin + '/?room=' + displayCode(room.code);
+      : action === 'copy-tv' ? location.origin + BASE + '/tv/' + displayCode(room.code)
+      : location.origin + BASE + '/?room=' + displayCode(room.code);
     try {
       await navigator.clipboard.writeText(value);
       alertUser(action === 'copy-code' ? 'Room code copied.' : action === 'copy-tv' ? 'TV link copied.' : 'Invite link copied.');

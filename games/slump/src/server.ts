@@ -13,6 +13,8 @@ const production = process.env.NODE_ENV === 'production';
 const origin = process.env.PUBLIC_ORIGIN;
 if (production && (!origin || !/^https:\/\/[^/]+$/.test(origin))) throw new Error('Set PUBLIC_ORIGIN to the HTTPS site origin.');
 const database = resolve(process.env.DATABASE_PATH ?? 'data/market-floor.sqlite');
+// The site may be served under a sub-path (for example /flutter). Set BASE_PATH to match the build.
+const base = (process.env.BASE_PATH ?? '').replace(/\/+$/, '');
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const index = readFileSync(resolve(dist, 'index.html'));
 const tvIndex = readFileSync(resolve(dist, 'tv.html'));
@@ -137,6 +139,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(308, { Location: origin + url.pathname + url.search });
       return res.end();
     }
+    if (base && (url.pathname === base || url.pathname.startsWith(base + '/'))) url.pathname = url.pathname.slice(base.length) || '/';
     if (req.method === 'GET' && url.pathname === '/healthz') {
       store.health();
       return json(res, 200, { ok: true, version: clientVersion });
@@ -181,7 +184,7 @@ const server = createServer(async (req, res) => {
       if (!name || [...name].length > 24 || /[\p{Cc}\p{Cf}]/u.test(name)) throw new GameError('Enter a display name of 1 to 24 characters.', 400);
       const entry = store.enter(name, code, code ? credential(req, code) : '', now);
       res.setHeader('Set-Cookie', 'mf_' + entry.code + '=' + entry.token +
-        '; Path=/api/rooms; HttpOnly; SameSite=Strict; Max-Age=2592000' + (production ? '; Secure' : ''));
+        '; Path=' + base + '/api/rooms; HttpOnly; SameSite=Strict; Max-Age=2592000' + (production ? '; Secure' : ''));
       broadcast(entry.code);
       return json(res, 200, { code: entry.code });
     }

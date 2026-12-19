@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board games to play on your phone</title>
+<meta name="description" content="Three fan-made board games for your browser. Pick one, share a room code and play with friends or bots.">
+<meta name="theme-color" content="#14161A">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14161A;--slate:#3A3F47;--slate-mid:#8A9099;--ember:#FF5B2E;--bone:#F3EFE8;--sand:#D9D2C3;--panel:#1B1E23;--gutter:clamp(20px,4vw,56px)}
+*{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--ink);color:var(--bone)}
+body{font:400 17px/1.55 'Archivo',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+a{color:inherit}
+.mono{font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
+.wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 var(--gutter)}
+header{padding:28px 0;border-bottom:1px solid rgba(243,239,232,.14)}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.logo{display:inline-flex;align-items:flex-end;gap:6px;text-decoration:none}
+.logo b{font:900 28px/.85 'Archivo',system-ui,sans-serif;letter-spacing:.04em}
+.logo i{width:7px;height:7px;background:var(--ember);display:block}
+header .mono{color:var(--slate-mid)}
+.hero{padding:clamp(56px,9vw,120px) 0 clamp(40px,6vw,72px)}
+.hero .mono{color:var(--slate-mid);margin-bottom:24px;display:flex;align-items:center;gap:10px}
+.hero .mono:before{content:"";width:8px;height:8px;background:var(--bone);display:block}
+h1{font:900 clamp(48px,9vw,128px)/.92 'Archivo',system-ui,sans-serif;letter-spacing:-.01em;max-width:11ch}
+.hero p{max-width:52ch;margin-top:28px;font-size:clamp(17px,2vw,20px);color:var(--sand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px;background:rgba(243,239,232,.14);border:1px solid rgba(243,239,232,.14)}
+.card{background:var(--ink);display:flex;flex-direction:column;text-decoration:none;position:relative;transition:background .25s cubic-bezier(.2,.7,.2,1)}
+.card:hover,.card:focus-visible{background:var(--panel)}
+.card:focus-visible{outline:2px solid var(--bone);outline-offset:-2px}
+.art{aspect-ratio:16/10;border-bottom:1px solid rgba(243,239,232,.14);display:block;width:100%;background:var(--panel)}
+.body{padding:28px 28px 32px;display:flex;flex-direction:column;gap:14px;flex:1}
+.body .mono{color:var(--slate-mid)}
+h2{font:900 clamp(28px,3vw,34px)/1.05 'Archivo',system-ui,sans-serif}
+.body p{color:var(--sand);font-size:16px;flex:1}
+.go{display:inline-flex;align-items:center;gap:10px;margin-top:8px;color:var(--bone)}
+.go:before{content:"";width:8px;height:8px;background:var(--slate-mid);display:block;transition:background .2s}
+.card:hover .go:before,.card:focus-visible .go:before{background:var(--ember)}
+.how{padding:clamp(48px,7vw,96px) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px}
+.how div{border-top:1px solid rgba(243,239,232,.14);padding-top:16px}
+.how .mono{color:var(--slate-mid);display:block;margin-bottom:10px}
+.how p{color:var(--sand);font-size:16px;max-width:36ch}
+footer{margin-top:clamp(56px,8vw,120px);border-top:1px solid rgba(243,239,232,.14);padding:32px 0 48px;color:var(--slate-mid);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 40px}
+footer p{max-width:70ch}
+footer a{color:var(--sand)}
+main{flex:1}
+.reveal{opacity:0;transform:translateY(24px);animation:in .9s cubic-bezier(.2,.7,.2,1) forwards}
+.card:nth-child(2).reveal{animation-delay:.1s}.card:nth-child(3).reveal{animation-delay:.2s}
+@keyframes in{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.reveal{animation:none;opacity:1;transform:none}.card{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="ARK"><b>ARK</b><i></i></a>
+    <span class="mono">Board game recreations</span>
+  </div>
+</header>
+<main>
+<div class="wrap">
+  <section class="hero">
+    <div class="mono">Free in your browser</div>
+    <h1>Board games for your phone.</h1>
+    <p>Three fan-made games, rebuilt so they work on a small screen. Pick one, share the room code with your friends and play. Bots fill any empty seat.</p>
+  </section>
+
+  <section class="grid" aria-label="Games">
+    <a class="card reveal" href="/flutter/">
+      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="Bars rising and falling, like a share price chart">
+        <g fill="#3A3F47"><rect x="30" y="130" width="28" height="40"/><rect x="72" y="104" width="28" height="66"/><rect x="114" y="78" width="28" height="92"/><rect x="156" y="52" width="28" height="118"/><rect x="198" y="112" width="28" height="58"/><rect x="240" y="90" width="28" height="80"/></g>
+        <rect x="156" y="52" width="28" height="118" fill="#F3EFE8"/><rect x="20" y="170" width="280" height="2" fill="#8A9099"/>
+      </svg>
+      <div class="body">
+        <span class="mono">2 to 8 players · Bots</span>
+        <h2>Slump!</h2>
+        <p>A stock-market dice game. Buy and sell shares in six companies while news cards push the prices around. The richest player wins.</p>
+        <span class="go mono">Play →</span>
+      </div>
+    </a>
+
+    <a class="card reveal" href="/hotel-hustle/">
+      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="A hotel block with rows of windows">
+        <g fill="#3A3F47"><rect x="60" y="60" width="90" height="110"/><rect x="160" y="96" width="100" height="74"/></g>
+        <g fill="#14161A"><rect x="72" y="74" width="16" height="16"/><rect x="100" y="74" width="16" height="16"/><rect x="128" y="74" width="12" height="16"/><rect x="72" y="104" width="16" height="16"/><rect x="100" y="104" width="16" height="16"/><rect x="128" y="104" width="12" height="16"/><rect x="72" y="134" width="16" height="16"/><rect x="128" y="134" width="12" height="16"/><rect x="172" y="110" width="16" height="16"/><rect x="200" y="110" width="16" height="16"/><rect x="228" y="110" width="22" height="16"/><rect x="172" y="140" width="16" height="16"/><rect x="228" y="140" width="22" height="16"/></g>
+        <rect x="98" y="134" width="20" height="36" fill="#F3EFE8"/><rect x="20" y="170" width="280" height="2" fill="#8A9099"/>
+      </svg>
+      <div class="body">
+        <span class="mono">2 to 4 players · Bots</span>
+        <h2>Hotel Hustle</h2>
+        <p>Drive round the board, buy land, win building permits and charge your rivals for every night they stay. Best with the phone held sideways.</p>
+        <span class="go mono">Play →</span>
+      </div>
+    </a>
+
+    <a class="card reveal" href="/island-hoteliers/">
+      <svg class="art" viewBox="0 0 320 200" role="img" aria-label="A stepped hotel on a small island">
+        <rect x="0" y="150" width="320" height="50" fill="#1B1E23"/>
+        <g fill="#8A9099"><rect x="30" y="164" width="60" height="2"/><rect x="230" y="176" width="70" height="2"/><rect x="110" y="186" width="50" height="2"/></g>
+        <g fill="#3A3F47"><rect x="70" y="140" width="180" height="14"/><rect x="92" y="126" width="136" height="14"/></g>
+        <g fill="#8A9099"><rect x="124" y="104" width="72" height="22"/></g>
+        <rect x="146" y="70" width="28" height="34" fill="#F3EFE8"/>
+        <polygon points="146,70 160,54 174,70" fill="#F3EFE8"/>
+      </svg>
+      <div class="body">
+        <span class="mono">2 to 5 players · Bots</span>
+        <h2>Island Hoteliers</h2>
+        <p>Buy land on a small tropical island, roll for building permits and put up hotels. Auctions keep every turn tense.</p>
+        <span class="go mono">Play →</span>
+      </div>
+    </a>
+  </section>
+
+  <section class="how" aria-label="How it works">
+    <div><span class="mono">01 Pick</span><p>Choose a game above. Each one opens in your browser, with nothing to install.</p></div>
+    <div><span class="mono">02 Share</span><p>Create a game and send the room code to your friends. They join from their own phones.</p></div>
+    <div><span class="mono">03 Play</span><p>Add bots for empty seats, set the rules and start. Rooms are temporary, so finish the game while it is open.</p></div>
+  </section>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>Unofficial, fan-made games inspired by classic board games. They are not affiliated with, endorsed by or sponsored by any publisher or designer. All trademarks belong to their owners. The games are free and carry no adverts.</p>
+    <p><a href="https://github.com/ark-services-account/board-game-recreations/blob/main/DISCLAIMER.md">Disclaimer ↗</a> &nbsp; <a href="https://github.com/ark-services-account/board-game-recreations">Source code ↗</a></p>
+  </div>
+</footer>
+</body>
+</html>

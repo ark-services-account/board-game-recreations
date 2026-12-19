@@ -8,7 +8,8 @@ import './style.css';
 import './tv.css';
 
 // Slump! TV: a read-only screen for the lounge. It never takes a seat and never holds up play.
-const code = normaliseCode(decodeURIComponent(location.pathname.split('/')[2] ?? ''));
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+const code = normaliseCode(decodeURIComponent(location.pathname.slice(BASE.length).split('/')[2] ?? ''));
 const app = document.querySelector<HTMLElement>('#app')!;
 const SEATS = ['#d9332b', '#2b6fd6', '#2f9a55', '#8a4fd1', '#e07b17', '#0f8b8d', '#c2185b', '#5d4037'];
 const pref = (key: string) => { try { return localStorage.getItem('mf-tv-' + key); } catch { return null; } };
@@ -114,7 +115,7 @@ function qrSvg(text: string) {
 }
 
 function lobbyView(r: Watch) {
-  const link = location.origin + '/?room=' + displayCode(r.code);
+  const link = location.origin + BASE + '/?room=' + displayCode(r.code);
   return `<div class="tv-join">
       <p class="tv-kicker">Join on your phone</p>
       <p class="tv-bigcode" data-testid="tv-code">${safe(displayCode(r.code))}</p>
@@ -368,7 +369,7 @@ function accept(next: Watch) {
 
 function connect() {
   source?.close();
-  const current = new EventSource('/api/watch/' + code + '/live');
+  const current = new EventSource(BASE + '/api/watch/' + code + '/live');
   source = current;
   current.onmessage = event => {
     connected = true;
@@ -378,7 +379,7 @@ function connect() {
   current.onerror = () => {
     connected = false;
     $('tv-offline').hidden = false;
-    void fetch('/api/watch/' + code + '/state').then(res => {
+    void fetch(BASE + '/api/watch/' + code + '/state').then(res => {
       if (res.status === 404) {
         missing = true;
         current.close();

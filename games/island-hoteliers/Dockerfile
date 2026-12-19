@@ -8,15 +8,17 @@ COPY apps/server/package.json apps/server/
 COPY web/package.json web/
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build -w packages/game-data \
+ARG BASE_PATH=/
+RUN BASE_PATH=$BASE_PATH npm run build -w packages/game-data \
   && npm run build -w packages/engine \
   && npm run build -w @island-hoteliers/web \
   && npm run build -w @island-hoteliers/server
 
 FROM node:22-bookworm-slim
 ARG BUILD_ID=local
+ARG BASE_PATH=/
 LABEL org.opencontainers.image.source="https://github.com/ark-services-account/board-game-recreations"
-ENV NODE_ENV=production PORT=8080 BUILD_SHA=$BUILD_ID
+ENV NODE_ENV=production PORT=8080 BUILD_SHA=$BUILD_ID BASE_PATH=$BASE_PATH
 COPY --from=build /app/package.json ./
 COPY --from=build /app/tsconfig.base.json ./
 COPY --from=build /app/node_modules ./node_modules

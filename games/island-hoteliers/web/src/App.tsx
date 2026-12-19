@@ -1,7 +1,7 @@
 /** App shell: routes "/" → Landing, "/lobby" → Lobby, "/game" → Game via the hand-rolled router. */
 
 import { useEffect, useState } from "react";
-import { routePath, subscribe } from "./router.js";
+import { BASE, routePath, subscribe } from "./router.js";
 import { net } from "./net.js";
 import { LandingPage } from "./pages/Landing.js";
 import { LobbyPage } from "./pages/Lobby.js";
@@ -20,7 +20,7 @@ export function App() {
 
   // Clear stale lobby/state caches when leaving a page so late mounts replay cleanly.
   useEffect(() => {
-    if(route==="/game"&&!net.session&&!net.lastState) location.replace("/");
+    if(route==="/game"&&!net.session&&!net.lastState) location.replace(BASE + "/");
   }, [route]);
 
   if (route.startsWith("/lobby")) return <LobbyPage />;

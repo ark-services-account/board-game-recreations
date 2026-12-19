@@ -18,7 +18,7 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (!url.pathname.startsWith("/assets/")) return;
+  if (!url.pathname.startsWith(new URL("assets/", self.registration.scope).pathname)) return;
   event.respondWith(
     caches.open(cacheName).then(async (cache) => {
       const hit = await cache.match(req);

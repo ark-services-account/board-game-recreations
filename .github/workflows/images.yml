@@ -1,10 +1,11 @@
 name: Publish images
 
-# One container image per game, tagged with the commit. Pushes to main only.
+# One container image per game, plus the landing page, tagged with the commit. Pushes to main only.
+# Each game is built to be served under its own sub-path (BASE_PATH); the landing page sits at the root.
 on:
   push:
     branches: [main]
-    paths: ['games/**', '.github/workflows/images.yml']
+    paths: ['games/**', 'site/**', '.github/workflows/images.yml']
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [slump, hotel-hustle, island-hoteliers]
+        include:
+          - { game: slump, context: games/slump, base: /flutter }
+          - { game: hotel-hustle, context: games/hotel-hustle, base: /hotel-hustle }
+          - { game: island-hoteliers, context: games/island-hoteliers, base: /island-hoteliers }
+          - { game: site, context: site, base: / }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -29,9 +34,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: games/${{ matrix.game }}
+          context: ${{ matrix.context }}
           push: true
-          build-args: BUILD_ID=sha-${{ github.sha }}
+          build-args: |
+            BUILD_ID=sha-${{ github.sha }}
+            BASE_PATH=${{ matrix.base }}
           tags: |
             ghcr.io/${{ github.repository_owner }}/bgr-${{ matrix.game }}:sha-${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/bgr-${{ matrix.game }}:latest

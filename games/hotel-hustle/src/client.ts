@@ -72,8 +72,9 @@ class RequestError extends Error {
   }
 }
 
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 async function api<T>(path: string, post?: object): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(BASE + path, {
     credentials: 'same-origin',
     signal: AbortSignal.timeout(6500),
     ...(post ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ark': '1' }, body: JSON.stringify(post) } : {}),
@@ -537,7 +538,7 @@ function disconnect(text = 'Connection interrupted. Recovering your seat…') {
 function openStream() {
   source?.close();
   if (!code) return;
-  const current = new EventSource(endpoint('live'));
+  const current = new EventSource(BASE + endpoint('live'));
   source = current;
   current.onmessage = event => {
     if (source === current) accept(JSON.parse(event.data) as Snapshot, true);
@@ -573,7 +574,7 @@ function leave() {
   source?.close();
   source = null;
   closeSheet();
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', BASE + '/');
   code = '';
   room = null;
   displayed = null;
@@ -793,7 +794,7 @@ async function perform(target: HTMLElement, event: Event) {
   if (action === 'sheet') return openSheet({ kind: raw ?? '' });
   if (action === 'reset') return board?.reset();
   if (action === 'copy-code' || action === 'share') {
-    const link = location.origin + '/?room=' + displayCode(room.code);
+    const link = location.origin + BASE + '/?room=' + displayCode(room.code);
     if (action === 'share' && navigator.share) {
       try { await navigator.share({ title: GAME_NAME, text: 'Join my Hotel Hustle table. Code ' + displayCode(room.code), url: link }); return; } catch { /* fall back to copying */ }
     }

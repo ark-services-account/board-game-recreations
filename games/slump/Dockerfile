@@ -3,12 +3,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+ARG BASE_PATH=/
+RUN BASE_PATH=$BASE_PATH npm run build
 
 FROM node:24-alpine
 ARG BUILD_ID=local
+ARG BASE_PATH=/
 LABEL org.opencontainers.image.source="https://github.com/ark-services-account/board-game-recreations"
-ENV NODE_ENV=production PORT=8080 DATABASE_PATH=/data/market-floor.sqlite BUILD_SHA=$BUILD_ID
+ENV NODE_ENV=production PORT=8080 DATABASE_PATH=/data/market-floor.sqlite BUILD_SHA=$BUILD_ID BASE_PATH=$BASE_PATH
 WORKDIR /app
 RUN mkdir /data && chown node:node /data
 COPY --from=build /app/dist ./dist

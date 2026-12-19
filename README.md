@@ -14,6 +14,10 @@ These games are heavily inspired by commercial board games. We changed the rules
 
 If you hold rights to a game this resembles and want something changed or removed, open an issue and we will act on it quickly.
 
+## Hosting under a sub-path
+
+Each game can be served under a URL prefix, so several games share one host with a small landing page at the root (`site/`). Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Slump!), `/hotel-hustle` and `/island-hoteliers`.
+
 ## Run a game
 
 You need Node 24.15 or later for Slump! and Hotel Hustle, and Node 22 or later for Island Hoteliers.
@@ -29,7 +33,7 @@ Each game's README lists its rules, settings and tests.
 
 ## Tests and CI
 
-GitHub Actions runs type checks, unit tests and a Docker build for every game on each pull request. The browser tests for Slump! and Hotel Hustle run on a schedule and on demand. On `main`, the workflow publishes one container image per game to GitHub Container Registry, tagged with the commit.
+GitHub Actions runs type checks, unit tests and a Docker build for every game on each pull request. The browser tests for Slump! and Hotel Hustle run on a schedule and on demand. On `main`, the workflow publishes one container image per game, and one for the landing page, to GitHub Container Registry, tagged with the commit.
 
 ## Licence
 

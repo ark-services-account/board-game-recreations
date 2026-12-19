@@ -656,8 +656,12 @@ function serveStatic(res: ServerResponse, urlPath: string): void {
   res.end(readFileSync(filePath));
 }
 
+// The site may be served under a sub-path (for example /island-hoteliers). Set BASE_PATH to match the build.
+const BASE_PATH = (process.env.BASE_PATH ?? "").replace(/\/+$/, "");
+
 const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
-  const url = req.url ?? "/";
+  let url = req.url ?? "/";
+  if (BASE_PATH && (url === BASE_PATH || url.startsWith(BASE_PATH + "/") || url.startsWith(BASE_PATH + "?"))) url = url.slice(BASE_PATH.length) || "/";
   if (url === "/healthz") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, lobbies: rooms.size, uptimeSec: Math.round(process.uptime()) }));
@@ -667,7 +671,7 @@ const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
   catch { if (!res.headersSent) res.writeHead(400); res.end(); }
 });
 
-const wss = new WebSocketServer({ server: httpServer, path: "/ws", maxPayload: 8192 });
+const wss = new WebSocketServer({ server: httpServer, path: BASE_PATH + "/ws", maxPayload: 8192 });
 const awaitingPong = new Set<WebSocket>();
 setInterval(() => {
   for (const ws of wss.clients) {

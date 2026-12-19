@@ -8,6 +8,7 @@
  *   message plus derived state/events/chat streams.
  */
 
+import { BASE } from "./router.js";
 import type { EngineIntent, GameEvent, GameState } from "@island-hoteliers/engine";
 
 export type BotDifficulty = "easy" | "medium" | "hard" | "extreme";
@@ -104,7 +105,7 @@ export class GameNetClient implements ClientSend {
   connect(): void {
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return;
     const proto = location.protocol === "https:" ? "wss" : "ws";
-    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    const ws = new WebSocket(`${proto}://${location.host}${BASE}/ws`);
     this.ws = ws;
     this.manualClose = false;
 
