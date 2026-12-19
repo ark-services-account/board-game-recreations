@@ -13,6 +13,11 @@ export function LobbyPage() {
   const initialCode = (params.get("code") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
   const [name, setName] = useState(getSavedName());
+ useEffect(() => {
+   const sync = () => { if (document.activeElement?.tagName !== "INPUT") setName(getSavedName()); };
+   window.addEventListener("ark-user", sync);
+   return () => window.removeEventListener("ark-user", sync);
+ }, []);
   const [code, setCode] = useState(initialCode);
   const [seats, setSeats] = useState<LobbySeat[] | null>(null);
   const [lobbyCode, setLobbyCode] = useState<string | null>(net.session?.code ?? null);

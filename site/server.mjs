@@ -1,0 +1,74 @@
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { account, identify, read } from './accounts.mjs'
+import { db, report } from './records.mjs'
+import { risk } from '../games/risk/server.mjs'
+
+const mime = { html: 'text/html', svg: 'image/svg+xml', js: 'text/javascript', css: 'text/css' }
+const assets = new Map(
+  ['index.html', 'favicon.svg', 'slump.svg', 'island.svg', 'risk.svg', 'account.js', 'account.css'].map(
+    (file) => ['/' + file, readFileSync(new URL(file, import.meta.url))],
+  ),
+)
+
+function json(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify(data))
+}
+
+export const site = createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  try {
+    const path = req.url.split('?')[0]
+    if (path === '/healthz') {
+      db.prepare('SELECT 1').get()
+      return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
+    }
+    const user = identify(req)
+    if (path === '/api/account') return json(res, 200, await account(req, res, user))
+    if (await risk(req, res, user?.name || null)) return
+    const key = path === '/' ? '/index.html' : path
+    if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
+      return json(res, 404, { error: 'Page unavailable.' })
+    res.writeHead(200, {
+      'Content-Type': mime[key.split('.').pop()] + '; charset=utf-8',
+      'Cache-Control': 'no-cache',
+    })
+    res.end(assets.get(key))
+  } catch (error) {
+    if (res.headersSent) return res.end()
+    if (!error.status) console.error('Site request failed', error.code || error.name)
+    json(res, error.status || 500, { error: error.status ? error.message : 'Game Room is unavailable.' })
+  }
+})
+
+// This listener is for game containers on a private network only. Never proxy this port.
+export const reports = createServer(async (req, res) => {
+  if (!['/seat', '/match'].includes(req.url) || req.method !== 'POST' || req.headers.origin)
+    return json(res, 403, {})
+  try {
+    const input = await read(req)
+    if (req.url === '/seat') {
+      const { game, code, match, digest } = input
+      const row = db
+        .prepare(
+          `SELECT m.seat FROM matches m JOIN sessions s ON m.name=s.name
+        WHERE m.game=? AND m.code=? AND m.match=? AND m.status='playing'
+        AND s.digest=? AND s.expires>?`,
+        )
+        .get(game, code, match, digest, Date.now())
+      return json(res, 200, { seat: row?.seat || null })
+    }
+    report(input)
+    json(res, 200, { ok: true })
+  } catch {
+    json(res, 400, { error: 'Invalid report.' })
+  }
+})
+
+if (import.meta.main) {
+  site.listen(Number(process.env.PORT || 8080))
+  if (process.env.ARK_REPORT_PORT) reports.listen(Number(process.env.ARK_REPORT_PORT))
+}

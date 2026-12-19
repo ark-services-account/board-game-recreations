@@ -63,6 +63,8 @@ function readSession(): LobbySession | null {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LobbySession>;
+    const requested = new URLSearchParams(location.search).get("code")?.toUpperCase();
+    if (requested && requested !== parsed.code) return null;
     return parsed.code && parsed.seatId && parsed.resumeToken ? { resumeToken: parsed.resumeToken, code: String(parsed.code), seatId: String(parsed.seatId) } : null;
   } catch {
     return null;
@@ -161,7 +163,7 @@ export class GameNetClient implements ClientSend {
   createLobby(name: string): void { this.rawSend({ t: "create_lobby", name }); saveName(name); }
   joinLobby(code: string, name: string): void { this.rawSend({ t: "join_lobby", code, name }); saveName(name); }
   leaveLobby(): void { this.rawSend({ t: "leave_lobby" }); this.forget(); }
-  forget():void {this.session=null;this.clearState();this.clearLobby();writeSession(null)}
+  forget():void {Reflect.set(window,"arkRoom",null);this.session=null;this.clearState();this.clearLobby();writeSession(null)}
   setAvatar(avatar: number) { this.rawSend({ t: "set_avatar", avatar }); }
   addBot(difficulty: BotDifficulty): void { this.rawSend({ t: "add_bot", difficulty }); }
   removeSlot(seat: string): void { this.rawSend({ t: "remove_slot", seat }); }
@@ -225,6 +227,7 @@ export class GameNetClient implements ClientSend {
       case "lobby_joined": {
         this.session = { code: msg.code, seatId: msg.selfSeatId, resumeToken:msg.resumeToken };
         writeSession(this.session);
+        Reflect.set(window,"arkRoom",{game:"hotel-tycoon",code:msg.code});
         break;
       }
       case "lobby_state": {
@@ -234,6 +237,7 @@ export class GameNetClient implements ClientSend {
         break;
       }
       case "game_state": {
+        Reflect.set(window,"arkRoom",null);
         this.lastState = msg.state;
         for (const l of this.stateListeners) l(msg.state, msg.animationMs);
         break;
@@ -262,6 +266,7 @@ export class GameNetClient implements ClientSend {
 }
 
 function savedName(): string {
+  if (Reflect.get(window,"arkUser")) return Reflect.get(window,"arkUser");
   try { return localStorage.getItem(NAME_KEY) ?? ""; } catch { return ""; }
 }
 function saveName(name: string): void {

@@ -95,11 +95,21 @@ export class RoomStore {
     for (const item of changes.ledger) ledger.run(room.code, match, JSON.stringify(item));
   }
 
-  enter(name: string, code: string | null, token: string, now: number) {
+  enter(name: string, code: string | null, token: string, now: number, account?: string, resume?: {match:string,seat:string}) {
     return this.transaction(() => {
       const room = code ? this.read(code) : null;
       const existing = token && room?.players.find(player => player.digest === digest(token));
       if (room && existing) return { code: room.code, token };
+      if (room && resume && room.match === resume.match) {
+        const player = room.players.find(p => p.id === resume.seat && !p.bot);
+        if (player) {
+          const fresh = randomBytes(32).toString('base64url');
+          player.digest = digest(fresh);
+          player.lastSeen = now;
+          this.save(room,now);
+          return {code:room.code,token:fresh};
+        }
+      }
       if (room?.phase !== undefined && room.phase !== 'lobby') throw new GameError('This match is already in progress. Wait for a rematch.');
       if (room && room.players.length >= MAX_SEATS) throw new GameError('This room is full (eight seats).');
       if (!room && Number(this.db.prepare('SELECT count(*) AS n FROM rooms').get()?.n) >= 2000) {
@@ -107,7 +117,7 @@ export class RoomStore {
       }
       const credential = randomBytes(32).toString('base64url');
       const seat: Seat = {
-        id: randomUUID(), name, digest: digest(credential), lastSeen: now,
+        id: randomUUID(), name, accountDigest: account ? digest(account) : undefined, digest: digest(credential), lastSeen: now,
         cash: room?.settings.cash ?? DEFAULTS.cash, lots: Array(COMPANIES.length).fill(0),
       };
       if (room) {
@@ -124,6 +134,8 @@ export class RoomStore {
       throw new GameError('Could not reserve a room code. Try again.', 503);
     });
   }
+
+  matchState(code: string) { return this.read(code); }
 
   get(code: string, token: string) {
     const room = this.read(code);

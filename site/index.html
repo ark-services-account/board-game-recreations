@@ -39,7 +39,7 @@ h1,h2,p{margin:0}
 h1{font-size:clamp(46px,6vw,82px);line-height:1.04;letter-spacing:-.025em;text-shadow:0 5px #04173088}
 h1 span{color:#ffdb6d}
 .intro p{color:#cee6ff;font-size:clamp(16px,1.6vw,20px);margin-top:12px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2vw,26px)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2vw,26px)}
 .card{--accent:#ffdb62;--edge:#c7770f;--panel:#0c385f;position:relative;isolation:isolate;display:flex;flex-direction:column;overflow:hidden;border-radius:26px;text-decoration:none;background:linear-gradient(var(--panel) 55%,#0a1c35);border:1px solid #8ad4ff47;box-shadow:0 8px 0 #041327,0 18px 28px #010b2355;transition:transform .22s,border-color .22s}
 .card:nth-child(2){--accent:#83f4c5;--panel:#063d48;--edge:#16887d}
 .card:nth-child(3){--accent:#ffc392;--panel:#372955;--edge:#c95f53}
@@ -60,12 +60,16 @@ h2{font-size:clamp(22px,2.48vw,35px);line-height:1.05;letter-spacing:-.015em}
 footer{border-top:1px solid #9fd7ff2b;margin-top:clamp(42px,7vh,76px);padding:24px 0 32px;color:#a9c5dd;font-size:13px}
 footer nav{display:flex;gap:20px;white-space:nowrap}
 footer a{color:#d8ecfc;text-underline-offset:4px}
-@media(max-width:900px){.grid{gap:12px}.copy{padding:0 14px 21px}.copy p{font-size:15px}.meta{font-size:13px}.card{border-radius:20px}}
+.card:nth-child(4){--accent:#ffc091;--panel:#612837;--edge:#b94a3c}
+header{flex-wrap:wrap}
+.brand{margin-right:auto}
+@media(max-width:1150px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}main,header,footer{max-width:860px}.copy{padding:0 14px 21px}.copy p{font-size:15px}.meta{font-size:13px}.card{border-radius:20px}}
 @media(max-width:760px){
 main,header,footer{width:min(92%,480px)}header{padding:13px 0}.brand{font-size:clamp(15px,4.8vw,21px);gap:7px;white-space:nowrap}.brand img{width:32px}summary{white-space:nowrap;padding:7px 10px;font-size:13px;gap:6px}
 .grid{grid-template-columns:1fr;gap:26px}.intro p{max-width:32ch;margin:10px auto 0}.cover{aspect-ratio:1.88}.cover img{object-position:center 40%}.copy{padding:0 20px 23px;gap:9px}.meta{font-size:14px}h2{font-size:clamp(27px,8vw,36px)}
 footer{align-items:start;flex-direction:column;gap:12px}
 }
+@media(max-width:540px){header{gap:8px}.brand{width:100%}details{margin-left:auto}}
 @media(max-width:360px){.brand{font-size:15px}.brand img{width:26px}.play{font-size:16px}h2{font-size:29px}summary svg{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -77,6 +81,7 @@ footer{align-items:start;flex-direction:column;gap:12px}
 </svg>
 <header>
 <div class="brand"><img src="/favicon.svg?v=3" alt=""><span><b>ARK</b> Game Room</span></div>
+<div id="ark-account"></div>
 <details>
 <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3v.1"/></svg>How to play</summary>
 <div class="guide"><ol>
@@ -116,6 +121,15 @@ footer{align-items:start;flex-direction:column;gap:12px}
 <span class="play"><svg aria-hidden="true"><use href="#play"/></svg>Play Island Hoteliers</span>
 </div>
 </a>
+<a class="card" href="/risk/">
+<div class="cover"><img src="/risk.svg" alt="" width="600" height="400"></div>
+<div class="copy">
+<h2>Risk</h2>
+<span class="meta"><svg aria-hidden="true"><use href="#players"/></svg>2–6 players <i></i> Strategy</span>
+<p>Build armies, defend your borders and roll the dice to conquer new territories.</p>
+<span class="play"><svg aria-hidden="true"><use href="#play"/></svg>Play Risk</span>
+</div>
+</a>
 </section>
 </main>
 <footer>
@@ -127,5 +141,6 @@ const guide=document.querySelector('details');
 document.addEventListener('click',e=>{if(!guide.contains(e.target))guide.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&guide.open){guide.open=false;guide.querySelector('summary').focus()}});
 </script>
+<script src="/account.js"></script>
 </body>
 </html>

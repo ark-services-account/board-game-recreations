@@ -1,0 +1,19 @@
+# ARK Game Room
+
+Run from the repository root with Node 24.15+.
+
+```sh
+npm ci --prefix games/risk
+node --test site/*.test.mjs games/risk/*.test.mjs
+node site/server.mjs
+```
+
+The public listener serves the site on port 8080, including `/api/account`, `/account.js`, `/account.css` and `/risk/`. Keep the other games on their existing paths on the same HTTPS origin. Set `PUBLIC_ORIGIN` to the exact origin without a trailing slash. Only enable `TRUST_CLOUDFLARE=1` behind a trusted proxy that supplies the client IP. The production cookie requires HTTPS.
+
+Build with `docker build -f site/Dockerfile -t ark-room .`. Persist a writable volume at `/data` for the Node user. Back up both SQLite databases, including their WAL files, using SQLite-aware backups. The default local paths are `data/ark.sqlite` and `data/risk.sqlite`. Override with `DATABASE_PATH` and `RISK_DATABASE`. These contain personal data, password hashes, sessions, match records and private messages. Restrict access to backups.
+
+The Docker image starts a second listener on `ARK_REPORT_PORT=8081` for match reports and seat lookups. Keep it on an isolated internal network shared only by the trusted game containers. Never publish or proxy this port. The games use `http://site:8081` when built with a URL prefix. Set `ARK_RECORDS_URL` if the service uses a different internal name. Use a single Game Room instance. Verify `/healthz` and `/risk/healthz` separately.
+
+Sign in before joining a game. Accounts use local usernames and passwords with 30-day sessions. Friend requests require acceptance. Invitations expire after 30 minutes. Players can return to a recorded seat while the original game room exists. Both hotel games still use in-memory rooms and their existing disconnect timers. Slump! retains its own room expiry policy. Risk persists campaigns across restarts, and the same browser can attach a guest seat to a signed-in account. Older matches from before account integration cannot be attributed retrospectively.
+
+See [Risk setup](../games/risk/README.md) for the required external assets.

@@ -105,6 +105,10 @@ function summary(e: GameEvent, name: (id: string) => string) {
   return describeEvent(e, name);
 }
 export function GamePage() {
+  useEffect(() => {
+    document.documentElement.classList.add("ark-playing");
+    return () => document.documentElement.classList.remove("ark-playing");
+  }, []);
   const [state, update] = useState<GameState | null>(net.lastState);
   const [connected, connection] = useState(net.connected);
   const [ready, loaded] = useState(false),
@@ -698,6 +702,12 @@ export function GamePage() {
                 <div className="roomCode">
                   Table code <b>{net.session?.code}</b>
                 </div>
+                {import.meta.env.BASE_URL !== "/" && (
+                  <button onClick={() => window.dispatchEvent(new Event("ark-open"))}>
+                    ARK account &amp; friends
+                    <ChevronRight />
+                  </button>
+                )}
                 <button onClick={() => open("list")}>
                   <Landmark />
                   All properties

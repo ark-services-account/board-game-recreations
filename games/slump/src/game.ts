@@ -13,7 +13,7 @@ export class GameError extends Error {
   }
 }
 
-export type Seat = Player & { digest: string; lastSeen: number };
+export type Seat = Player & { digest: string; accountDigest?: string; lastSeen: number };
 export type Room = {
   code: string; revision: number; updated: number; phase: Snapshot['phase']; settings: Settings;
   host: string; players: Seat[]; stocks: Stock[]; order: string[]; cursor: number;

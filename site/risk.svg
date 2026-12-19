@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+<defs>
+ <radialGradient id="sea"><stop stop-color="#3e8190"/><stop offset="1" stop-color="#143450"/></radialGradient>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a3313c"/><stop offset=".63" stop-color="#ffae61"/><stop offset="1" stop-color="#5a243a"/></linearGradient>
+ <pattern id="grid" width="60" height="50" patternUnits="userSpaceOnUse"><path d="M60 0H0V50" fill="none" stroke="#ffefbd" opacity=".3" stroke-width="2"/></pattern>
+ <g id="flag"><ellipse rx="41" ry="14" fill="#0a1c38" opacity=".45"/><path d="M-34 0L-30-15H30L34 0Q0 16-34 0" fill="currentColor" stroke="#24203a" stroke-width="5"/><ellipse cy="-15" rx="30" ry="9" fill="currentColor" stroke="#ffefbc" stroke-width="4"/><path d="M0-13V-135" stroke="#241e32" stroke-width="13"/><path d="M0-13V-135" stroke="#fff1bb" stroke-width="6"/><circle cy="-138" r="9" fill="#ffdc6f"/><path d="M4-128C49-152 59-101 116-120L92-88L106-57C62-34 52-92 4-66Z" fill="currentColor" stroke="#431e32" stroke-linejoin="round" stroke-width="6"/><path d="M10-121C48-136 73-91 102-110" fill="none" stroke="#fff7d3" opacity=".55" stroke-width="6"/></g>
+</defs>
+<rect width="600" height="400" fill="url(#sky)"/>
+<circle cx="303" cy="136" r="108" fill="#ffe392"/>
+<path d="M0 123L66 171L111 136L226 203L391 183L468 119L517 161L600 86V400H0" fill="#772739"/>
+<ellipse cx="300" cy="347" rx="420" ry="190" fill="url(#sea)" stroke="#ffcf75" stroke-width="8"/>
+<g stroke="#ffebad" stroke-width="5" stroke-linejoin="round"><path fill="#599b77" d="M-7 236L113 190L219 185L246 218L197 260L220 312L135 294L80 360L-7 335Z"/><path fill="#d17a55" d="M231 178L370 171L459 206L406 227L399 273L313 296L280 255L251 213Z"/><path fill="#e3ad54" d="M409 284L487 214L602 223V340L537 313L488 350L421 337Z"/></g>
+<rect y="200" width="600" height="200" fill="url(#grid)"/>
+<path d="M147 260Q300 402 457 290" stroke="#fff1bd" stroke-width="6" stroke-dasharray="12 12" fill="none"/>
+<use href="#flag" transform="translate(311 223) scale(.78)" color="#ffbd32"/>
+<use href="#flag" transform="translate(463 292)" color="#4d9eff"/>
+<use href="#flag" transform="translate(134 281) scale(1.28)" color="#f44446"/>
+</svg>

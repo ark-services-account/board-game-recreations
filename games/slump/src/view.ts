@@ -321,6 +321,7 @@ export function settingsView(room: Snapshot, sound: boolean, vibrate: boolean, r
   return `<h2 id="dialog-title">Settings</h2><ul class="settings-list">
     ${row('sound', 'Sound', sound)}${row('vibrate', 'Vibrate on my turn', vibrate)}${row('motion', 'Reduced motion', reduced)}${row('view', '3D board', boardMode)}</ul>
     <div class="settings-buttons">
+      ${import.meta.env.BASE_URL !== '/' ? button('account', 'ARK account & friends') : ''}
       ${button('guide', 'How to Play')}${button('copy-link', 'Copy invite link')}
       ${tvLink(room)}
       ${skip ? button('skip', 'Skip ' + safe(active!.name) + '’s turn', 'secondary', locked) : ''}

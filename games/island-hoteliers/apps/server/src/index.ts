@@ -3,7 +3,7 @@
  * Single port (PORT, default 8080). The engine runs here; clients send intents and render snapshots.
  */
 
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -54,6 +54,8 @@ interface ClientConn {
 }
 
 interface Room {
+  accounts: Map<string,string>;
+  reported?: string;
   code: string;
   hostSeatIndex: number;
   seats: Seat[];
@@ -142,6 +144,7 @@ function uniqueColor(room: Room): string {
 function createRoom(ws: WebSocket, name: string): Room {
   const seatId = `seat_${randomUUID()}`;
   const room: Room = {
+    accounts: new Map(),
     code: makeCode(),
     hostSeatIndex: 0,
     seats: [{ id: seatId, name: sanitizeName(name) || "Host", kind: "human", avatar: 0, color: PLAYER_COLORS[0] }],
@@ -163,7 +166,7 @@ function createRoom(ws: WebSocket, name: string): Room {
   return room;
 }
 
-function joinRoom(ws: WebSocket, code: unknown, name: unknown, token: unknown): void {
+async function joinRoom(ws: WebSocket, code: unknown, name: unknown, token: unknown): Promise<void> {
   const key = typeof code === "string" ? code.trim().toUpperCase() : "";
   const room = rooms.get(key);
   if (!room) return send(ws, { t: "lobby_error", message: `No lobby with code ${key || "?"}` });
@@ -172,6 +175,20 @@ function joinRoom(ws: WebSocket, code: unknown, name: unknown, token: unknown): 
   if (!seat && token !== undefined) {
     seat = room.seats.find(s => s.kind === "human" && typeof token === "string" && room.resumeTokens.get(s.id) === token);
     if (!seat) return send(ws, { t: "lobby_error", message: "This saved seat has expired." });
+  }
+  // A fresh browser has no tab token. Resolve the authenticated seat on
+  // the private account service and re-check the room after awaiting I/O.
+  const digest = sessions.get(ws);
+  const endpoint = process.env.ARK_RECORDS_URL ?? (BASE_PATH ? "http://site:8081" : "");
+  if (!seat && room.started && digest && endpoint) {
+    try {
+      const res = await fetch(endpoint + "/seat", {method:"POST",signal:AbortSignal.timeout(3000),
+        body:JSON.stringify({game:"island-hoteliers",code:key,match:room.seats[0].id,digest})});
+      const result = await res.json() as { seat?: string };
+      if (ws.readyState !== 1 || rooms.get(key) !== room || codeClients.has(ws)) return;
+      if (res.ok && result.seat && room.resumeTokens.has(result.seat))
+        seat = room.seats.find(s => s.kind === "human" && s.id === result.seat);
+    } catch { return send(ws, {t:"lobby_error",message:"Account service unavailable. Try again."}); }
   }
   if (!seat) {
     if (room.started) return send(ws, { t: "lobby_error", message: "That game has already started" });
@@ -252,6 +269,7 @@ function maybeDisposeRoom(room: Room): void {
   const dispose = () => {
     if (room.connections.size || rooms.get(room.code) !== room) return;
     for (const timer of room.disconnectTimers.values()) clearTimeout(timer);
+    if (room.started && room.game?.phase !== "over") report(room,"expired");
     rooms.delete(room.code);
   };
   if (!room.resumeTokens.size) dispose();
@@ -283,6 +301,10 @@ function startGame(room: Room, bySeatId: string | null, firstSeatId?: unknown): 
   }
   // Rotate the clockwise order for this match only. The lobby host stays unchanged.
   const turnOrder = [...room.seats.slice(first), ...room.seats.slice(0, first)];
+  for (const [id, conn] of room.connections) {
+    const digest = sessions.get(conn.ws);
+    if (digest) room.accounts.set(id,digest);
+  }
   room.started = true;
   room.rngSeed = randomInt(1, 2 ** 32);
   room.rng = createRng(room.rngSeed);
@@ -294,8 +316,33 @@ function startGame(room: Room, bySeatId: string | null, firstSeatId?: unknown): 
   armDriver(room);
 }
 
+const sessions = new WeakMap<WebSocket,string>();
+function report(room: Room,status: string) {
+  if (!room.accounts.size || room.reported === status) return;
+  room.reported = status;
+  const players = room.seats.map(({id,name}) => ({id,name,digest:room.accounts.get(id)}));
+  const winners = room.game?.winnerSeatId ? [room.game.winnerSeatId] : [];
+  const match = room.seats[0].id;
+
+  const endpoint = process.env.ARK_RECORDS_URL ?? (BASE_PATH ? "http://site:8081" : "");
+  if (!endpoint) return;
+  const body = JSON.stringify({game:"island-hoteliers",code:room.code,match,status,players,winners});
+  async function deliver() {
+    for (const delay of [0, 1500, 5000]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      try {
+        const response = await fetch(endpoint + "/match", {method:"POST",body,signal:AbortSignal.timeout(3000)});
+        if (response.ok) return;
+      } catch { /* Account outages must not interrupt the game. */ }
+    }
+    console.warn("Could not synchronise a Game Room result");
+  }
+  void deliver();
+}
+
 function broadcastGameState(room: Room): void {
   if (!room.game) return;
+  report(room,room.game.phase === "over" ? "finished" : "playing");
   const animationMs = room.game.log.slice(room.pendingEvents).reduce((sum,e) => sum + beatMs(e), 0);
   if (animationMs) room.lastMutationAt = Date.now() + animationMs - 850;
   broadcast(room, { t: "game_state", state: room.game, animationMs });
@@ -492,7 +539,7 @@ function handleMessage(ws: WebSocket, raw: string): void {
       return;
     }
     case "join_lobby": {
-      joinRoom(ws, msg.code, msg.name, msg.resumeToken);
+      void joinRoom(ws, msg.code, msg.name, msg.resumeToken).catch(() => send(ws, {t:"lobby_error",message:"Could not join room."}));
       return;
     }
     case "leave_lobby": {
@@ -683,7 +730,12 @@ setInterval(() => {
   }
 }, 20000).unref();
 
-wss.on("connection", (ws: WebSocket) => {
+wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
+  const token = /(?:^|;\s*)ark_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1];
+  const allowed = process.env.PUBLIC_ORIGIN ? [process.env.PUBLIC_ORIGIN] :
+    ["http://" + req.headers.host, "https://" + req.headers.host];
+  if (token && req.headers.origin && allowed.includes(req.headers.origin))
+    sessions.set(ws,createHash("sha256").update(token).digest("hex"));
   let period = Date.now();
   let messages = 0;
   ws.on("pong", () => awaitingPong.delete(ws));

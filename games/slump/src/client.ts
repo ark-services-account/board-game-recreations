@@ -466,6 +466,7 @@ function accept(snapshot: Snapshot, fromStream = false) {
     if (!wasConnected && !pending && (message.startsWith('Connection') || message.startsWith('Connecting'))) message = '';
   }
   room = snapshot;
+  Reflect.set(window, 'arkRoom', room.phase === 'lobby' ? {game:'slump',code} : null);
   if (before?.match !== room.match) {
     older = [];
     allHistory = false;
@@ -561,6 +562,7 @@ function leave() {
   history.replaceState(null, '', BASE + '/');
   code = '';
   room = null;
+  Reflect.set(window, 'arkRoom', null);
   connected = false;
   lastSignal = 0;
   pending = null;
@@ -735,6 +737,11 @@ async function perform(target: HTMLButtonElement, event: Event) {
     render();
   }
   if (!room) return;
+  if (action === 'account') {
+    dialog.close();
+    window.dispatchEvent(new Event('ark-open'));
+    return;
+  }
   if (action === 'settings') return showSettings();
   if (action === 'log') return showDialog(activityView(room, older, allHistory), undefined, 'log');
   if (action === 'copy-code' || action === 'copy-link' || action === 'copy-tv') {
@@ -887,3 +894,16 @@ if (/^[A-Z2-9]{6}$/.test(normaliseCode(invite))) {
     }
   }).catch(() => { /* A fresh invite opens the join form. */ });
 }
+
+if (import.meta.env.BASE_URL !== "/") {
+  const account = document.createElement("script");
+  account.src = "/account.js";
+  document.head.append(account);
+}
+
+window.addEventListener('ark-user', () => {
+  if (!room && !entryBusy && document.activeElement?.tagName !== 'INPUT') {
+    nameInput = Reflect.get(window, 'arkUser') || getPreference('name') || '';
+    render();
+  }
+});

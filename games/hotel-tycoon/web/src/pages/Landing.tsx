@@ -20,6 +20,11 @@ const rules = [
 export function LandingPage(){
  const [page,set]=useState<"create"|"join"|"rules"|"hotels"|"tour"|null>(null);
  const [name,rename]=useState(getSavedName());
+ useEffect(() => {
+   const sync = () => { if (document.activeElement?.tagName !== "INPUT") rename(getSavedName()); };
+   window.addEventListener("ark-user", sync);
+   return () => window.removeEventListener("ark-user", sync);
+ }, []);
  const [code,change]=useState("");
  const [hotel,inspect]=useState<HotelId|null>(null);
  const [session,refresh]=useState(net.session);

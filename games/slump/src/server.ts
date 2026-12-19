@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -111,7 +112,36 @@ function send(res: ServerResponse, line: string) {
   else if (!res.destroyed) res.write(line);
 }
 
+const reported = new Map<string,string>();
+function report(code: string) {
+  const room = store.matchState(code);
+  const match = room.match;
+  if (!match || !room.players.some(p => p.accountDigest)) return;
+  const status = room.phase === 'finished' ? 'finished' : 'playing';
+  if (reported.get(code) === match + status) return;
+  if (reported.size > 2000) reported.clear();
+  reported.set(code, match + status);
+  const players = room.players.map(({id,name,accountDigest}) => ({id,name,digest:accountDigest}));
+  const winners = room.result?.winners ?? [];
+
+  const endpoint = process.env.ARK_RECORDS_URL ?? (base ? "http://site:8081" : "");
+  if (!endpoint) return;
+  const body = JSON.stringify({game:"slump",code:room.code,match,status,players,winners});
+  async function deliver() {
+    for (const delay of [0, 1500, 5000]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      try {
+        const response = await fetch(endpoint + "/match", {method:"POST",body,signal:AbortSignal.timeout(3000)});
+        if (response.ok) return;
+      } catch { /* Account outages must not interrupt the game. */ }
+    }
+    console.warn("Could not synchronise a Game Room result");
+  }
+  void deliver();
+}
+
 function broadcast(code: string) {
+  if (base || process.env.ARK_RECORDS_URL) report(code);
   for (const stream of streams.get(code) ?? []) {
     try {
       const state = stream.watch ? store.watch(code, Date.now()) : snapshot(code, stream.token);
@@ -182,7 +212,22 @@ const server = createServer(async (req, res) => {
       const code = typeof input.code === 'string' ? normaliseCode(input.code) : null;
       if (code !== null && !validCode(code)) throw new GameError('Enter the six characters on your invite.', 400);
       if (!name || [...name].length > 24 || /[\p{Cc}\p{Cf}]/u.test(name)) throw new GameError('Enter a display name of 1 to 24 characters.', 400);
-      const entry = store.enter(name, code, code ? credential(req, code) : '', now);
+      const account = /(?:^|;\s*)ark_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
+      const endpoint = process.env.ARK_RECORDS_URL ?? (base ? 'http://site:8081' : '');
+      let resume: {match:string,seat:string} | undefined;
+      if (account && code && endpoint) {
+        const match = store.matchState(code).match;
+        if (match) {
+          try {
+            const digest = createHash('sha256').update(account).digest('hex');
+            const res = await fetch(endpoint+'/seat',{method:'POST',signal:AbortSignal.timeout(3000),
+              body:JSON.stringify({game:'slump',code,match,digest})});
+            const result = await res.json() as {seat?:string};
+            if (res.ok && result.seat) resume = {match,seat:result.seat};
+          } catch { /* The original room cookie still works offline. */ }
+        }
+      }
+      const entry = store.enter(name, code, code ? credential(req, code) : '', now, account, resume);
       res.setHeader('Set-Cookie', 'mf_' + entry.code + '=' + entry.token +
         '; Path=' + base + '/api/rooms; HttpOnly; SameSite=Strict; Max-Age=2592000' + (production ? '; Secure' : ''));
       broadcast(entry.code);

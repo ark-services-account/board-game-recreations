@@ -1,0 +1,209 @@
+:host {
+  color-scheme: dark;
+  font:
+    700 15px/1.45 Nunito,
+    system-ui,
+    sans-serif;
+  text-align: left;
+  color: #fff;
+}
+* {
+  box-sizing: border-box;
+}
+a,
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button,
+a.go {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid #7cb9ea55;
+  border-radius: 13px;
+  padding: 8px 13px;
+  min-height: 40px;
+  background: #163959;
+  font-weight: 800;
+  font-size: 14px;
+}
+button:hover,
+a.go:hover {
+  filter: brightness(1.2);
+}
+:focus-visible {
+  outline: 3px solid #83f4c5;
+  outline-offset: 2px;
+}
+button.launch {
+  border-radius: 24px;
+  min-height: 44px;
+  background: #18466c;
+  padding-inline: 18px;
+  max-width: 190px;
+  overflow-wrap: anywhere;
+}
+button.floating {
+  position: fixed;
+  bottom: max(9px, env(safe-area-inset-bottom));
+  left: 9px;
+  z-index: 990;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  box-shadow: 0 2px 9px #03112855;
+}
+button.alert,
+.go,
+a.go,
+button[aria-pressed='true'] {
+  color: #0d243e;
+  background: #ffdb71;
+}
+dialog {
+  margin: auto;
+  background: #0d2542;
+  color: white;
+  border: 1px solid #80baff55;
+  border-radius: 24px;
+  box-shadow: 0 20px 90px #0007;
+  padding: 0;
+  width: min(460px, 95vw);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #020f24bf;
+  backdrop-filter: blur(4px);
+}
+header,
+.row,
+nav,
+form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+header {
+  justify-content: space-between;
+  background: #123455;
+  padding: 12px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+header a {
+  color: #ffdb71;
+  font-size: 18px;
+  font-weight: 900;
+  text-decoration: none;
+}
+header button {
+  font-size: 23px;
+  padding: 0;
+  width: 40px;
+}
+main {
+  padding: 16px 20px 22px;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+h3 {
+  font-size: 16px;
+  color: #ffdb71;
+  margin: 20px 0 6px;
+}
+p,
+small {
+  color: #bfd7ef;
+  font-size: 14px;
+  display: block;
+}
+p {
+  margin: 10px 0;
+}
+.row {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #99d4ff25;
+}
+.row > div:first-child {
+  margin-right: auto;
+}
+.online {
+  color: #83f4c5;
+}
+.result {
+  color: #ffdb71;
+  text-align: right;
+  max-width: 45%;
+}
+nav {
+  margin: 12px 0;
+}
+nav button,
+label {
+  flex: 1;
+}
+form {
+  margin: 16px 0;
+  align-items: end;
+}
+.auth {
+  display: grid;
+  gap: 15px;
+}
+input {
+  display: block;
+  margin-top: 5px;
+  background: #061a31;
+  border-radius: 10px;
+  border: 1px solid #82b7db99;
+  padding: 10px;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+form button {
+  min-height: 46px;
+}
+[role='status']:not(:empty) {
+  position: sticky;
+  bottom: 0;
+  background: #194a62;
+  color: white;
+  padding: 12px 20px;
+}
+@media (max-width: 400px) {
+  main {
+    padding: 14px;
+  }
+  button,
+  a.go {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .row {
+    gap: 6px;
+  }
+}
+button.compact {
+  min-height: 32px;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+button[hidden] {
+  display: none;
+}

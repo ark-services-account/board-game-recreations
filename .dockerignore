@@ -1,0 +1,10 @@
+**
+!site/
+!site/**
+!games/
+!games/risk/
+!games/risk/**
+**/node_modules
+**/edition
+**/*.sqlite*
+**/.env*

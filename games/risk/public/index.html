@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Risk · ARK Game Room</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./three/build/three.module.js",
+          "three/addons/": "./three/examples/jsm/",
+          "cannon-es": "./cannon-es/dist/cannon-es.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a href="/" aria-label="ARK Game Room">‹ ARK</a><strong>RISK</strong><span id="code"></span><i></i
+      ><button id="sound">Sound off</button><button id="help">?</button>
+    </header>
+    <main id="desk"></main>
+    <section id="game">
+      <div id="status"></div>
+      <div id="map">
+        <div id="surface"></div>
+        <div id="lens"><button id="home" aria-label="Reset board view">⌖</button><button data-do="in" aria-label="Zoom in">+</button><button data-do="out" aria-label="Zoom out">−</button><button data-do="tilt" aria-label="Tilt board">◩</button></div>
+        <div id="roll"></div>
+      </div>
+      <div id="orders"></div>
+      <nav id="nav"></nav>
+    </section>
+    <dialog id="sheet">
+      <form method="dialog"><button aria-label="Close">×</button></form>
+      <article></article>
+    </dialog>
+    <output id="notice" hidden></output>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

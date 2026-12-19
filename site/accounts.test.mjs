@@ -1,0 +1,145 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+
+process.env.DATABASE_PATH = ':memory:'
+delete process.env.PUBLIC_ORIGIN
+const { site, reports } = await import('./server.mjs')
+const { db, record } = await import('./records.mjs')
+const address = (server) => 'http://127.0.0.1:' + server.address().port
+before(async () => {
+  for (const server of [site, reports]) {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+  }
+})
+after(() => {
+  site.close()
+  reports.close()
+  db.close()
+})
+
+function client() {
+  let cookie = ''
+  return {
+    get digest() {
+      return createHash('sha256').update(cookie.split('=')[1]).digest('hex')
+    },
+    async send(action, data = {}, status = 200) {
+      const res = await fetch(address(site) + '/api/account', {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json', 'x-ark': '1' },
+        body: JSON.stringify({ action, ...data }),
+      })
+      if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
+      const info = await res.json()
+      assert.equal(res.status, status, JSON.stringify(info))
+      return info
+    },
+  }
+}
+const password = 'test password'
+
+test('static allowlist, health, account CSRF and internal listener separation', async () => {
+  for (const path of ['/', '/favicon.svg', '/account.js', '/account.css', '/risk.svg', '/healthz']) {
+    assert.equal((await fetch(address(site) + path)).status, 200)
+  }
+  for (const path of ['/server.mjs', '/records.mjs', '/match'])
+    assert.equal((await fetch(address(site) + path)).status, 404)
+  assert.equal((await fetch(address(site) + '/api/account', { method: 'POST' })).status, 403)
+  assert.equal(
+    (await fetch(address(reports) + '/match', { method: 'POST', headers: { Origin: 'https://example.org' } }))
+      .status,
+    403,
+  )
+})
+
+test('unique identity, login, logout, pending requests, presence, invites and removal', async () => {
+  const a = client(),
+    b = client()
+  assert.equal((await a.send('sync')).name, null)
+  await a.send('register', { name: 'Ada', password })
+  await b.send('register', { name: 'ada', password }, 409)
+  await b.send('register', { name: 'Ben', password })
+  await b.send('logout')
+  await b.send('login', { name: 'ben', password: 'incorrect' }, 401)
+  assert.equal((await b.send('login', { name: 'ben', password })).name, 'Ben')
+  await a.send('request', { target: 'ben' })
+  const invite = { target: 'Ben', game: 'risk', code: 'ABCD' }
+  await a.send('invite', invite, 409)
+  await a.send('accept', { target: 'Ben' }, 409)
+  assert.equal((await b.send('sync')).friends[0].presence, null)
+  await b.send('accept', { target: 'Ada', game: 'slump' })
+  assert.equal((await a.send('sync')).friends[0].presence, 'slump')
+  await a.send('invite', { ...invite, code: '../bad' }, 400)
+  await a.send('invite', invite)
+  assert.deepEqual((await b.send('sync')).invites, [{ sender: 'Ada', game: 'risk', code: 'ABCD' }])
+  await b.send('dismiss', { target: 'Ada' })
+  assert.equal((await b.send('sync')).invites.length, 0)
+  await a.send('invite', invite)
+  await a.send('remove', { target: 'Ben' })
+  const data = await b.send('sync')
+  assert.deepEqual(data.friends, [])
+  assert.deepEqual(data.invites, [])
+  await b.send('logout')
+  await b.send('request', { target: 'Ada' }, 401)
+})
+
+test('server-only results, ties, rematches, winner identity, expiry and replay', async () => {
+  const a = client(),
+    b = client()
+  await a.send('register', { name: 'Casey', password })
+  await b.send('register', { name: 'Dee', password })
+  record('Casey', 'risk', 'ABCDE', 'playing', null)
+  assert.equal((await a.send('sync')).games[0].status, 'playing')
+  record('Casey', 'risk', 'ABCDE', 'finished', 'Casey')
+  record('Casey', 'risk', 'ABCDE', 'playing', null)
+  const match = {
+    game: 'slump',
+    code: 'ABCDEF',
+    match: 'one',
+    players: [
+      { id: '1', name: 'Alex', digest: a.digest },
+      { id: '2', name: 'Alex', digest: b.digest },
+      { id: '3', name: 'Casey' },
+    ],
+  }
+  const report = async (status, winners = []) => {
+    const res = await fetch(address(reports) + '/match', {
+      method: 'POST',
+      body: JSON.stringify({ ...match, status, winners }),
+    })
+    assert.equal(res.status, 200)
+  }
+  await report('playing')
+  const seat = async (digest) =>
+    (
+      await (
+        await fetch(address(reports) + '/seat', {
+          method: 'POST',
+          body: JSON.stringify({ ...match, digest }),
+        })
+      ).json()
+    ).seat
+  assert.equal(await seat(a.digest), '1')
+  assert.equal(await seat(b.digest), '2')
+  assert.equal(await seat('unknown'), null)
+  await report('finished', ['2'])
+  assert.equal(await seat(a.digest), null)
+  await report('finished', ['1'])
+  assert.equal((await a.send('sync')).games.find((g) => g.game === 'slump').won, 0)
+  assert.equal((await b.send('sync')).games[0].won, 1)
+  match.match = 'two'
+  await report('playing')
+  db.prepare('UPDATE sessions SET expires=0 WHERE digest=?').run(a.digest)
+  assert.equal((await a.send('sync')).name, null)
+  await report('finished', ['1', '2'])
+  const data = await a.send('login', { name: 'Casey', password })
+  assert.equal(data.games.length, 3)
+  assert.deepEqual(data.stats, [
+    { game: 'risk', played: 1, wins: 1 },
+    { game: 'slump', played: 2, wins: 1 },
+  ])
+  assert.ok(data.games.some((g) => g.winner === 'Alex, Alex'))
+})
