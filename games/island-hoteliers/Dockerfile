@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/game-data/package.json packages/game-data/
+COPY packages/engine/package.json packages/engine/
+COPY apps/server/package.json apps/server/
+COPY web/package.json web/
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build -w packages/game-data \
+  && npm run build -w packages/engine \
+  && npm run build -w @island-hoteliers/web \
+  && npm run build -w @island-hoteliers/server
+
+FROM node:22-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production PORT=8080
+COPY --from=build /app/package.json ./
+COPY --from=build /app/tsconfig.base.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/packages ./packages
+COPY --from=build /app/apps ./apps
+COPY --from=build /app/web/dist ./web/dist
+USER node
+EXPOSE 8080
+CMD ["node", "apps/server/dist/index.js"]

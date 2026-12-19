@@ -1,0 +1,50 @@
+@import "@fontsource/lilita-one/latin.css";
+@import "@fontsource/yellowtail/latin.css";
+@import "@fontsource/nunito/latin-700.css";
+@import "@fontsource/nunito/latin-900.css";
+:root{--bg:#062348;--bg-2:#092b4c;--panel:#10385b;--panel-2:#133957;--line:#285679;--ink:#fff;--ink-dim:#c3ddf2;--gold:#ffbf34;--gold-hi:#ffdf79;--red:#bc2636}
+body{background:#061d37;font:700 16px 'Nunito',sans-serif}
+button,input,select{font-family:inherit}button{cursor:pointer}button:disabled{cursor:default}
+.resort{position:relative;isolation:isolate;min-height:100svh;display:flex;align-items:center;background:#0b8fd0;overflow:hidden}.resort .backdrop{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
+.resort nav{position:absolute;right:3vw;top:3.7vh;display:flex;gap:12px}
+.resort nav button,.facts,.actions button,.book .sun{display:flex;align-items:center;justify-content:center}
+.resort nav button{gap:9px;border:2px solid #fff9;background:#00548acf;color:white;font-size:16px;font-weight:900;border-radius:28px;padding:10px 19px;box-shadow:0 3px 0 #06396f85,0 4px 12px #06488442;backdrop-filter:blur(12px)}
+.resort nav svg{width:20px}
+.menu{width:40%;display:grid;justify-items:center;gap:clamp(23px,4vh,58px);margin:85px 0 55px}
+.menu h1{font:400 min(9.6vw,18vh) / .86 'Lilita One';display:grid;justify-items:center;margin:0 0 .12em;transform:rotate(-4deg);filter:drop-shadow(0 .045em 0 #0b4a6b) drop-shadow(0 .06em .035em #00356b80)}
+.islandLogo{position:relative;color:#0a6f8f;letter-spacing:-.02em;-webkit-text-stroke:.068em #08425e;paint-order:stroke}
+.islandLogo:before{content:attr(data-title);position:absolute;inset:-.04em 0 .04em;background:linear-gradient(#ffffff 10%,#bff6ff 45%,#5fd6ea 55%,#9fefff 90%);background-clip:text;color:transparent;-webkit-text-stroke:.013em #e9fdff;paint-order:normal}
+.hoteliersLogo{font:400 .46em/1.05 Yellowtail;position:relative;background:linear-gradient(#ffb86b,#ff7a45 55%,#e8452c);color:white;padding:0 .6em .1em .5em;border:.045em solid #fff2c6;border-radius:.3em .9em;box-shadow:0 0 0 .05em #a8361f,inset 0 .035em #fff9;text-shadow:0 .04em #a8361f;transform:rotate(3deg) translateY(-.06em);letter-spacing:0}
+.actions{display:grid;gap:20px;width:min(72%,380px)}
+.actions button,.book .sun{width:100%;justify-content:space-between;gap:10px;font:400 clamp(22px,2.05vw,34px) 'Lilita One';padding:.49em .74em;border-radius:.68em;transition:transform .15s,filter .15s}
+.actions svg,.book .sun svg{stroke-width:3;width:1em;height:1em}
+.sun{color:#643509;background:linear-gradient(#ffeb70,#ffbd18);border:3px solid #fff2aa;box-shadow:inset 0 -4px #ffa31b,0 5px #ba5107,0 7px #762905,0 12px 18px #00365f55}
+.sea{color:white;background:linear-gradient(#199df5,#0757bc);text-shadow:0 2px #073c93;border:3px solid #bff6ff;box-shadow:inset 0 -4px #1247b6,0 5px #0a3480,0 7px #062766,0 12px 18px #00365f55}
+.resort button:hover:enabled{filter:brightness(1.08);transform:translateY(-2px)}
+.resort button:active:enabled{transform:translateY(3px)}
+.facts{gap:1.2em;font-size:clamp(13px,1.12vw,19px);font-weight:900;text-shadow:0 2px 4px #002951}
+.facts span{display:flex;align-items:center;gap:.4em}.facts svg{width:1.25em;stroke-width:2.5}
+.veil{position:fixed;inset:0;z-index:10;background:#00234b91;backdrop-filter:blur(6px);display:grid;place-items:center}
+.book{width:min(450px,94vw);position:relative;background:#fffaf0;color:#133759;border:4px solid white;box-shadow:0 8px #e4cba7,0 14px 42px #002b5f88;border-radius:26px;padding:30px;max-height:88svh;overflow:auto}
+.book h2,.lobby h2{font:400 24px 'Lilita One';letter-spacing:0;text-transform:none}
+.book h2{color:#094882;font-size:33px;padding-right:35px}
+.book form{display:grid;gap:18px}.book p{margin:0;line-height:1.5}.book input{width:100%;background:white;color:#073764;border:2px solid #bdd5e5;margin-top:6px}.book .sun{font-size:23px;margin:4px 0 10px}.book .sun:disabled{opacity:.6}
+.close{position:absolute;top:20px;right:18px;border:none;background:#dbe9f4;border-radius:50%;padding:7px;display:grid;color:#0b4773}
+.rules,.hotels.book{width:min(690px,94vw)}.rule{display:flex;gap:14px;padding:12px 0;border-top:1px solid #c8dfed}.rule b{flex:none;display:grid;place-items:center;border-radius:50%;width:29px;height:29px;background:#127ab5;color:white}.rule strong{font-weight:900;font-size:18px}.rule p{font-size:15px}
+.directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.directory button{display:grid;align-content:start;background:white;border:1px solid #c8dfed;border-radius:14px;padding:8px;color:#064170;font-weight:900;font-size:15px}.directory img{width:100%;height:100px;object-fit:contain}.directory small{color:#457298;margin-top:5px}
+body:has(.lobby){background:radial-gradient(circle at 75% 20%,#ffe9a0 0,#ffe9a000 18%),linear-gradient(#2aa6e0 0,#7fd6f2 38%,#1fb3d6 40%,#0563a8 100%) fixed}
+.lobby{background:#052745eb;box-shadow:0 10px 60px #001b3899;padding:1.25rem 2rem;gap:.8rem}
+.lobby-code-bar{background:linear-gradient(120deg,#136e9d,#0c4372);border-color:#4498bc}
+.land-brand-mini{color:#9fefff;font:400 32px 'Lilita One'}.land-brand-mini em{font:400 28px Yellowtail;color:white;background:linear-gradient(#ff9a55,#e8452c);border-radius:.3em .8em;padding:0 .45em .05em .35em}
+.btn-gold{background:linear-gradient(#ffea78,#ffb919);box-shadow:0 3px #b96814;color:#512d06;font-weight:900}.btn-outline{color:#e4f5ff;border-color:#66b6e4}.seat strong,.player-panel strong,.chat-log,.ticker{overflow-wrap:anywhere}.chat-log{height:105px}.lobby-chat form input{min-width:0}
+.deed-face{overflow:auto}.deed-stack{width:min(535px,92vw)}.deed-close{background:#092b4c}
+@media(max-aspect-ratio:6/5){.menu{width:54%}.menu h1{font-size:16vw}}
+@media(max-width:680px) and (orientation:portrait){.resort{align-items:flex-end;background-color:#0474ba}.resort .backdrop{height:62%}.resort:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 44%,#0474ba 62%,#014e91)}.resort nav{left:0;right:0;justify-content:center;top:20px}.resort nav button{font-size:14px;padding:7px 15px}.menu{width:100%;margin:45svh 0 6svh;gap:3.5svh}.menu h1{font-size:min(23vw,12svh)}.actions{width:77%}.lobby{padding:12px}.seat{flex-wrap:wrap}.book{padding:20px}.directory{grid-template-columns:1fr 1fr}.facts{font-size:14px}}
+@media(max-height:550px) and (orientation:landscape){.menu{margin:20px 0;gap:20px;width:44%}.menu h1{font-size:18vh}.actions button{font-size:18px}.facts{font-size:12px}.resort nav button{font-size:13px;padding:6px 10px}}
+.opener,.join-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.opener small{color:var(--ink-dim)}
+.deed-view{display:flex;align-items:center;gap:28px;max-width:100%}.deed-card{width:min(30vw,365px);perspective:1100px;text-align:center}.paper{border:none;border-radius:12px;display:block;width:100%;aspect-ratio:512/676;background:transparent;position:relative;transform-style:preserve-3d;transition:transform .44s;box-shadow:0 14px 42px #0008;margin-bottom:20px}.paper.flipped{transform:rotateY(180deg)}.paper canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;backface-visibility:hidden}.paper canvas+canvas{transform:rotateY(180deg)}.original .btn{background:#07304e}.deed-overlay{background:#02152ee6}.deed-overlay .deed-plate h3{font-size:18px}.deed-plate{background:#06254ad9!important}.tariff-grid{font-size:13px}.deed-stack{min-width:0}.deed-card{flex-shrink:0}.lobby-foot{order:1}.lobby-chat{order:2}.lobby-chat form{margin-bottom:15px}
+@media(max-width:850px){.deed-view{flex-direction:column;width:100%;gap:12px}.deed-card{width:170px}.deed-stack{max-width:100%}.tariff-grid{font-size:11px}.tariff-grid td,.tariff-grid th{padding:4px 2px}.deed-face{padding:9px}.deed-overlay{padding:10px;display:block}.deed-close{position:fixed;top:10px;right:10px}.deed-view{padding-bottom:30px}}
+
+.book.tour{width:min(1140px,96vw);height:92dvh;max-height:94dvh;display:flex;flex-direction:column;background:#082d49;border-color:#457e98;color:white;padding:16px 20px}.tour h2{color:white;font-size:26px}.tour .close{top:12px}.tourContent{display:flex;flex:1;flex-direction:column;min-height:0;gap:8px;text-align:center}.tourContent label{display:flex;align-items:center;align-self:center;gap:10px;font-size:14px}.tourContent input{width:min(36vw,420px);accent-color:#ffca38}.tourContent .viewport{min-height:0}.tourContent small{color:#bde2f7}.tourContent .viewport button{transform:none!important}
+@media(max-width:680px){.resort nav{gap:5px}.resort nav button{padding:6px 10px;font-size:13px;gap:4px}.resort nav svg{width:16px}.book.tour{padding:14px 6px}.book.tour h2{padding-left:10px;font-size:21px}}
+@media(max-width:360px){.resort nav button{font-size:12px;padding:5px 8px}.resort nav svg{display:none}}
