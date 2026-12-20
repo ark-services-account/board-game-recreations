@@ -164,7 +164,7 @@ export function LobbyPage() {
             <ul>
               {seats!.map((seat, i) => (
                 <li key={seat.id} className={seat.id === selfSeatId ? "seat self" : "seat"}>
-                  <Portrait color={seat.color} avatar={seat.avatar}/>
+                  <Portrait color={seat.color} portrait={seat.portrait} avatar={seat.avatar}/>
                   <strong>{seat.name}</strong>
                   {i === hostSeat && <em className="host-tag">host</em>}
                   {seat.kind === "bot" && <em className="bot-tag">{seat.difficulty ?? "bot"} bot</em>}

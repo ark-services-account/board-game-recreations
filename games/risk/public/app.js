@@ -171,11 +171,16 @@ async function send(type, fields = {}, quiet = false) {
     busy = false
   }
 }
-const faces = ['Kai', 'Yuki', 'Hugo', 'Ruby', 'Raj', 'Zuri', 'Leo', 'Belle', 'Mei']
+// Keep the original nine numeric commander IDs in saved campaigns.
+const castId = (index) => [4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 1, 2, 3][index] ?? index
 function portrait(p) {
-  const a = p.avatar ?? p.color
-  return `<span class="portrait" style="--c:${colors[p.color]};background-position:${(a % 3) * 50}% ${Math.floor(a / 3) * 50}%" role="img" aria-label="${faces[a]}"></span>`
+  const id = p.portrait ?? castId(p.avatar ?? p.color)
+  const revision = window.arkAvatar?.id === id ? '?v=' + window.arkAvatar.revision : ''
+  return `<span class="portrait" style="--c:${colors[p.color]}"><img alt="" src="/avatars/${id}${revision}"></span>`
 }
+window.addEventListener('ark-avatar', () => {
+  if (room && !room.g) lobby()
+})
 function startPage() {
   const last = localStorage.lastRisk
   $('desk').innerHTML =
@@ -939,19 +944,24 @@ async function dispatch(id) {
       return
     case 'edit':
       return open(
-        '<h2>Choose your commander</h2><div class="faces">' +
-          faces
-            .map((v, i) =>
+        '<h2>Choose your commander</h2>' +
+          (info.user ? btn('profile', 'Use account avatar') : '') +
+          '<div class="faces">' +
+          info.portraits
+            .map((_, i) =>
               btn(
                 'avatar-' + i,
-                portrait({ color: room.seats[room.me].color, avatar: i }) + v,
+                portrait({ color: room.seats[room.me].color, avatar: i }) + info.portraits[castId(i)],
                 '',
-                room.seats.some((p) => p.avatar === i),
+                room.seats.some((p) => !p.portrait && p.avatar === i),
               ),
             )
             .join('') +
           '</div>',
       )
+    case 'profile':
+      sheet.close()
+      return send('profile')
     case 'avatar':
       sheet.close()
       return send('avatar', { index: i })

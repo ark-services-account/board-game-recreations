@@ -382,6 +382,9 @@ test('solo play goes straight to the board and restores the same seat from the s
     await expect(page.getByRole('button', { name: 'Open lobby' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (process.env.SLUMP_SHOTS) await page.screenshot({ path: join(process.env.SLUMP_SHOTS, 'phone-setup.png') });
+    await page.getByRole('button', { name: 'Change avatar' }).click();
+    await expect(page.locator('.guest-cast button')).toHaveCount(21);
+    await page.getByRole('button', { name: 'Character 21' }).click();
     await page.getByLabel('Room code').press('Enter');
     await expect(page.getByRole('status')).toContainText('Enter the room code');
     await expect(page.getByRole('button', { name: /Play solo/ })).toBeInViewport();
@@ -391,6 +394,8 @@ test('solo play goes straight to the board and restores the same seat from the s
     const game = await state(context, base, code);
     expect(game.phase).toBe('playing');
     expect(game.public).toBe(false);
+    expect(game.players.find(p => p.id === game.you)?.portrait).toBe(20);
+    await expect(page.locator('.avatars .cast.col-6.row-2')).toBeVisible();
     expect(game.players.map(p => p.bot)).toEqual([undefined, 'medium']);
     await page.goto(base);
     await page.getByRole('link', { name: /Resume/ }).click();

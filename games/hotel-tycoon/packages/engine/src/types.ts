@@ -10,6 +10,7 @@ export interface Seat {
   kind: "human" | "bot";
   difficulty?: BotDifficulty;
   avatar?: number;
+  portrait?: string;
   /** Hex color from PLAYER_COLORS. */
   color: string;
 }

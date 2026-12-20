@@ -1,3 +1,4 @@
+export const PORTRAITS = 21;
 export const GAME_NAME = 'Flutter';
 
 // Icons are 24×24 SVG paths drawn with the even-odd fill rule, so the same path works in HTML and on the 3D board.
@@ -38,7 +39,7 @@ export const SETTINGS = { cash: [100, 10_000], target: [101, 50_000], rounds: [1
 export type Settings = typeof DEFAULTS;
 /** price is in pounds (10–200), traveller is a track stop (see track.ts), moved is true once the colour die picks it this round. */
 export type Stock = { price: number; traveller: number; moved: boolean; supply: number; total: number };
-export type Player = { id: string; name: string; cash: number; lots: number[]; bot?: BotLevel };
+export type Player = { id: string; portrait?: string | number; name: string; cash: number; lots: number[]; bot?: BotLevel };
 export type PublicPlayer = Player & { wealth: number; online: boolean; awaySince: number | null };
 export type Turn = { id: string; player: string; deadline: number | null; botAt?: number; botSteps?: number };
 /**

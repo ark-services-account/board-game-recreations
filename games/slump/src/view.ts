@@ -1,5 +1,5 @@
-import { BOT_LEVELS, COMPANIES, FEE, GAME_NAME, GRACE_MS, MAX_SEATS, SETTINGS, TURN_TIMES, displayCode, iconSvg, levelName, money, signed } from './shared.ts';
-import type { Activity, Hold, PublicRoom, Settings, Snapshot, Stock, Summary } from './shared.ts';
+import { BOT_LEVELS, COMPANIES, FEE, GAME_NAME, GRACE_MS, MAX_SEATS, PORTRAITS, SETTINGS, TURN_TIMES, displayCode, iconSvg, levelName, money, signed } from './shared.ts';
+import type { Activity, Hold, PublicPlayer, PublicRoom, Settings, Snapshot, Stock, Summary } from './shared.ts';
 import { LAST_ROW, NEWS_STOPS, TOP, TRACK, dividendAt, isSlump, stopOf } from './track.ts';
 
 export const safe = (value: unknown) => String(value).replace(/[&<>"']/g, c =>
@@ -19,7 +19,22 @@ const UI = {
   recentre: 'M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1V2Zm1 5a5 5 0 1 0 0 10a5 5 0 1 0 0-10Zm0 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4Z',
 };
 const logo = '<span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>';
-export const initials = (name: string) => name.replace(/\(.*\)/, '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+export function face(player: Pick<PublicPlayer, 'portrait' | 'bot'> | undefined, index: number) {
+  const portrait = player?.portrait ?? (player?.bot ? 13 : 0) + index;
+  const account = Reflect.get(globalThis, 'arkAvatar');
+  const version = account?.id === portrait ? '?v=' + account.revision : '';
+  const image = typeof portrait === 'string'
+    ? `<img src="/avatars/${safe(portrait)}${version}" alt="">`
+    : `<i class="cast col-${portrait % 7} row-${Math.floor(portrait / 7)}"></i>`;
+  return `<span class="face player-face seat-${index % 8}" aria-hidden="true">${image}</span>`;
+}
+
+export function guestPicker(current: number) {
+  return `<h2 id="dialog-title">Choose your avatar</h2>
+    <div class="guest-cast">${Array.from({ length: PORTRAITS }, (_, i) =>
+      `<button data-do="guest-avatar" data-value="${i}" aria-label="Character ${i + 1}"${pressed(current === i)}>${face({ portrait: i }, i)}</button>`
+    ).join('')}</div>`;
+}
 export const firmBadge = (i: number, css = '') => `<span class="badge firm-${i} ${css}">${iconSvg(COMPANIES[i].icon)}</span>`;
 
 export function header(code: string, live: boolean, sound: boolean, reduced: boolean) {
@@ -44,12 +59,16 @@ export function publicGames(rooms: PublicRoom[] | null, loading: boolean) {
       </section>`;
 }
 
-export function setup(joining: boolean, code: string, name: string, loading: boolean, rooms: PublicRoom[] | null, recent: string) {
+export function setup(joining: boolean, code: string, name: string, loading: boolean, rooms: PublicRoom[] | null, recent: string, guest: number) {
+  const account = Reflect.get(globalThis, 'arkAvatar');
   return `<main id="main" class="setup">
     <div class="setup-title"><h1>${GAME_NAME}</h1><p>Stock market · 2–8 players</p></div>
     <form id="entry" autocomplete="off">
       <fieldset${disabled(loading)}>
-        <label>Display name<input name="name" value="${safe(name)}" maxlength="24" placeholder="${joining ? 'Your name' : 'Player'}" ${joining ? 'required' : ''}></label>
+        <div class="identity">
+          <button type="button" data-do="avatar" aria-label="Change avatar">${face({ portrait: account?.id ?? guest }, 0)}<span>✎</span></button>
+          <label>Display name<input name="name" value="${safe(name)}" maxlength="24" placeholder="${joining ? 'Your name' : 'Player'}" ${joining ? 'required' : ''}></label>
+        </div>
         ${!joining ? `
           ${recent ? `<a class="resume" href="?room=${displayCode(recent)}">Resume ${displayCode(recent)} →</a>` : ''}
           <div class="multiplayer">
@@ -69,7 +88,7 @@ export function setup(joining: boolean, code: string, name: string, loading: boo
 }
 
 function roster(room: Snapshot, host: boolean, locked: boolean) {
-  return `<ul class="roster">${room.players.map(p => `<li><span class="presence ${p.online ? 'on' : ''}" aria-hidden="true"></span>
+  return `<ul class="roster">${room.players.map((p, index) => `<li>${face(p, index)}<span class="presence ${p.online ? 'on' : ''}" aria-hidden="true"></span>
     <strong>${safe(p.name)}${p.id === room.you ? ' (you)' : ''}</strong>${p.id === room.host ? '<span class="host-tag">Host</span>' : ''}
     ${p.bot ? `<span class="bot-tag">${iconSvg(UI.robot)} Bot</span>` : `<small>${p.online ? 'Connected' : 'Away'}</small>`}
     ${p.bot && host ? `<button class="text-button" data-do="remove-bot" data-value="${safe(p.id)}"${disabled(locked)} aria-label="Remove ${safe(p.name)}">Remove</button>` : ''}</li>`).join('')}</ul>`;
@@ -88,7 +107,7 @@ export function leaderboard(room: Snapshot) {
     const change = s.wealth - start;
     return `<li class="${place === 1 ? 'first' : ''}${s.id === room.you ? ' you' : ''}">
       <span class="place">${place}</span>
-      <span class="face seat-${Math.max(0, room.players.findIndex(o => o.id === s.id)) % 8}">${p?.bot ? iconSvg(UI.robot) : safe(initials(p?.name ?? '?'))}</span>
+      ${face(p, Math.max(0, room.players.findIndex(o => o.id === s.id)))}
       <div><b>${name}${s.id === room.you ? ' (you)' : ''}</b><small>${money(s.cash)} cash · ${s.shares} share${s.shares === 1 ? '' : 's'}</small></div>
       <span class="worth"><b>${money(s.wealth)}</b><small class="${change < 0 ? 'loss' : 'gain'}">${signed(change)}</small></span></li>`;
   }).join('')}</ol>`;
@@ -156,7 +175,7 @@ export function portfolio(room: Snapshot, id = room.you) {
   const p = room.players.find(player => player.id === id)!;
   const held = COMPANIES.map((c, i) => ({ c, i, n: p.lots[i] })).filter(h => h.n > 0);
   return `<section class="portfolio">
-    <div class="who"><span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? iconSvg(UI.robot) : safe(initials(p.name))}</span>
+    <div class="who">${face(p, room.players.indexOf(p))}
       <div><h2 id="dialog-title">${id === room.you ? 'Your portfolio' : safe(p.name)}</h2>
       <p class="small">${p.bot ? levelName(p.bot) + ' bot' : p.online ? 'Online' : 'Away'}${p.id === room.host ? ' · Host' : ''}</p></div></div>
     <div class="balances"><div><span>Cash</span><strong data-testid="cash">${money(p.cash)}</strong></div>
@@ -289,7 +308,7 @@ export function gameView(room: Snapshot, shown: Stock[], locked: boolean, pendin
         const turn = p.id === active?.id && room.phase === 'playing';
         return `<button class="seat${turn ? ' current' : ''}${p.online ? '' : ' away'}" data-do="portfolio" data-value="${safe(p.id)}"
           ${turn ? 'aria-current="true"' : ''} aria-label="${safe(p.name)}${p.id === room.you ? ' (you)' : ''}, ${money(p.cash)} cash${turn ? ', their turn' : ''}">
-          <span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? iconSvg(UI.robot) : safe(initials(p.name))}</span>
+          ${face(p, room.players.indexOf(p))}
           <b>${p.id === room.you ? 'You' : safe(p.name.replace(/\s*\(.*\)/, ''))}</b><small>${money(p.cash)}</small>${turn ? '<em class="turn-tag">Turn</em>' : ''}</button>`;
       }).join('')}
     </div>
@@ -374,7 +393,7 @@ export function newsCard(room: Snapshot, hold: Hold) {
   }
   if (bonuses.length) {
     const paid = room.players.map(p => [p, bonuses.reduce((sum, b) => sum + p.lots[b.company] * b.amount, 0)] as const).filter(([, cash]) => cash > 0);
-    rows.push(...paid.map(([p, cash]) => `<li class="up pay"><span class="face seat-${room.players.indexOf(p) % 8}">${p.bot ? '' : safe(initials(p.name))}</span>
+    rows.push(...paid.map(([p, cash]) => `<li class="up pay">${face(p, room.players.indexOf(p))}
       <div><b>${p.id === room.you ? 'You' : safe(p.name)}</b><span>${bonuses.filter(b => p.lots[b.company] > 0).map(b => p.lots[b.company] + ' × ' + COMPANIES[b.company].name).join(', ')}</span></div>
       <small class="gain">+${money(cash)}</small></li>`));
     if (!paid.length) rows.push('<li class="none"><div><span>Nobody holds those shares, so nobody is paid.</span></div></li>');

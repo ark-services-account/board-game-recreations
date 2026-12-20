@@ -449,7 +449,7 @@ html:not(.in-game) #overlay { top: 70px; }
 @media (orientation: portrait), (max-width: 699px) {
   .avatars { top: calc(62px + env(safe-area-inset-top)); gap: 5px; }
   .avatars .seat { width: 58px; padding: 3px 2px 4px; border-radius: 12px; }
-  .avatars .face { width: 26px; height: 26px; font-size: .7rem; }
+  .avatars .face { width: 34px; height: 34px; font-size: .7rem; }
   .avatars .face .icon { width: 16px; height: 16px; }
   .avatars .seat b { font-size: .64rem; max-width: 54px; }
   .avatars .seat small { font-size: .6rem; }
@@ -536,3 +536,21 @@ html:not(.in-game) #overlay { top: 70px; }
 .tv-share { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
 .tv-share p { margin: 0 0 8px; }
 a.button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+.player-face { flex: none; padding: 2px; overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.player-face img, .player-face .cast {
+  display: block;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.cast { background: url('./portraits.webp') 0 0 / 700% 300%; }
+.cast.col-1 { background-position-x: 16.6667%; }
+.cast.col-2 { background-position-x: 33.3333%; }
+.cast.col-3 { background-position-x: 50%; }
+.cast.col-4 { background-position-x: 66.6667%; }
+.cast.col-5 { background-position-x: 83.3333%; }
+.cast.col-6 { background-position-x: 100%; }
+.cast.row-1 { background-position-y: 50%; }
+.cast.row-2 { background-position-y: 100%; }

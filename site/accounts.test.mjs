@@ -163,3 +163,43 @@ test('Game Room offers three games and a standalone app with working icons', asy
   }
   for (const file of ['/install.js', '/sw.js']) assert.equal((await fetch(base + file)).status, 200)
 })
+
+test('shared avatars survive login, only accept a preset or 128-square RGB, and replace uploads', async () => {
+  const user = client()
+  await user.send('avatar', { preset: 0 }, 401)
+  const auth = { name: 'Jules', password }
+  const initial = await user.send('register', auth)
+  const id = initial.avatar.id
+  assert.match(id, /^[0-9a-f]{32}$/)
+  assert.equal(initial.portraits.length, 21)
+  const url = address(site) + '/avatars/'
+  for (const i of initial.portraits.keys()) {
+    const img = await fetch(url + i)
+    assert.equal(img.headers.get('content-type'), 'image/webp')
+    assert.ok((await img.arrayBuffer()).byteLength > 1000)
+  }
+  await user.send('avatar', { preset: -1 }, 400)
+  await user.send('avatar', { preset: 21 }, 400)
+  await user.send('avatar', { pixels: 'data:image/svg+xml,<svg/>' }, 400)
+  await user.send('avatar', { pixels: 'X'.repeat(70000) }, 413)
+  const pixels = Buffer.alloc(128 * 128 * 3, 96).toString('base64')
+  await user.send('avatar', { pixels, preset: 4 }, 400)
+  const custom = await user.send('avatar', { pixels })
+  assert.equal(custom.avatar.preset, null)
+  assert.equal(custom.avatar.id, id)
+  const photo = await fetch(url + id)
+  assert.equal(photo.headers.get('content-type'), 'image/png')
+  const png = Buffer.from(await photo.arrayBuffer())
+  assert.equal(png.readUInt32BE(16), 128)
+  assert.equal(png.readUInt32BE(20), 128)
+  await user.send('logout')
+  assert.deepEqual((await user.send('login', auth)).avatar, custom.avatar)
+  const lookup = await fetch(address(reports) + '/avatar', {
+    method: 'POST', body: JSON.stringify({ digest: user.digest }),
+  })
+  assert.deepEqual(await lookup.json(), { portrait: id })
+  const changed = await user.send('avatar', { preset: 20 })
+  assert.equal(changed.avatar.revision, custom.avatar.revision + 1)
+  assert.deepEqual(await (await fetch(url + id)).arrayBuffer(), await (await fetch(url + 20)).arrayBuffer())
+  assert.equal(db.prepare('SELECT picture FROM avatars WHERE id=?').get(id).picture, null)
+})

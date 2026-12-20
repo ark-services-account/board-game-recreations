@@ -6,7 +6,7 @@ import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { GameError } from './game.ts';
-import { normaliseCode } from './shared.ts';
+import { normaliseCode, PORTRAITS } from './shared.ts';
 import type { BotLevel, Command, Settings } from './shared.ts';
 import { RoomStore, validCode } from './store.ts';
 
@@ -154,7 +154,7 @@ function broadcast(code: string) {
 
 const contentTypes: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webp': 'image/webp', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 
 const server = createServer(async (req, res) => {
@@ -215,19 +215,22 @@ const server = createServer(async (req, res) => {
       const account = /(?:^|;\s*)ark_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
       const endpoint = process.env.ARK_RECORDS_URL ?? (base ? 'http://site:8081' : '');
       let resume: {match:string,seat:string} | undefined;
-      if (account && code && endpoint) {
-        const match = store.matchState(code).match;
-        if (match) {
-          try {
-            const digest = createHash('sha256').update(account).digest('hex');
-            const res = await fetch(endpoint+'/seat',{method:'POST',signal:AbortSignal.timeout(3000),
-              body:JSON.stringify({game:'slump',code,match,digest})});
-            const result = await res.json() as {seat?:string};
-            if (res.ok && result.seat) resume = {match,seat:result.seat};
-          } catch { /* The original room cookie still works offline. */ }
-        }
+      let portrait: string | number | undefined = typeof input.portrait === 'number' &&
+        Number.isInteger(input.portrait) && input.portrait >= 0 && input.portrait < PORTRAITS ? input.portrait : undefined;
+      if (account && endpoint) {
+        const match = code ? store.matchState(code).match : null;
+        const digest = createHash('sha256').update(account).digest('hex');
+        try {
+          const res = await fetch(endpoint + (match ? '/seat' : '/avatar'), {
+            method: 'POST', signal: AbortSignal.timeout(3000),
+            body: JSON.stringify({ game: 'slump', code, match, digest }),
+          });
+          const result = await res.json() as { seat?: string; portrait?: string };
+          if (res.ok && match && result.seat) resume = { match, seat: result.seat };
+          if (res.ok && result.portrait && /^[a-f0-9]{32}$/.test(result.portrait)) portrait = result.portrait;
+        } catch { /* Keep local play and cookie recovery available during account outages. */ }
       }
-      const entry = store.enter(name, code, code ? credential(req, code) : '', now, account, resume, input.solo === true);
+      const entry = store.enter(name, code, code ? credential(req, code) : '', now, account, resume, input.solo === true, portrait);
       res.setHeader('Set-Cookie', 'mf_' + entry.code + '=' + entry.token +
         '; Path=' + base + '/api/rooms; HttpOnly; SameSite=Strict; Max-Age=2592000' + (production ? '; Secure' : ''));
       broadcast(entry.code);

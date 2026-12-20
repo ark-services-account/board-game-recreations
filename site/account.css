@@ -217,3 +217,34 @@ button.launch:not(.alert) {
   width: 100%;
   background: transparent;
 }
+
+.portrait, .characters img, .photo canvas {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px #89d1fb88;
+}
+.portrait { width: 36px; height: 36px; flex: none; }
+.launch .portrait { width: 26px; height: 26px; margin-right: 8px; }
+.launch:has(img) { padding: 5px 12px 5px 7px; }
+.profile, .friend, .photo { display: flex; align-items: center; gap: 12px; }
+.profile { text-align: left; background: transparent; border: 0; padding: 4px; min-width: 0; font-size: 18px; }
+.profile span { min-width: 0; }
+.profile .portrait { width: 48px; height: 48px; }
+.profile small { color: #83f4c5; }
+.profile + button { flex: none; }
+input[hidden] { display: none; }
+.photo { padding: 12px 0; flex-wrap: wrap; }
+.photo canvas { width: 110px; height: 110px; cursor: grab; touch-action: none; }
+.photo canvas:active { cursor: grabbing; }
+.photo > div { flex: 1 1 155px; }
+.friend { min-width: 0; }
+@media (max-width: 400px) { .friend { gap: 6px; } .friend img { width: 26px; height: 26px; } }
+.photo input { padding: 0; accent-color: #83f4c5; margin-bottom: 10px; }
+.photo button { flex: none; }
+.photo [data-action=savePhoto] { background: #83f4c5; color: #07182f; }
+.characters { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.characters button { padding: 9px 2px; flex-direction: column; justify-content: start; gap: 7px; font-size: 12px; }
+.characters img { width: min(56px, 85%); aspect-ratio: 1; }
+.characters [aria-pressed=true] img { box-shadow: 0 0 0 3px #fff; }
+@media (max-width: 400px) { nav button { font-size: 12px; padding-inline: 4px; } }

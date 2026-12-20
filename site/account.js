@@ -33,13 +33,91 @@
       game === 'slump' ? '/flutter/?room=' : game === 'risk' ? '/risk/?room=' : '/' + game + '/lobby?code='
     return `<a class="go" href="${base}${encodeURIComponent(code)}">${text}</a>`
   }
+  const picture = (avatar) => avatar
+    ? `<img class="portrait" src="/avatars/${avatar.id}?v=${avatar.revision}" alt="">` : ''
+  function avatars() {
+    return `<h3>Your Game Room avatar</h3>
+      <p>Choose a character to save it across all three games. Your avatar is visible to other players, spectators and anyone with its image link.</p>
+      <input hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a picture">
+      <div class="photo">${action('upload', 'Upload a photo')}<small>JPG, PNG or WebP · up to 8 MB</small></div>
+      <div class="characters">${state.portraits.map((name, i) =>
+        `<button data-action="preset" data-target="${i}" aria-pressed="${state.avatar.preset === i}">
+          <img src="/avatars/${i}" alt="">${esc(name)}</button>`).join('')}</div>`
+  }
+  let crop
+  function stopCrop() {
+    crop?.close()
+    crop = null
+  }
+  panel.onchange = async (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    event.target.value = ''
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 8 * 1024 ** 2) {
+      notice.textContent = 'Choose a JPG, PNG or WebP file up to 8 MB.'
+      return
+    }
+    const owner = state.name
+    try {
+      const image = await createImageBitmap(file)
+      if (!panel.open || tab !== 'avatar' || state.name !== owner) return image.close()
+      stopCrop()
+      crop = image
+      $('.photo').innerHTML = `<canvas width="128" height="128" tabindex="0" aria-label="Avatar preview. Drag or use arrow keys to position."></canvas>
+        <div><small>Drag to reposition</small><label>Zoom<input type="range" min="1" max="3" step=".05" value="1"></label>
+        ${action('savePhoto', 'Save photo')} ${action('cancelPhoto', 'Cancel')}</div>`
+      const canvas = $('canvas')
+      const ctx = canvas.getContext('2d', { alpha: false })
+      const zoom = $('input[type=range]')
+      let x = image.width / 2, y = image.height / 2
+      function paint(dx = 0, dy = 0) {
+        const size = Math.min(image.width, image.height) / Number(zoom.value)
+        const scale = size / canvas.clientWidth
+        x = Math.min(image.width - size / 2, Math.max(size / 2, x - dx * scale))
+        y = Math.min(image.height - size / 2, Math.max(size / 2, y - dy * scale))
+        ctx.fillStyle = '#164873'
+        ctx.fillRect(0, 0, 128, 128)
+        ctx.drawImage(image, x - size / 2, y - size / 2, size, size, 0, 0, 128, 128)
+      }
+      let last
+      canvas.onpointerdown = e => {
+        canvas.setPointerCapture(e.pointerId)
+        last = e
+      }
+      canvas.onpointermove = e => {
+        if (canvas.hasPointerCapture(e.pointerId) && last) {
+          paint(e.clientX - last.clientX, e.clientY - last.clientY)
+          last = e
+        }
+      }
+      canvas.onkeydown = e => {
+        const step = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key]
+        if (!step) return
+        e.preventDefault()
+        paint(...step)
+      }
+      zoom.oninput = () => paint()
+      paint()
+      zoom.focus()
+    } catch {
+      stopCrop()
+      notice.textContent = 'Could not open this picture. Try another image.'
+    }
+  }
+  function savePhoto() {
+    const data = $('canvas').getContext('2d').getImageData(0, 0, 128, 128).data
+    let rgb = ''
+    for (let i = 0; i < data.length; i += 4) rgb += String.fromCharCode(data[i], data[i+1], data[i+2])
+    return request('avatar', { pixels: btoa(rgb) })
+  }
   function friends() {
     const room = window.arkRoom
+    const friendPhoto = (friend) => picture(friend?.avatarId && { id: friend.avatarId, revision: friend.avatarRevision })
     const invites = state.invites
       .map(
         (
           i,
-        ) => `<div class="row"><div><b>${esc(i.sender)} invited you</b><small>${titles[i.game]} · ${esc(i.code)}</small></div>
+        ) => `<div class="row"><div class="friend">${friendPhoto(state.friends.find(f => f.name === i.sender))}<div><b>${esc(i.sender)} invited you</b><small>${titles[i.game]} · ${esc(i.code)}</small></div></div>
       ${link(i, 'Join')}${action('dismiss', 'Dismiss', i.sender)}</div>`,
       )
       .join('')
@@ -52,7 +130,7 @@
           .map((f) => {
             const presence = f.presence === 'online' ? 'Online' : titles[f.presence] || 'Offline'
             const status = f.accepted ? presence : f.incoming ? 'Wants to be friends' : 'Request sent'
-            return `<div class="row"><div><b>${esc(f.name)}</b><small class="${f.presence ? 'online' : ''}">${status}</small></div>
+            return `<div class="row"><div class="friend">${friendPhoto(f)}<div><b>${esc(f.name)}</b><small class="${f.presence ? 'online' : ''}">${status}</small></div></div>
           ${f.accepted && room ? action('invite', 'Invite', f.name) : !f.accepted && f.incoming ? action('accept', 'Accept', f.name) : ''}
           ${action('remove', f.accepted ? 'Remove' : f.incoming ? 'Decline' : 'Cancel', f.name)}</div>`
           })
@@ -90,6 +168,7 @@
       }`
   }
   function render() {
+    stopCrop()
     const y = panel.scrollTop
     if (!state.name) {
       main.innerHTML = `<h2>${register ? 'Create account' : 'Sign in'}</h2>
@@ -102,15 +181,18 @@
         ${destination ? action('guest', 'Continue as guest') : ''}
         <p>Guest play is always available. Sign in before joining a room to save your results.</p>`
     } else {
-      main.innerHTML = `<div class="row"><h2>${esc(state.name)}</h2>${action('logout', 'Sign out')}</div>
-        <nav>${action('friends', 'Friends' + (state.invites.length ? ' (' + state.invites.length + ')' : ''))}${action('games', 'My games')}</nav>
-        ${tab === 'friends' ? friends() : games()}`
-      $('[data-action="' + tab + '"]').setAttribute('aria-pressed', 'true')
+      main.innerHTML = `<div class="row"><button class="profile" data-action="avatar" aria-label="Edit avatar">${picture(state.avatar)}<span>${esc(state.name)}<small>Edit avatar</small></span></button>${action('logout', 'Sign out')}</div>
+        <nav>${action('friends', 'Friends' + (state.invites.length ? ' (' + state.invites.length + ')' : ''))}${action('games', 'My games')}${action('avatar', 'Avatar')}</nav>
+        ${tab === 'friends' ? friends() : tab === 'avatar' ? avatars() : games()}`
+      $('nav [data-action="' + tab + '"]').setAttribute('aria-pressed', 'true')
     }
     panel.scrollTop = y
   }
   async function request(action = 'sync', data = {}) {
-    if (busy) return
+    if (busy) {
+      if (action !== 'sync') notice.textContent = 'Please wait a moment and try again.'
+      return
+    }
     busy = true
     try {
       const response = await fetch('/api/account', {
@@ -122,7 +204,12 @@
       const next = await response.json()
       if (!response.ok) throw Error(next.error)
       const changed = state.name !== next.name
+      const newPortrait = changed || next.avatar?.revision !== state.avatar?.revision
       state = next
+      if (newPortrait) {
+        window.arkAvatar = state.avatar
+        window.dispatchEvent(new Event('ark-avatar'))
+      }
       if (changed) {
         window.arkUser = state.name
         window.dispatchEvent(new Event('ark-user'))
@@ -132,16 +219,17 @@
       button.textContent =
         (state.name ? (game ? 'Friends' : state.name) : game ? 'Sign up' : 'Create account') +
         (count ? ' · ' + count : '')
+      if (state.avatar) button.insertAdjacentHTML('afterbegin', picture(state.avatar))
       button.classList.toggle('alert', !!count)
       if (
         panel.open &&
         (changed ||
           action !== 'sync' ||
-          (state.name && !root.activeElement?.matches('input,main button,main a')))
+          (state.name && tab !== 'avatar' && !root.activeElement?.matches('input,main button,main a')))
       )
         render()
       if (action !== 'sync')
-        notice.textContent = action === 'invite' ? 'Invite sent to ' + data.target + '.' : ''
+        notice.textContent = action === 'avatar' ? 'Avatar saved for all games.' : action === 'invite' ? 'Invite sent to ' + data.target + '.' : ''
       if (state.name && destination && panel.open) return location.assign(destination)
       if (changed && game && action !== 'sync') location.reload()
     } catch (error) {
@@ -153,6 +241,7 @@
   let destination = null
   panel.addEventListener('close', () => {
     destination = null
+    stopCrop()
   })
   if (!game)
     document.querySelectorAll('a.card').forEach((card) =>
@@ -181,6 +270,13 @@
     request()
   }
   window.addEventListener('ark-open', () => button.click())
+  window.addEventListener('ark-edit-avatar', () => {
+    button.click()
+    if (state.name) {
+      tab = 'avatar'
+      render()
+    }
+  })
   if (game) {
     const hideDuringPlay = () => {
       button.hidden = document.documentElement.matches('.in-game,.ark-playing')
@@ -189,17 +285,23 @@
     new MutationObserver(hideDuringPlay).observe(document.documentElement, { attributeFilter: ['class'] })
   }
   panel.onclick = (event) => {
-    const { action, target } = event.target.dataset
+    const { action, target } = event.target.closest('[data-action]')?.dataset ?? {}
     if (!action) return
     notice.textContent = ''
+    if (action === 'preset') return request('avatar', { preset: Number(target) })
+    if (action === 'upload') return $('input[type=file]').click()
+    if (action === 'savePhoto') return savePhoto()
+    if (action === 'cancelPhoto') return render()
     if (action === 'close') return panel.close()
     if (action === 'guest' && destination) {
       sessionStorage.arkGuest = '1'
       return location.assign(destination)
     }
     if (action === 'switch') register = !register
-    else if (action === 'friends' || action === 'games') tab = action
-    else {
+    else if (action === 'friends' || action === 'games' || action === 'avatar') {
+      tab = action
+      panel.scrollTop = 0
+    } else {
       if (
         action === 'remove' &&
         state.friends.some((f) => f.name === target && f.accepted) &&

@@ -1,11 +1,13 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { account, identify, read } from './accounts.mjs'
-import { db, report } from './records.mjs'
+import { profile, serveAvatar } from './avatars.mjs'
+import { db, report, session } from './records.mjs'
 import { risk } from '../games/risk/server.mjs'
 
 const mime = {
   html: 'text/html',
+  json: 'application/json',
   svg: 'image/svg+xml',
   png: 'image/png',
   webmanifest: 'application/manifest+json',
@@ -15,6 +17,7 @@ const mime = {
 const assets = new Map(
   [
     'index.html',
+    'portraits.json',
     'favicon.svg',
     'slump.svg',
     'app.webmanifest',
@@ -44,6 +47,7 @@ export const site = createServer(async (req, res) => {
       db.prepare('SELECT 1').get()
       return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
     }
+    if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
     const user = identify(req)
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
@@ -64,10 +68,14 @@ export const site = createServer(async (req, res) => {
 
 // This listener is for game containers on a private network only. Never proxy this port.
 export const reports = createServer(async (req, res) => {
-  if (!['/seat', '/match'].includes(req.url) || req.method !== 'POST' || req.headers.origin)
+  if (!['/seat', '/match', '/avatar'].includes(req.url) || req.method !== 'POST' || req.headers.origin)
     return json(res, 403, {})
   try {
     const input = await read(req)
+    if (req.url === '/avatar') {
+      const user = typeof input.digest === 'string' && session(input.digest)
+      return json(res, 200, { portrait: user ? profile(user.name).id : null })
+    }
     if (req.url === '/seat') {
       const { game, code, match, digest } = input
       const row = db
@@ -77,7 +85,8 @@ export const reports = createServer(async (req, res) => {
         AND s.digest=? AND s.expires>?`,
         )
         .get(game, code, match, digest, Date.now())
-      return json(res, 200, { seat: row?.seat || null })
+      const user = session(digest)
+      return json(res, 200, { seat: row?.seat || null, portrait: profile(user?.name)?.id })
     }
     report(input)
     json(res, 200, { ok: true })

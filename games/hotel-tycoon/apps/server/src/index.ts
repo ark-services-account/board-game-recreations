@@ -133,7 +133,7 @@ function sanitizeName(name: unknown): string {
 
 function freeAvatar(room: Room) {
   let i = 0;
-  while (room.seats.some(s => s.avatar === i)) i++;
+  while (room.seats.some(s => !s.portrait && s.avatar === i)) i++;
   return i;
 }
 function uniqueColor(room: Room): string {
@@ -147,7 +147,7 @@ function createRoom(ws: WebSocket, name: string): Room {
     accounts: new Map(),
     code: makeCode(),
     hostSeatIndex: 0,
-    seats: [{ id: seatId, name: sanitizeName(name) || "Host", kind: "human", avatar: 0, color: PLAYER_COLORS[0] }],
+    seats: [{ id: seatId, name: sanitizeName(name) || "Host", kind: "human", avatar: 0, portrait: portraits.get(ws), color: PLAYER_COLORS[0] }],
     connections: new Map([[seatId, { ws, seatId }]]),
     resumeTokens: new Map([[seatId, randomUUID()]]),
     disconnectTimers: new Map(),
@@ -197,7 +197,7 @@ async function joinRoom(ws: WebSocket, code: unknown, name: unknown, token: unkn
       id: `seat_${randomUUID()}`,
       name: sanitizeName(name) || `Player ${room.seats.length + 1}`,
       kind: "human",
-      avatar: freeAvatar(room), color: uniqueColor(room),
+      avatar: freeAvatar(room), portrait: portraits.get(ws), color: uniqueColor(room),
     };
     room.seats.push(seat);
     room.resumeTokens.set(seat.id, randomUUID());
@@ -316,6 +316,19 @@ function startGame(room: Room, bySeatId: string | null, firstSeatId?: unknown): 
   armDriver(room);
 }
 
+const portraits = new WeakMap<WebSocket, string>();
+async function resolvePortrait(ws: WebSocket) {
+  const digest = sessions.get(ws);
+  const endpoint = process.env.ARK_RECORDS_URL ?? (BASE_PATH ? "http://site:8081" : "");
+  if (!digest || !endpoint) return;
+  try {
+    const res = await fetch(endpoint + "/avatar", {
+      method: "POST", signal: AbortSignal.timeout(2000), body: JSON.stringify({ digest }),
+    });
+    const { portrait } = await res.json() as { portrait?: string };
+    if (res.ok && portrait && /^[a-f0-9]{32}$/.test(portrait)) portraits.set(ws, portrait);
+  } catch { /* The table can still open with local characters. */ }
+}
 const sessions = new WeakMap<WebSocket,string>();
 function report(room: Room,status: string) {
   if (!room.accounts.size || room.reported === status) return;
@@ -550,11 +563,18 @@ function handleMessage(ws: WebSocket, raw: string): void {
       if (!room || room.started) return;
       const seat = room.seats.find(s => s.id === connSeatId(room, ws));
       const n = msg.avatar;
-      if (!seat || typeof n !== "number" || !Number.isInteger(n) || n < 0 || n >= 13) return;
-      const taken = room.seats.find(s => s.avatar === n && s !== seat);
+      if (!seat) return;
+      if (n === -1 && portraits.has(ws)) {
+        seat.portrait = portraits.get(ws);
+        broadcastLobby(room);
+        return;
+      }
+      if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n >= 21) return;
+      const taken = room.seats.find(s => !s.portrait && s.avatar === n && s !== seat);
       if (taken && taken.kind !== "bot")
         return send(ws, { t: "lobby_error", message: "Someone just picked that character. Choose another." });
-      if (taken) taken.avatar = seat.avatar;
+      if (taken) taken.avatar = seat.portrait ? freeAvatar(room) : seat.avatar;
+      delete seat.portrait;
       seat.avatar = n;
       broadcastLobby(room);
       return;
@@ -740,12 +760,16 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
     ["http://" + req.headers.host, "https://" + req.headers.host];
   if (token && req.headers.origin && allowed.includes(req.headers.origin))
     sessions.set(ws,createHash("sha256").update(token).digest("hex"));
+  // Resolve once per connection before handling its ordered lobby messages.
+  const ready = resolvePortrait(ws);
   let period = Date.now();
   let messages = 0;
   ws.on("pong", () => awaitingPong.delete(ws));
-  ws.on("message", (data: Buffer | string) => {
+  ws.on("message", async (data: Buffer | string) => {
     if (Date.now() - period >= 1000) { period = Date.now(); messages = 0; }
     if (++messages > 32) return ws.close(1008, "Slow down");
+    await ready;
+    if (ws.readyState !== 1) return;
     try { handleMessage(ws, data.toString()); }
     catch { send(ws, { t: "lobby_error", message: "Invalid request" }); }
   });

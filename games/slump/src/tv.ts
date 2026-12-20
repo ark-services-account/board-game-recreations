@@ -1,7 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { CLOSE_MS, COMPANIES, GAME_NAME, displayCode, levelName, money, normaliseCode, signed } from './shared.ts';
-import type { Activity, PublicPlayer, Summary, Watch } from './shared.ts';
-import { closeView, firmBadge, flatBoard, initials, newsCard, safe, stopName } from './view.ts';
+import type { Activity, Summary, Watch } from './shared.ts';
+import { closeView, firmBadge, flatBoard, face, newsCard, safe, stopName } from './view.ts';
 import { dividendAt } from './track.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
@@ -33,8 +33,6 @@ let wake: { release(): Promise<void> } | null = null;
 
 const now = () => Date.now() + offset;
 const seatColour = (id: string) => SEATS[Math.max(0, room?.players.findIndex(p => p.id === id) ?? 0) % SEATS.length];
-const face = (p: PublicPlayer | undefined, index: number) =>
-  `<span class="face seat-${index % 8}">${p?.bot ? '🤖' : safe(initials(p?.name ?? '?'))}</span>`;
 
 app.innerHTML = `<main class="tv" id="main" data-theme="${theme}">
   <header class="tv-top">

@@ -532,7 +532,7 @@ export function GamePage() {
                 }
               >
                 <span className="face">
-                  <Portrait color={seat.color} avatar={seat.avatar} />
+                  <Portrait color={seat.color} portrait={seat.portrait} avatar={seat.avatar} />
                   <span className="miniPlane">
                     <Plane size={13} fill="white" />
                   </span>
@@ -792,7 +792,7 @@ export function GamePage() {
             {panel === "player" && active && (
               <>
                 <div className="playerIntro">
-                  <Portrait color={active.color} avatar={active.avatar} />
+                  <Portrait color={active.color} portrait={active.portrait} avatar={active.avatar} />
                   <div>
                     <strong>{money(funds)}</strong>
                     <small>

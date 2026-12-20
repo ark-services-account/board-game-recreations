@@ -19,3 +19,9 @@ Sign in before joining a game. Accounts use local usernames and passwords with 3
 See [Risk setup](../games/risk/README.md) for the required external assets.
 
 The installable Game Room uses a root-scoped manifest and standalone display on HTTPS. The service worker supplies a connection message for offline navigations and never caches games or account data. Dismissing the install banner hides it for a week. The footer can reopen it.
+
+## Player avatars
+
+Open your account and choose **Avatar**. Selecting a portrait replaces any uploaded photo. Photos are public to anyone with the image link. The browser crops a JPG, PNG or WebP file of up to 8 MB and sends only 128 × 128 RGB pixels. The service encodes a PNG and stores it in the existing SQLite database. Backups of that database include profile pictures.
+
+The game services resolve an account's random public portrait ID via the private listener. Keep the session digest out of player snapshots. Numeric cast IDs follow the order in `portraits.json`. Append new entries to preserve old choices. Risk maps its original commander IDs separately. Flutter uses a compact seven-column sprite sheet for standalone guests and bots. Room-specific choices in Risk and Hotel Tycoon leave the account default unchanged.

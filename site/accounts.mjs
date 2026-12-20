@@ -2,6 +2,8 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { isIP } from 'node:net'
 import { db, history, session } from './records.mjs'
+import { profile, saveAvatar } from './avatars.mjs'
+import portraits from './portraits.json' with { type: 'json' }
 
 const derive = promisify(scrypt)
 const digest = (token) => createHash('sha256').update(token).digest('hex')
@@ -14,11 +16,11 @@ const fail = (status, message) => {
 const cookie = (req) => /(?:^|;\s*)ark_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1]
 export const identify = (req) => (cookie(req) ? session(digest(cookie(req))) : null)
 
-export async function read(req) {
+export async function read(req, maximum = 8192) {
   let size = 0
   const chunks = []
   for await (const chunk of req) {
-    if ((size += chunk.length) > 8192) fail(413, 'Request too large.')
+    if ((size += chunk.length) > maximum) fail(413, 'Request too large.')
     chunks.push(chunk)
   }
   try {
@@ -123,7 +125,7 @@ export async function account(req, res, user) {
     (process.env.PUBLIC_ORIGIN && req.headers.origin !== process.env.PUBLIC_ORIGIN)
   )
     fail(403, 'Open Game Room to continue.')
-  const input = await read(req)
+  const input = await read(req, user ? 66560 : 8192)
   const { action, game } = input
   let name = user?.name
   if (action !== 'sync') limit(req, ['login', 'register'].includes(action))
@@ -134,7 +136,8 @@ export async function account(req, res, user) {
     return { name: null }
   } else if (action !== 'sync') {
     if (!name) fail(401, 'Sign in first.')
-    social(name, input)
+    if (action === 'avatar') saveAvatar(name, input)
+    else social(name, input)
   }
   if (!name) return { name: null }
   const now = Date.now()
@@ -143,16 +146,18 @@ export async function account(req, res, user) {
     games.includes(game) ? game : null,
     name,
   )
+  const avatar = profile(name)
   const friends = db
     .prepare(
-      `SELECT u.name, f.accepted, f.recipient=? AS incoming,
+      `SELECT u.name, a.id AS avatarId, a.revision AS avatarRevision, f.accepted, f.recipient=? AS incoming,
       CASE WHEN f.accepted AND seen>? THEN coalesce(activity,'online') END AS presence
     FROM friends f JOIN users u ON u.name=CASE WHEN sender=? THEN recipient ELSE sender END
+    LEFT JOIN avatars a ON a.name=u.name
     WHERE sender=? OR recipient=? ORDER BY accepted,presence DESC,u.name`,
     )
     .all(name, now - 65000, name, name, name)
   const invites = db
     .prepare('SELECT sender,game,code FROM invites WHERE recipient=? AND created>? ORDER BY created DESC')
     .all(name, now - 1800000)
-  return { name, friends, invites, ...history(name) }
+  return { name, avatar, portraits, friends, invites, ...history(name) }
 }

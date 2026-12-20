@@ -130,9 +130,15 @@ test(
     }
     let state = await players[0]('/risk/api', { type: 'create', mode: 'quick' })
     const { code } = state
+    const avatar = (await players[0]('/api/account', { action: 'avatar', preset: 20 })).avatar
+    assert.equal(state.seats[0].portrait, avatar.id)
     const ask = (i, type, extra = {}) => players[i]('/risk/api', { type, code, v: state.v, ...extra })
     await ask(1, 'join')
+    state = await ask(0, 'avatar', { index: 20 })
+    assert.equal(state.seats[0].portrait, undefined)
+    await ask(0, 'profile')
     state = await ask(0, 'start')
+    assert.equal(state.g.players[0].portrait, avatar.id)
     for (let i = 0; i < 2; i++) {
       const allocation = state.g.board.map(() => 0)
       state.g.board.forEach((t, id) => (allocation[id] = Number(t.owner === i)))

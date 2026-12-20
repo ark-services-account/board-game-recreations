@@ -20,6 +20,7 @@ export interface LobbySeat {
   difficulty?: BotDifficulty;
   color: string;
   avatar?: number;
+  portrait?: string;
   ready?: boolean;
 }
 

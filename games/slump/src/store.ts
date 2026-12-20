@@ -95,7 +95,7 @@ export class RoomStore {
     for (const item of changes.ledger) ledger.run(room.code, match, JSON.stringify(item));
   }
 
-  enter(name: string, code: string | null, token: string, now: number, account?: string, resume?: {match:string,seat:string}, solo = false) {
+  enter(name: string, code: string | null, token: string, now: number, account?: string, resume?: {match:string,seat:string}, solo = false, portrait?: Seat['portrait']) {
     return this.transaction(() => {
       const room = code ? this.read(code) : null;
       const existing = token && room?.players.find(player => player.digest === digest(token));
@@ -105,6 +105,7 @@ export class RoomStore {
         if (player) {
           const fresh = randomBytes(32).toString('base64url');
           player.digest = digest(fresh);
+          if (typeof portrait === 'string') player.portrait = portrait;
           player.lastSeen = now;
           this.save(room,now);
           return {code:room.code,token:fresh};
@@ -117,7 +118,7 @@ export class RoomStore {
       }
       const credential = randomBytes(32).toString('base64url');
       const seat: Seat = {
-        id: randomUUID(), name, accountDigest: account ? digest(account) : undefined, digest: digest(credential), lastSeen: now,
+        id: randomUUID(), name, portrait, accountDigest: account ? digest(account) : undefined, digest: digest(credential), lastSeen: now,
         cash: room?.settings.cash ?? DEFAULTS.cash, lots: Array(COMPANIES.length).fill(0),
       };
       if (room) {
@@ -248,7 +249,7 @@ export class RoomStore {
       public: room.public === true, hold: room.hold ?? null,
       activity: this.history(room),
       players: room.players.map(player => ({
-        id: player.id, name: player.name, cash: player.cash, lots: player.lots, ...(player.bot ? { bot: player.bot } : {}),
+        id: player.id, name: player.name, portrait: player.portrait, cash: player.cash, lots: player.lots, ...(player.bot ? { bot: player.bot } : {}),
         wealth: wealth(player, stocks), online: online(player, now), awaySince: awaySince(player, now),
       })),
     };

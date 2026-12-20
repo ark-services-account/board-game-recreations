@@ -1,6 +1,6 @@
-import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, iconSvg, normaliseCode } from './shared.ts';
+import { COMPANIES, GAME_NAME, GRACE_MS, PORTRAITS, displayCode, iconSvg, normaliseCode } from './shared.ts';
 import type { Activity, BotLevel, Command, PublicRoom, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
-import { activityView, certificates, closeView, gameView, guide, header, publicGames, setup, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
+import { activityView, certificates, closeView, gameView, guestPicker, guide, header, publicGames, setup, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
 import './exchange.css';
@@ -15,6 +15,8 @@ function getPreference(key: string) {
 function preference(key: string, value: string) {
   try { localStorage.setItem('mf-' + key, value); } catch { /* Preferences are optional. */ }
 }
+let guest = Number(getPreference('avatar') ?? Math.floor(Math.random() * PORTRAITS));
+if (!Number.isInteger(guest) || guest < 0 || guest >= PORTRAITS) guest = 0;
 let joining = Boolean(invite);
 let codeInput = invite;
 const validRoom = /^[A-Z2-9]{6}$/;
@@ -173,7 +175,7 @@ function render() {
   root.innerHTML = playing
     ? gameView(state!, shown ?? state!.stocks, locked() || rollUntil > Date.now() || Boolean(state!.hold), sending, serverNow(), boardMode, selected, connected)
     : header(code, connected, sound, reduced) + (state === null
-      ? setup(joining, codeInput, nameInput, entryBusy || Boolean(code), publicRooms, recentRoom)
+      ? setup(joining, codeInput, nameInput, entryBusy || Boolean(code), publicRooms, recentRoom, guest)
       : lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow()));
   if (!reduced) {
     for (const peg of root.querySelectorAll<HTMLElement>('.flat-board [data-peg]')) {
@@ -666,7 +668,7 @@ root.addEventListener('submit', async event => {
   message = solo ? 'Starting match…' : 'Connecting…';
   render();
   try {
-    const entry = await api<{ code: string }>('/api/rooms', { name, solo, ...(action === 'join' ? { code: codeInput } : {}) });
+    const entry = await api<{ code: string }>('/api/rooms', { name, solo, portrait: guest, ...(action === 'join' ? { code: codeInput } : {}) });
     if (nameInput.trim()) preference('name', name);
     enterRoom(entry.code);
   } catch (error) {
@@ -687,6 +689,18 @@ async function unlockAudio() {
 async function perform(target: HTMLButtonElement) {
   const action = target.dataset.do;
   const inDialog = dialog.contains(target);
+  if (action === 'avatar') {
+    if (Reflect.get(window, 'arkAvatar')) window.dispatchEvent(new Event('ark-edit-avatar'));
+    else showDialog(guestPicker(guest), undefined, 'avatar');
+    return;
+  }
+  if (action === 'guest-avatar') {
+    guest = Number(target.dataset.value);
+    preference('avatar', String(guest));
+    dialog.close();
+    render();
+    return;
+  }
   if (action === 'dismiss') return dialog.close();
   if (action === 'create-mode') {
     joining = false;
@@ -905,4 +919,9 @@ window.addEventListener('ark-user', () => {
     nameInput = Reflect.get(window, 'arkUser') || getPreference('name') || '';
     render();
   }
+});
+
+window.addEventListener('ark-avatar', () => {
+  if (dialog.dataset.content === 'avatar' && Reflect.get(window, 'arkAvatar')) dialog.close();
+  render();
 });

@@ -137,3 +137,14 @@ html:not(.in-game) body {
 .join-row { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; margin-top: 4px; }
 .join-row .primary, .join-row .secondary { min-height: 46px; padding-inline: 16px; font-size: 1rem; }
 .resume { color: #075966; font-weight: 850; text-align: center; padding: 10px; }
+.identity { display: flex; align-items: center; gap: 14px; }
+.identity label { flex: 1; }
+.identity button, .guest-cast button { padding: 0; background: transparent; border: 0; border-radius: 50%; position: relative; }
+.identity .face { width: 62px; height: 62px; background: #0c5a67; }
+.identity button > span:last-child {
+  position: absolute; right: -4px; bottom: 0; border-radius: 50%; background: #ffcf57;
+  width: 24px; height: 24px; border: 2px solid #fff9e9; font: bold 16px/20px system-ui;
+}
+.guest-cast { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 12px; margin: 18px 0; }
+.guest-cast .face { width: 100%; height: auto; aspect-ratio: 1; }
+.guest-cast [aria-pressed=true] { outline: 4px solid #ffbf38; }

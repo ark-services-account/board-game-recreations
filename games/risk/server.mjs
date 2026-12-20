@@ -1,3 +1,5 @@
+import { profile } from '../../site/avatars.mjs'
+import portraits from '../../site/portraits.json' with { type: 'json' }
 import { DatabaseSync } from 'node:sqlite'
 import { randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, existsSync, createReadStream } from 'node:fs'
@@ -46,12 +48,16 @@ function record(r) {
 const seat = ({ name, color, bot, avatar }) => ({ name, color, bot, avatar: avatar ?? color })
 function view(r, me) {
   const g = r.g
+  const seats = r.seats.map(p => ({
+    ...seat(p),
+    ...(p.user && !p.customCommander ? { portrait: profile(p.user).id } : {}),
+  }))
   const state = {
     me,
     code: r.code,
     v: r.v,
     mode: r.mode,
-    seats: r.seats.map(seat),
+    seats,
     chat: r.chat.filter((m) => me >= 0 && (m.from === me || m.to === me)),
     pacts: r.pacts.filter((pair) => pair.includes(me)),
   }
@@ -63,7 +69,7 @@ function view(r, me) {
         ),
       ),
       players: g.players.map((p, i) => ({
-        ...seat(p),
+        ...seats[i],
         reserve: p.reserve,
         progress: i === me ? engine.progress(g, i) : undefined,
         count: p.cards.length,
@@ -95,8 +101,9 @@ function play(r, a) {
   r.turns = g.turnNumber
   r.next = Date.now() + (a.type === 'defend' ? 2650 : a.type === 'attack' ? 1800 : 650)
 }
+const usingCommander = (p, index) => (!p.user || p.customCommander) && (p.avatar ?? p.color) === index
 const freePortrait = (r) =>
-  [0, 1, 2, 3, 4, 5, 6, 7, 8].find((i) => !r.seats.some((p) => (p.avatar ?? p.color) === i))
+  portraits.findIndex((_, i) => !r.seats.some((p) => usingCommander(p, i)))
 function handle(a, user) {
   check(a && typeof a === 'object' && typeof a.type === 'string')
   const key = user ? 'account:' + user : 'guest:' + a.token
@@ -104,6 +111,7 @@ function handle(a, user) {
   if (a.type === 'info')
     return {
       user,
+      portraits,
       names: data.names,
       links: data.links,
       crossings: data.crossings,
@@ -204,11 +212,15 @@ function handle(a, user) {
         check(
           Number.isInteger(a.index) &&
             a.index >= 0 &&
-            a.index < 9 &&
-            !r.seats.some((p) => (p.avatar ?? p.color) === a.index),
+            a.index < portraits.length &&
+            !r.seats.some((p) => usingCommander(p, a.index)),
           'Portrait taken',
         )
         r.seats[me].avatar = a.index
+        r.seats[me].customCommander = true
+      } else if (a.type === 'profile') {
+        check(user)
+        delete r.seats[me].customCommander
       } else if (a.type === 'color') {
         check(free.includes(a.color), 'Colour taken')
         r.seats[me].color = a.color
