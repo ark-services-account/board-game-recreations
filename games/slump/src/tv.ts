@@ -7,7 +7,7 @@ import type { mountBoard } from './board.ts';
 import './style.css';
 import './tv.css';
 
-// Slump! TV: a read-only screen for the lounge. It never takes a seat and never holds up play.
+// Flutter TV: a read-only screen for the lounge. It never takes a seat and never holds up play.
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const code = normaliseCode(decodeURIComponent(location.pathname.slice(BASE.length).split('/')[2] ?? ''));
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -241,7 +241,7 @@ async function ensureBoard() {
   boardLoading = true;
   try {
     const { mountBoard: mount } = await import('./board.ts');
-    board = mount($('tv-board'), () => { /* nobody controls the TV */ }, () => { useFlat(); }, false, true);
+    board = mount($('tv-board'), () => { /* nobody controls the TV */ }, () => { useFlat(); }, true);
     if (room) board.update(room.stocks, -1, false);
   } catch {
     useFlat();

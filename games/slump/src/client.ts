@@ -1,10 +1,9 @@
-import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, iconSvg, initialStocks, normaliseCode } from './shared.ts';
+import { COMPANIES, GAME_NAME, GRACE_MS, displayCode, iconSvg, normaliseCode } from './shared.ts';
 import type { Activity, BotLevel, Command, PublicRoom, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
-import { activityView, certificates, closeView, gameView, guide, header, landing, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
+import { activityView, certificates, closeView, gameView, guide, header, publicGames, setup, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
 import './exchange.css';
-import { moveTraveller } from './track.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
 const dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
@@ -16,8 +15,11 @@ function getPreference(key: string) {
 function preference(key: string, value: string) {
   try { localStorage.setItem('mf-' + key, value); } catch { /* Preferences are optional. */ }
 }
-let mode = invite ? 'join' : '';
+let joining = Boolean(invite);
 let codeInput = invite;
+const validRoom = /^[A-Z2-9]{6}$/;
+let recentRoom = getPreference('recentRoom') ?? '';
+if (!validRoom.test(recentRoom)) recentRoom = '';
 let nameInput = getPreference('name') ?? '';
 let code = '';
 let room: Snapshot | null = null;
@@ -29,15 +31,6 @@ let message = '';
 let entryBusy = false;
 let draft: Settings | null = null;
 let selected = -1;
-let practice = initialStocks();
-let trialEnds = 0;
-function demoInfo(index: number, steps?: number) {
-  const info = root.querySelector<HTMLElement>('.demo-info');
-  if (!info || !COMPANIES[index]) return;
-  const firm = COMPANIES[index];
-  info.textContent = firm.name + (steps ? ' +' + steps + (practice[index].traveller === 21 ? ' · Market news!' : '') : ' · £100 per share');
-  board?.update(practice,index,reduced);
-}
 let publicRooms: PublicRoom[] | null = null;
 let front = -1;
 let older: Activity[] = [];
@@ -65,7 +58,6 @@ const DICE_MS = 2400;
 const DICE_HITS = [0.3, 0.52, 0.68, 0.8];
 let boardMode = getPreference('board') !== 'flat';
 let board: ReturnType<typeof mountBoard> | undefined;
-let boardDemo = false;
 let boardLoading = false;
 let announcedTurn = '';
 const canvas = document.createElement('div');
@@ -139,24 +131,18 @@ function bell(event: 'trade' | 'roll' | 'close' | 'turn' | 'clack' | 'news') {
 
 function mountCanvas() {
   const slot = root.querySelector('#board-slot');
-  if (!slot) return;
-  const demo = !room;
-  if (board && boardDemo !== demo) {
-    board.destroy();
-    board = undefined;
-  }
+  if (!slot || !room) return;
   slot.append(canvas);
   if (board) {
-    board.update(room?.stocks ?? practice, room ? selected : -1, reduced);
+    board.update(room.stocks, selected, reduced);
     return;
   }
   if (boardLoading) return;
   boardLoading = true;
   import('./board.ts').then(({ mountBoard: mount }) => {
-    if (!canvas.isConnected || !boardMode) return;
-    boardDemo = demo;
-    board = mount(canvas, index => { if (inGame()) choose(index); else if (!room) demoInfo(index); }, useFallback, demo);
-    board.update(room?.stocks ?? practice, room ? selected : -1, reduced);
+    if (!canvas.isConnected || !boardMode || !room) return;
+    board = mount(canvas, choose, useFallback);
+    board.update(room.stocks, selected, reduced);
     insetKey = '';
     fitInsets();
   }).catch(useFallback).finally(() => { boardLoading = false; });
@@ -187,7 +173,7 @@ function render() {
   root.innerHTML = playing
     ? gameView(state!, shown ?? state!.stocks, locked() || rollUntil > Date.now() || Boolean(state!.hold), sending, serverNow(), boardMode, selected, connected)
     : header(code, connected, sound, reduced) + (state === null
-      ? landing(mode, codeInput, nameInput, entryBusy, boardMode, publicRooms)
+      ? setup(joining, codeInput, nameInput, entryBusy || Boolean(code), publicRooms, recentRoom)
       : lobby(state, draft ?? state.settings, draft !== null && !sameSettings(draft, state.settings), locked(), serverNow()));
   if (!reduced) {
     for (const peg of root.querySelectorAll<HTMLElement>('.flat-board [data-peg]')) {
@@ -293,7 +279,7 @@ async function loadPublic() {
   if (!room && !code) {
     const list = root.querySelector('.public-games');
     const fresh = document.createElement('div');
-    fresh.innerHTML = landing(mode, codeInput, nameInput, entryBusy, boardMode, publicRooms);
+    fresh.innerHTML = publicGames(publicRooms, entryBusy);
     const next = fresh.querySelector('.public-games');
     if (list && next) list.replaceWith(next);
   }
@@ -466,6 +452,10 @@ function accept(snapshot: Snapshot, fromStream = false) {
     if (!wasConnected && !pending && (message.startsWith('Connection') || message.startsWith('Connecting'))) message = '';
   }
   room = snapshot;
+  if (!before || before.phase !== room.phase) {
+    recentRoom = room.phase === 'finished' ? '' : code;
+    preference('recentRoom', recentRoom);
+  }
   Reflect.set(window, 'arkRoom', room.phase === 'lobby' ? {game:'slump',code} : null);
   if (before?.match !== room.match) {
     older = [];
@@ -537,7 +527,7 @@ function openStream() {
     void api<Snapshot>(endpoint('state')).catch(error => {
       if (source === current && error instanceof RequestError && [401, 404].includes(error.status)) {
         leave();
-        mode = 'join';
+        joining = true;
         render();
         alertUser(error.message);
       }
@@ -558,6 +548,8 @@ function enterRoom(value: string) {
 function leave() {
   source?.close();
   source = null;
+  board?.destroy();
+  board = undefined;
   if (dialog.open) dialog.close();
   history.replaceState(null, '', BASE + '/');
   code = '';
@@ -571,7 +563,8 @@ function leave() {
   older = [];
   selected = -1;
   message = '';
-  mode = '';
+  joining = false;
+  codeInput = '';
   publicRooms = null;
   void loadPublic();
   shown = null;
@@ -642,17 +635,39 @@ function updateInputs(event: Event) {
 root.addEventListener('input', updateInputs);
 root.addEventListener('change', event => { if (event.target instanceof HTMLSelectElement) updateInputs(event); });
 
+// Enter in the code field must never submit the first (solo) button.
+root.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+  if (event.target.form?.id === 'entry' && (event.target.name === 'code' || codeInput.trim())) {
+    event.preventDefault();
+    root.querySelector<HTMLButtonElement>('#entry [value=join]')?.click();
+  }
+});
+
 root.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target as HTMLFormElement;
   if (form.id === 'settings' && room && draft) return void submitAction({ type: 'settings', settings: draft, revision: room.revision });
-  if (form.id !== 'entry' || entryBusy) return;
+  if (form.id !== 'entry' || entryBusy || code) return;
+  const action = (event.submitter as HTMLButtonElement | null)?.value;
+  const solo = action === 'solo';
+  if (action === 'join' && !codeInput.trim()) {
+    alertUser('Enter the room code on your invite.');
+    root.querySelector<HTMLInputElement>('#entry input[name=code]')?.focus();
+    return;
+  }
+  const name = nameInput.trim() || (solo ? 'Player' : '');
+  if (!name) {
+    alertUser('Choose a display name to play with others.');
+    root.querySelector<HTMLInputElement>('#entry input[name="name"]')?.focus();
+    return;
+  }
   entryBusy = true;
-  message = '';
+  message = solo ? 'Starting match…' : 'Connecting…';
   render();
   try {
-    const entry = await api<{ code: string }>('/api/rooms', { name: nameInput, ...(mode === 'join' ? { code: codeInput } : {}) });
-    preference('name', nameInput);
+    const entry = await api<{ code: string }>('/api/rooms', { name, solo, ...(action === 'join' ? { code: codeInput } : {}) });
+    if (nameInput.trim()) preference('name', name);
     enterRoom(entry.code);
   } catch (error) {
     message = error instanceof RequestError ? error.message : 'The exchange is unreachable. Try again shortly.';
@@ -669,41 +684,19 @@ async function unlockAudio() {
   } catch { /* Audio is optional */ }
 }
 
-async function perform(target: HTMLButtonElement, event: Event) {
+async function perform(target: HTMLButtonElement) {
   const action = target.dataset.do;
   const inDialog = dialog.contains(target);
-  if (!room && action === 'company') return demoInfo(Number(target.dataset.value));
-  if (!room && action === 'demo-roll') {
-    if (!board || performance.now() < trialEnds) return;
-    const company = Math.floor(Math.random() * COMPANIES.length);
-    const die = 1 + Math.floor(Math.random() * 6);
-    const before = initialStocks();
-    const from = before[company].traveller;
-    const {to, slump, jump} = moveTraveller(from,die);
-    practice = initialStocks();
-    practice[company].traveller = to;
-    const {duration} = board.play({company,die,from,to,slump,landed:jump},before,practice,reduced);
-    trialEnds = performance.now() + duration;
-    target.disabled = true;
-    target.textContent = 'Rolling…';
-    bell('trade');
-    demoInfo(company,die);
-    window.setTimeout(()=>{ target.disabled=false; target.textContent='Roll again'; },duration);
-    return;
-  }
-  if (action === 'brand') {
-    event.preventDefault();
-    return room ? confirmLeave() : undefined;
-  }
   if (action === 'dismiss') return dialog.close();
-  if (action === 'create-mode' || action === 'join-mode') {
-    mode = action === 'create-mode' ? 'create' : 'join';
+  if (action === 'create-mode') {
+    joining = false;
+    codeInput = '';
     message = '';
+    history.replaceState(null, '', BASE + '/');
     render();
-    root.querySelector<HTMLInputElement>('#entry input')?.focus();
   }
   if (action === 'public-join') {
-    mode = 'join';
+    joining = true;
     codeInput = target.dataset.value ?? '';
     message = '';
     render();
@@ -809,7 +802,7 @@ root.addEventListener('click', event => {
   if (sound && audio?.state !== 'running') void unlockAudio();
   const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-do]');
   if (!target || (target as HTMLButtonElement).disabled) return;
-  void perform(target, event);
+  void perform(target);
 });
 
 dialog.addEventListener('click', event => {
@@ -818,7 +811,7 @@ dialog.addEventListener('click', event => {
   const outside = event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right ||
     event.clientY < bounds.top || event.clientY > bounds.bottom);
   if (outside) return dialog.close();
-  if (target && !target.disabled) return void perform(target, event);
+  if (target && !target.disabled) return void perform(target);
   const card = (event.target as HTMLElement).closest<HTMLElement>('.cert');
   if (card && !target && dialog.dataset.content === 'certs') {
     front = [...card.parentElement!.children].indexOf(card);
@@ -829,7 +822,7 @@ dialog.addEventListener('close', () => {
   if (dialog.open) return;
   if (dialog.dataset.content === 'certs') {
     selected = -1;
-    board?.update(room?.stocks ?? practice, -1, reduced);
+    if (room) board?.update(room.stocks, -1, reduced);
   }
   dialog.replaceChildren();
   dialog.dataset.content = '';
@@ -885,14 +878,20 @@ document.title = GAME_NAME;
 render();
 void loadPublic();
 setInterval(() => { if (!room && !code && !document.hidden) void loadPublic(); }, 10_000);
-if (/^[A-Z2-9]{6}$/.test(normaliseCode(invite))) {
+if (validRoom.test(normaliseCode(invite))) {
   const target = normaliseCode(invite);
   void api<Snapshot>('/api/rooms/' + target + '/state').then(result => {
-    if (!code && !entryBusy && mode === 'join' && codeInput === invite) {
+    if (!code && !entryBusy && joining && codeInput === invite) {
       enterRoom(target);
       accept(result);
     }
-  }).catch(() => { /* A fresh invite opens the join form. */ });
+  }).catch(error => {
+    if (!code && recentRoom === target && error instanceof RequestError && [401, 404].includes(error.status)) {
+      recentRoom = '';
+      preference('recentRoom', '');
+      render();
+    }
+  });
 }
 
 if (import.meta.env.BASE_URL !== "/") {

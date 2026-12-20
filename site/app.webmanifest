@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ARK Game Room",
   "short_name": "Game Room",
-  "description": "Play Risk, Hotel Tycoon and Slump! online with friends.",
+  "description": "Play Risk, Hotel Tycoon and Flutter online with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -149,9 +149,12 @@ test('Game Room offers three games and a standalone app with working icons', asy
   const html = await (await fetch(base)).text()
   assert.equal(html.match(/class="card"/g).length, 3)
   assert.ok(!html.includes('island-hoteliers'))
+  assert.match(html, /href="\/flutter\/"[^]*?Play Flutter/)
+  assert.match(await (await fetch(base + '/account.js')).text(), /slump: 'Flutter'/)
   const response = await fetch(base + '/app.webmanifest')
   assert.match(response.headers.get('content-type'), /application\/manifest\+json/)
   const manifest = await response.json()
+  assert.match(manifest.description, /Flutter/)
   assert.equal(manifest.display, 'standalone')
   assert.equal(manifest.start_url, '/')
   for (const icon of manifest.icons) {

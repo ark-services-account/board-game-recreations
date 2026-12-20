@@ -1,4 +1,4 @@
-/* Slump! TV: a landscape screen read from the sofa. Dark trading floor by default, light on request. */
+/* Flutter TV: a landscape screen read from the sofa. Dark trading floor by default, light on request. */
 .tv-body { margin: 0; overflow: hidden; background: #0f1a15; }
 .tv {
   --bg: #0f1a15; --panel: #17261f; --panel-2: #1f3329; --text: #f3ecd9; --muted: #a9b8ad; --line: #2c4337;

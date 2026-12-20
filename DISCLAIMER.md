@@ -2,7 +2,7 @@
 
 ## What these games are
 
-Slump!, Hotel Tycoon and Risk are unofficial, fan-made recreations. They were inspired by classic board games: a stock-market dice game, a hotel-building game and a strategy game. We adapted the ideas into versions that work on a phone, with live rooms, bots and a 3D board.
+Flutter, Hotel Tycoon and Risk are unofficial, fan-made recreations. They were inspired by classic board games: a stock-market dice game, a hotel-building game and a strategy game. We adapted the ideas into versions that work on a phone, with live rooms, bots and a 3D board.
 
 ## What they are not
 

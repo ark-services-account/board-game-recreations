@@ -1,8 +1,8 @@
-# Slump!
+# Flutter
 
 > Unofficial fan-made game, inspired by classic stock-market board games. Not affiliated with any publisher. See [DISCLAIMER](../../DISCLAIMER.md).
 
-Slump! is a browser stock-market dice game for 2 to 8 players. The home page has **Create Game** and **Join Game**. **How to Play** is in the top bar. The host sets starting cash, target wealth, maximum rounds and an optional turn time (off by default) under **Match settings** in the lobby. A rematch reuses the same code. In the lobby the host can add bots (Easy, Medium, Hard, Extreme) and switch on **Public game**, which lists the room on the home page (`GET /api/public`).
+Flutter is a browser stock-market dice game for 2 to 8 players. **Play solo** starts immediately against a Medium bot. **Open lobby** creates a custom game and **Join room** accepts a room code. **Resume** returns to the most recent unfinished room in this browser. **How to Play** is in the top bar. The host sets starting cash, target wealth, maximum rounds and an optional turn time (off by default) under **Match settings** in the lobby. A rematch reuses the same code. In the lobby the host can add bots (Easy, Medium, Hard, Extreme) and switch on **Public game**, which lists the room on the home page (`GET /api/public`).
 
 The match is one full-screen page built for phones: drag the 3D board to turn it, pinch or scroll to zoom, and tap a lane or its stack of certificates to trade. Player icons along the top (or the left on wide screens) show name and cash, highlight whose turn it is and open that player's portfolio. Leave, activity and settings are icons; leaving asks first.
 

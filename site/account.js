@@ -1,7 +1,7 @@
 ;(() => {
   const titles = {
     risk: 'Risk',
-    slump: 'Slump!',
+    slump: 'Flutter',
     'hotel-tycoon': 'Hotel Tycoon',
     'island-hoteliers': 'Island Hoteliers',
   }

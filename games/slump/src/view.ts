@@ -24,7 +24,8 @@ export const firmBadge = (i: number, css = '') => `<span class="badge firm-${i} 
 
 export function header(code: string, live: boolean, sound: boolean, reduced: boolean) {
   return `<header class="top"><div class="top-inner">
-    <a class="brand" href="${import.meta.env.BASE_URL}" data-do="brand" aria-label="${GAME_NAME} home">${logo}<span>${GAME_NAME}</span></a>
+    ${!code && import.meta.env.BASE_URL !== '/' ? '<a class="brand" href="/">← ARK Game Room</a>' :
+      `<span class="brand">${logo}${GAME_NAME}</span>`}
     <nav aria-label="Game options">
       ${code ? `<span class="connection ${live ? 'live' : ''}" role="status"><i></i>${live ? 'Live' : 'Reconnecting'}</span>` : ''}
       ${button('guide', 'How to Play', 'quiet')}
@@ -33,39 +34,37 @@ export function header(code: string, live: boolean, sound: boolean, reduced: boo
     </nav></div></header>`;
 }
 
-export function landing(mode: string, code: string, name: string, loading: boolean, boardMode: boolean, rooms: PublicRoom[] | null) {
-  return `<main id="main" class="landing">
-    <section class="hero-copy">
-      <div class="sky" aria-hidden="true"></div><p class="kicker">The stock-market board game</p>
-      <h1>Slump<span>!</span></h1>
-      <p class="intro">Buy shares. Roll the dice. Beat your friends to the closing bell.</p>
-      <div class="join-tabs" aria-label="Room entry">
-        <button data-do="create-mode"${pressed(mode === 'create')}>Create Game</button>
-        <button data-do="join-mode"${pressed(mode === 'join')}>Join Game</button>
-      </div>
-      ${mode ? `<form id="entry" class="entry" autocomplete="off">
-        ${mode === 'join' ? `<label>Room code<input name="code" placeholder="XXX-XXX" value="${safe(code)}" maxlength="20" autocapitalize="characters" required></label>` : ''}
-        <label>Display name<input name="name" value="${safe(name)}" maxlength="24" placeholder="Your name" required></label>
-        <button class="primary"${disabled(loading)}>${loading ? 'Connecting…' : mode === 'join' ? 'Join room' : 'Open lobby'}</button>
-      </form>` : '<p class="facts">2–8 players · Add bots to play solo · No sign-up</p>'}
-      <p id="message" class="message" role="status"></p>
-      <section class="public-games" aria-labelledby="public-title">
+export function publicGames(rooms: PublicRoom[] | null, loading: boolean) {
+  return `<section class="public-games" aria-labelledby="public-title">
         <h2 id="public-title">Public games</h2>
         ${rooms === null ? '<p class="small">Looking for open games…</p>' : rooms.length ? `<ul>${rooms.map(r => `<li>
           <span><b>${safe(r.host)}’s game</b><small>${r.players + r.bots} / ${MAX_SEATS} seats${r.bots ? ' · ' + r.bots + ' bot' + (r.bots > 1 ? 's' : '') : ''}</small></span>
-          ${button('public-join', 'Join', 'secondary', false, r.code)}</li>`).join('')}</ul>`
-          : '<p class="small">No public games right now. Create one and switch on <i>Public game</i> in the lobby.</p>'}
-      </section>
-    </section>
-    <section class="hero-board" aria-label="Board preview">
-      <div class="demo-strip"><span class="demo-info" role="status">Tap a lane or try the dice</span>${boardMode ? button('demo-roll','Try a roll','trial') : ''}</div>
-      ${boardMode ? '<div id="board-slot" class="hero-canvas"></div>' : `<div class="hero-flat">${flatBoard(null, -1)}</div>`}
-    </section>
-    <section class="steps" aria-label="How it works">
-      <div><b>1</b><h2>Buy certificates</h2><p>Tap a company’s lane or its stack of certificates to fan them out. One tap buys, one tap sells.</p></div>
-      <div><b>2</b><h2>Roll two dice</h2><p>The colour die picks a company and the number die moves its traveller peg up the board. Land on a slump and it drops six rows.</p></div>
-      <div><b>3</b><h2>Cash in at the close</h2><p>When a traveller goes beyond 20%, the market closes. Shares in the 5%, 10% and 20% rows pay £5, £10 or £20 each.</p></div>
-    </section>
+          ${button('public-join', 'Join', 'secondary', loading, r.code)}</li>`).join('')}</ul>`
+          : '<p class="small">No open rooms yet. You can make your lobby public.</p>'}
+      </section>`;
+}
+
+export function setup(joining: boolean, code: string, name: string, loading: boolean, rooms: PublicRoom[] | null, recent: string) {
+  return `<main id="main" class="setup">
+    <div class="setup-title"><h1>${GAME_NAME}</h1><p>Stock market · 2–8 players</p></div>
+    <form id="entry" autocomplete="off">
+      <fieldset${disabled(loading)}>
+        <label>Display name<input name="name" value="${safe(name)}" maxlength="24" placeholder="${joining ? 'Your name' : 'Player'}" ${joining ? 'required' : ''}></label>
+        ${!joining ? `
+          ${recent ? `<a class="resume" href="?room=${displayCode(recent)}">Resume ${displayCode(recent)} →</a>` : ''}
+          <div class="multiplayer">
+            <button class="primary" value="solo">Play solo<small>vs Medium bot</small></button>
+            <button class="secondary" value="host">Open lobby<small>Friends &amp; bots</small></button>
+          </div>` : ''}
+        <div class="join-row">
+          <label>Room code<input name="code" placeholder="XXX-XXX" value="${safe(code)}" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+          <button class="${joining ? 'primary' : 'secondary'}" value="join">Join room</button>
+        </div>
+        ${joining ? button('create-mode', 'Back to game options', 'quiet') : ''}
+      </fieldset>
+      <p id="message" class="message" role="status"></p>
+    </form>
+    ${joining ? '' : publicGames(rooms, loading)}
   </main>`;
 }
 
@@ -128,11 +127,13 @@ export function lobby(room: Snapshot, settings: Settings, dirty: boolean, locked
     ${result(room)}
     <div class="lobby-grid"><section class="panel invite"><p class="kicker">Room code</p><p class="code" data-testid="room-code">${displayCode(room.code)}</p>
       <div class="row">${button('copy-code', 'Copy code')}${button('copy-link', 'Copy invite link')}</div>
-      ${tvLink(room)}
       ${room.summary ? button('latest-close', 'Last market close') : ''}
-      <h2>Players <span class="muted">${room.players.length} / ${MAX_SEATS}</span></h2>${roster(room, host, locked)}${hostButton(room, now, locked)}
+      <h2 class="players-title">Players <span class="muted">${room.players.length} / ${MAX_SEATS}</span></h2>${roster(room, host, locked)}${hostButton(room, now, locked)}
       ${host ? `<div class="add-bots"><p class="small">Add a bot to fill a seat:</p><div class="row">${BOT_LEVELS.map(level =>
         button('add-bot', '+ ' + levelName(level), 'secondary bot-btn', locked || full, level)).join('')}</div></div>` : ''}
+      <div class="lobby-start">${host ? `${button('start', 'Start match', 'primary', locked || dirty || room.players.length < 2)}
+        <p class="small">${room.players.length < 2 ? 'Invite a friend or add a bot to start.' : 'Starting locks the settings and the seats.'}</p>`
+        : '<p class="small">The host will start the match when everyone is in.</p>'}</div>
     </section>
     <section class="panel"><h2>Match settings</h2>
       <form id="settings"><div class="settings-grid">
@@ -142,13 +143,11 @@ export function lobby(room: Snapshot, settings: Settings, dirty: boolean, locked
       </div>${host ? `<div class="row"><button class="secondary"${disabled(locked || !dirty)}>Save settings</button>
         <span id="settings-hint" class="small">${dirty ? 'Save changes before starting.' : ''}</span></div>` : ''}</form>
       <div class="public-toggle">
-        <button type="button" class="switch" role="switch" aria-checked="${room.public}" data-do="visibility"${disabled(!host || locked)}><i></i></button>
+        <button type="button" class="switch" role="switch" aria-label="Public game" aria-checked="${room.public}" data-do="visibility"${disabled(!host || locked)}><i></i></button>
         <div><b>Public game</b><p class="small">${room.public ? 'Listed on the home page so anyone can join.' : 'Only people with the code or link can join.'}</p></div>
       </div>
       <p class="small">Each company will have ${room.players.length + 1} share certificates (one more than the number of players).</p>
-      <div class="lobby-start">${host ? `${button('start', 'Start match', 'primary', locked || dirty || room.players.length < 2)}
-        <p class="small">${room.players.length < 2 ? 'Invite a friend or add a bot to start.' : 'Starting locks the settings and the seats.'}</p>`
-        : '<p class="small">The host will start the match when everyone is in.</p>'}</div>
+      ${tvLink(room)}
     </section></div><p id="message" class="message" role="status"></p></main>`;
 }
 
@@ -271,7 +270,9 @@ export function gameView(room: Snapshot, shown: Stock[], locked: boolean, pendin
   const title = room.phase === 'finished' ? 'Match complete' : room.phase === 'closing' ? 'Market closed'
     : yourTurn ? 'Your turn' : (active?.name ?? '') + '’s turn';
   const seats = room.order.length ? room.order.map(id => room.players.find(p => p.id === id)).filter(p => p !== undefined) : room.players;
-  const latest = room.activity[0]?.text ?? '';
+  const latest = yourTurn && room.activity[0]?.type === 'start'
+    ? 'Tap a company to buy shares before rolling.'
+    : room.activity[0]?.text ?? '';
   return `<main id="main" class="game-screen${boardMode ? '' : ' flat'}">
     <div class="stage">${boardMode ? '<div id="board-slot"></div>' : flatBoard(shown, selected)}<div id="dice-slot"></div></div>
     <div class="hud-top">

@@ -95,7 +95,7 @@ export class RoomStore {
     for (const item of changes.ledger) ledger.run(room.code, match, JSON.stringify(item));
   }
 
-  enter(name: string, code: string | null, token: string, now: number, account?: string, resume?: {match:string,seat:string}) {
+  enter(name: string, code: string | null, token: string, now: number, account?: string, resume?: {match:string,seat:string}, solo = false) {
     return this.transaction(() => {
       const room = code ? this.read(code) : null;
       const existing = token && room?.players.find(player => player.digest === digest(token));
@@ -128,7 +128,13 @@ export class RoomStore {
       for (let attempt = 0; attempt < 20; attempt++) {
         const candidate = Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
         if (this.db.prepare('SELECT 1 FROM rooms WHERE code = ?').get(candidate)) continue;
-        this.save(createRoom(candidate, seat, now), now, empty(), false);
+        const created = createRoom(candidate, seat, now);
+        const changes = empty();
+        if (solo) {
+          act(created, seat, { type: 'add-bot', level: 'medium', revision: created.revision }, randomUUID(), now, changes, this.rng);
+          act(created, seat, { type: 'start', revision: created.revision }, randomUUID(), now, changes, this.rng);
+        }
+        this.save(created, now, changes, false);
         return { code: candidate, token: credential };
       }
       throw new GameError('Could not reserve a room code. Try again.', 503);

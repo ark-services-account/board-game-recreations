@@ -256,7 +256,7 @@ type Segment = { from: number; to: number; start: number; dur: number; hop: bool
 type Peg = { group: THREE.Group; x: number; base: number; segments: Segment[] };
 
 /** `tv` fixes the camera for a screen nobody touches; it eases in towards the rolled company's lane and back. */
-export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, demo = false, tv = false) {
+export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, tv = false) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
@@ -279,20 +279,15 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   controls.target.copy(target);
   controls.enableRotate = true;
   controls.enablePan = false;
-  controls.enableZoom = !demo;
+  controls.enableZoom = true;
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   controls.rotateSpeed = 0.7;
-  renderer.domElement.style.touchAction = demo ? 'pan-y' : 'none';
-  if (demo) controls.enableRotate = false;
+  renderer.domElement.style.touchAction = 'none';
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = 1.25;
   controls.minDistance = 8;
   controls.maxDistance = 60;
   controls.enableDamping = true;
-  if (demo) {
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.6;
-  }
   if (tv) controls.enabled = false;
   controls.update();
 
@@ -726,7 +721,6 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   return {
     /** New confirmed state. Waits for any dice animation to finish first. */
     update(next: Stock[], index: number, lessMotion: boolean) {
-      if (demo) controls.autoRotate = !lessMotion && index < 0;
       selected = index;
       reduced = lessMotion;
       dirty = true;

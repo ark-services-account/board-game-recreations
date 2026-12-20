@@ -1,4 +1,4 @@
-export const GAME_NAME = 'Slump!';
+export const GAME_NAME = 'Flutter';
 
 // Icons are 24×24 SVG paths drawn with the even-odd fill rule, so the same path works in HTML and on the 3D board.
 export const ICONS = {

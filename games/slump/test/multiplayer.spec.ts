@@ -14,8 +14,7 @@ const { defaultBrowserType: _mobileBrowser, ...touchPhone } = devices['iPhone 13
 
 async function create(page: Page, base: string) {
   await page.goto(base);
-  await expect(page).toHaveTitle('Slump!');
-  await page.getByRole('button', { name: 'Create Game' }).click();
+  await expect(page).toHaveTitle('Flutter');
   await page.getByLabel('Display name').fill('Ada');
   await page.getByRole('button', { name: 'Open lobby' }).click();
   await expect(page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
@@ -27,7 +26,6 @@ async function create(page: Page, base: string) {
 async function joinRoom(page: Page, base: string, code: string, name: string, invite = false) {
   await page.goto(invite ? base + '/?room=' + displayCode(code) : base);
   if (!invite) {
-    await page.getByRole('button', { name: 'Join Game' }).click();
     await page.getByLabel('Room code').fill(code.slice(0, 3).toLowerCase() + '   ' + code.slice(3).toLowerCase());
   } else await expect(page.getByLabel('Room code')).toHaveValue(displayCode(code));
   await page.getByLabel('Display name').fill(name);
@@ -364,6 +362,47 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
   }
 });
 
+test('solo play goes straight to the board and restores the same seat from the start screen', async ({ browser }) => {
+  test.setTimeout(30_000);
+  test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local bot test');
+  const directory = mkdtempSync(join(tmpdir(), 'slump-bots-'));
+  const port = await freePort();
+  const base = 'http://127.0.0.1:' + port;
+  const server = spawn(process.execPath, ['src/server.ts'], {
+    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'bots.sqlite'), SLUMP_BOT_PACE: '0.15' },
+    stdio: 'ignore',
+  });
+  const context = await browser.newContext({ ...touchPhone, reducedMotion: 'reduce' });
+  try {
+    await expect.poll(async () => { try { return (await fetch(base + '/healthz')).status; } catch { return 0; } }, { timeout: 8000 }).toBe(200);
+    const page = await context.newPage();
+    await page.goto(base);
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.getByLabel('Room code')).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Open lobby' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.SLUMP_SHOTS) await page.screenshot({ path: join(process.env.SLUMP_SHOTS, 'phone-setup.png') });
+    await page.getByLabel('Room code').press('Enter');
+    await expect(page.getByRole('status')).toContainText('Enter the room code');
+    await expect(page.getByRole('button', { name: /Play solo/ })).toBeInViewport();
+    await page.getByRole('button', { name: /Play solo/ }).click();
+    await expect(page.getByTestId('turn-status')).toBeVisible();
+    const code = normaliseCode(new URL(page.url()).searchParams.get('room')!);
+    const game = await state(context, base, code);
+    expect(game.phase).toBe('playing');
+    expect(game.public).toBe(false);
+    expect(game.players.map(p => p.bot)).toEqual([undefined, 'medium']);
+    await page.goto(base);
+    await page.getByRole('link', { name: /Resume/ }).click();
+    await expect(page.getByTestId('turn-status')).toBeVisible();
+    expect((await state(context, base, code)).you).toBe(game.you);
+  } finally {
+    await context.close();
+    server.kill();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('one player and two bots play a round on their own', async ({ browser }) => {
   test.setTimeout(120_000);
   test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local bot test');
@@ -429,7 +468,7 @@ test('the TV screen shows the lobby, the live game and the final podium without 
     await expect(phone.getByTestId('tv-link')).toHaveAttribute('href', '/tv/' + displayCode(code));
     const tv = await tvContext.newPage();
     await tv.goto(base + '/tv/' + displayCode(code));
-    await expect(tv).toHaveTitle('Slump! TV');
+    await expect(tv).toHaveTitle('Flutter TV');
     await expect(tv.getByTestId('tv-code')).toHaveText(displayCode(code));
     await expect(tv.getByRole('img', { name: 'QR code to join this room' })).toBeVisible();
     await phone.getByRole('button', { name: '+ Easy' }).click();

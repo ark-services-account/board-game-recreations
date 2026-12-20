@@ -4,7 +4,7 @@ Three board games rebuilt for phones. You open a link, share a room code, and pl
 
 | Game | Players | What it is | Folder |
 | --- | --- | --- | --- |
-| Slump! | 2 to 8 | A stock-market dice game. Buy and sell shares in six companies while news cards move the prices. Has a TV screen mode at `/tv/<room code>`. | [`games/slump`](games/slump) |
+| Flutter | 2 to 8 | A stock-market dice game. Buy and sell shares in six companies while news cards move the prices. Has a TV screen mode at `/tv/<room code>`. | [`games/slump`](games/slump) |
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
 
@@ -16,7 +16,7 @@ If you hold rights to a game this resembles and want something changed or remove
 
 ## Hosting under a sub-path
 
-The Game Room server serves the landing page, accounts and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Slump!), `/hotel-tycoon`.
+The Game Room server serves the landing page, accounts and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Flutter), `/hotel-tycoon`.
 
 ## Run Game Room and Risk
 
@@ -24,7 +24,7 @@ Use Node 24.15 or later. From the repository root run `npm ci --prefix games/ris
 
 ## Run the other games
 
-You need Node 24.15 or later for Slump!, and Node 22 or later for Hotel Tycoon.
+You need Node 24.15 or later for Flutter, and Node 22 or later for Hotel Tycoon.
 
 ```sh
 cd games/slump          # or games/hotel-tycoon
@@ -37,7 +37,7 @@ Each game's README lists its rules, settings and tests.
 
 ## Tests and CI
 
-GitHub Actions runs type checks, unit tests and a Docker build for every game on each pull request. Slump! browser tests run on push and on demand. On `main`, the workflow publishes two standalone game images and the shared Game Room image, to GitHub Container Registry, tagged with the commit.
+GitHub Actions runs type checks, unit tests and a Docker build for every game on each pull request. Flutter browser tests run on push and on demand. On `main`, the workflow publishes two standalone game images and the shared Game Room image, to GitHub Container Registry, tagged with the commit.
 
 ## Licence
 
