@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Quiz · ARK Game Room</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#211936;background:radial-gradient(#ded6c3 1px,transparent 1.3px) 0 0/22px 22px,#fff9ea;font:600 17px/1.45 system-ui,sans-serif}
+main{width:min(680px,92%);margin:5vh auto;text-align:center;overflow-wrap:anywhere}
+section{background:white;border:3px solid;border-radius:28px;box-shadow:6px 7px #211936;padding:clamp(18px,4vw,38px);margin:22px 6px 24px 0}
+h1,h2{line-height:1.1;letter-spacing:-.05em;margin:15px 0 25px;font-weight:950}
+h1{font-size:clamp(40px,9vw,78px);transform:rotate(-3deg);font-style:italic;color:#633be4;text-shadow:2px 3px #211936}
+h2{font-size:clamp(26px,5vw,39px)}
+button,input,textarea,select{font:inherit;color:inherit;border:2px solid #211936;border-radius:13px;padding:14px;background:white;width:100%}
+button{cursor:pointer;box-shadow:0 4px #211936;font-weight:800}
+button:enabled:hover{filter:brightness(.95)}
+button:enabled:active{filter:brightness(.88)}
+.primary{background:#653ce7;color:white;font-size:21px;margin-top:16px}
+.link{background:transparent;border:none;box-shadow:none;text-decoration:underline;width:auto;font-size:15px}
+label,small{display:block;text-align:left;margin:10px 0;font-size:15px}
+textarea{font:16px/1.5 monospace}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#answers button{background:var(--tint);text-align:left;display:flex;align-items:center;gap:12px;min-height:86px}
+#answers b{border:2px solid;border-radius:9px;background:white;padding:5px 10px}
+#answers .right{background:#83edb3}
+#answers .wrong{background:#ff9996}
+button:disabled{cursor:default;opacity:1}
+progress{width:100%;accent-color:#653ce7;margin:14px 0}
+[role=alert]{color:#a51538}
+#feedback{margin-top:18px}
+@media(max-width:550px){#answers{grid-template-columns:1fr}#answers button{min-height:60px;padding:10px}main{margin:3vh auto}}
+.live main>svg,.live h1{display:none}
+.live main{margin:2vh auto}
+.live section{margin-top:0}
+.screen main{width:min(94%,1500px)}
+.screen section{padding:2vw}
+.screen h2{font-size:clamp(32px,4vw,76px)}
+.screen #answers button{font-size:clamp(19px,2.5vw,48px)}
+.lobby{display:grid;grid-template-columns:1.25fr 1fr;gap:2vw;align-items:center}
+#qr svg{display:block;margin:auto;width:min(100%,75vh);height:auto}
+.pin{font:950 clamp(42px,6vw,105px)/1.3 system-ui;letter-spacing:.06em;color:#653ce7}
+.roster{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:15px 0;max-height:25vh;overflow:auto}
+.roster span{padding:6px 12px;border-radius:10px;background:#eee8ff}
+.screen .roster,.screen .row{font-size:clamp(18px,2vw,36px)}
+#join{background:#ffda49;color:#211936}
+#notice{color:#a51538;text-align:center}
+@media(max-width:750px){.lobby{display:block}#qr svg{width:min(100%,40vh)}.screen section{padding:16px}}
+</style>
+<div id="notice" role="alert"></div><main>
+<svg width="146" height="116" viewBox="0 0 160 130" aria-hidden="true">
+<g stroke="#211936" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#ffda49" d="M78 5 94 28 124 13 121 45 155 52 129 75 146 104 110 100 98 126 74 105 44 124 41 94 7 94 25 65 4 42 39 39 44 8 63 28Z"/>
+<g transform="rotate(-10 80 65)"><path stroke-width="9" d="M62 49v11m33-11v11"/><path fill="none" d="M54 73Q78 104 102 73"/></g></g></svg>
+<h1>QUICK QUIZ!</h1>
+<section id="panel"></section>
+</main>
+<script>
+const sample = `Which ocean is the largest? | Atlantic | *Pacific | Indian | Arctic
+What is the capital of Canada? | Toronto | Vancouver | Montreal | *Ottawa
+Which instrument has 88 keys in its standard modern form? | *Piano | Violin | Harp | Flute
+Which planet has the shortest day? | Earth | Venus | *Jupiter | Mars
+Who wrote Pride and Prejudice? | Mary Shelley | *Jane Austen | Virginia Woolf | Charlotte Brontë
+How many sides does a dodecagon have? | 8 | 10 | 11 | *12
+Which element has the symbol Au? | *Gold | Silver | Aluminium | Argon
+Which country is home to Machu Picchu? | Brazil | Mexico | *Peru | Chile
+What is the smallest prime number? | 0 | 1 | *2 | 3
+Which artist painted The Starry Night? | Claude Monet | *Vincent van Gogh | Pablo Picasso | Salvador Dalí`
+const $ = id => document.getElementById(id)
+const panel = $('panel')
+const key = 'ark.quickQuiz.v1'
+const starter = 'General knowledge'
+const packs = new Map([[starter,sample]])
+try {
+  for(const [name,raw] of JSON.parse(localStorage.getItem(key) || '[]')) {
+    parse(raw)
+    packs.set(name,raw)
+  }
+} catch {}
+let current = starter
+function parse(raw) {
+  const questions = []
+  raw.split(/\r?\n/).forEach((line,i)=>{
+    if(!line.trim()) return
+    const [prompt,...options] = line.split('|').map(s=>s.trim())
+    const answers = options.map(s=>s.replace(/^\*/,'').trim())
+    if(!prompt || answers.length<2 || answers.length>4 || answers.includes('') ||
+       new Set(answers.map(s=>s.toLowerCase())).size!==answers.length ||
+       options.filter(s=>s.startsWith('*')).length!==1)
+      throw Error('Line '+(i+1)+' needs a question, 2–4 different answers and one * marking the correct answer.')
+    questions.push({prompt,answers,correct:options.findIndex(s=>s.startsWith('*'))})
+  })
+  if(!questions.length) throw Error('Add at least one question.')
+  return questions
+}
+function home() {
+  document.body.className=""
+  $("notice").textContent=""
+  panel.innerHTML = `<label for="pack">Question list</label><select id="pack"></select>
+    <p id="count"></p><button class="primary" id="play">Start quiz →</button>
+    <button class="link" id="add">+ Add a list</button><button class="link" id="edit">Edit list</button>`
+  if(location.protocol!=="file:") liveMenu()
+  for(const name of packs.keys()) $('pack').add(new Option(name,name))
+  $('pack').value=current
+  $('pack').onchange=()=>{
+    current=$('pack').value
+    const n=parse(packs.get(current)).length
+    $('count').textContent=n+(n===1?' question':' questions')+' · 1 point each'
+    $('edit').hidden=current===starter
+  }
+  $('pack').onchange()
+  $('play').onclick=()=>round(parse(packs.get(current)),0,0)
+  $('add').onclick=()=>editor()
+  $('edit').onclick=()=>editor(current)
+}
+function editor(original) {
+  panel.innerHTML=`<h2>Question list</h2><label for="name">List name</label><input id="name" placeholder="Friday night trivia">
+    <label for="raw">One question per line</label>
+    <small>Separate 2–4 choices with | and put * before the correct answer.</small>
+    <textarea id="raw" rows="7" placeholder="Capital of Italy? | Milan | *Rome | Venice"></textarea>
+    <div role="alert" id="error"></div><button class="primary" id="save">Save list</button>
+    <button class="link" id="cancel">Cancel</button>`
+  $('name').value=original||''
+  $('raw').value=packs.get(original)||''
+  $('cancel').onclick=home
+  $('save').onclick=()=>{
+    const name=$('name').value.trim(), raw=$('raw').value
+    try {
+      if(!name || (name!==original && packs.has(name))) throw Error('Choose a unique list name.')
+      parse(raw)
+    } catch(e) { $('error').textContent=e.message; return }
+    if(original) packs.delete(original)
+    packs.set(name,raw)
+    current=name
+    home()
+    try { localStorage.setItem(key,JSON.stringify([...packs].slice(1))) }
+    catch { panel.append('Storage unavailable. This list will only last until you reload.') }
+  }
+}
+function round(questions,index,score) {
+  const q=questions[index]
+  if(!q) {
+    panel.innerHTML=`<h2>Quiz complete!</h2>Score · ${score} / ${questions.length}
+      <button class="primary" id="again">Play again</button><button class="link" id="home">Choose another list</button>`
+    $('again').onclick=()=>round(questions,0,0)
+    $('home').onclick=home
+    return
+  }
+  panel.innerHTML=`<div class="row"><span>Question ${index+1} of ${questions.length}</span><span>Score · ${score}</span></div>
+    <progress value="${index+1}" max="${questions.length}"></progress><h2 id="question"></h2>
+    <div id="answers"></div><div id="feedback" role="status"></div>
+    <button class="primary" id="next" hidden></button><button class="link" id="quit">Quit quiz</button>`
+  $('quit').onclick=home
+  $('question').textContent=q.prompt
+  const buttons=q.answers.map((answer,i)=>{
+    const button=document.createElement('button')
+    button.style.setProperty('--tint',['#ffc1cb','#bde6ff','#ffe492','#d9caff'][i])
+    const badge=document.createElement('b')
+    badge.textContent='ABCD'[i]
+    const label=document.createElement('span')
+    label.textContent=answer
+    button.append(badge,label)
+    $('answers').append(button)
+    button.onclick=()=>{
+      buttons.forEach(b=>b.disabled=true)
+      buttons[q.correct].className='right'
+      if(i===q.correct) score++
+      else button.className='wrong'
+      $('feedback').textContent=i===q.correct?'Correct! +1 point':'Correct answer: '+q.answers[q.correct]
+      $('next').hidden=false
+      $('next').textContent=index+1===questions.length?'See results →':'Next question →'
+      $('next').onclick=()=>round(questions,index+1,score)
+      $('next').focus()
+    }
+    return button
+  })
+}
+</script><script src="qrcode.js"></script><script>
+if(location.protocol==="file:") home()
+else {
+  const script=document.createElement("script")
+  script.src="quiz.js"
+  document.body.append(script)
+}
+</script>
+</html>

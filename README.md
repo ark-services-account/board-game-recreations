@@ -1,12 +1,13 @@
 # Board game recreations
 
-Three board games rebuilt for phones. You open a link, share a room code, and play in the browser. Bots fill empty seats. The Node servers use SQLite or in-memory rooms and render their boards with Three.js. Sign in to ARK Game Room to see friends, send invitations and keep your results.
+Three board games and a solo trivia game for phones. You open a link, share a room code, and play in the browser. Bots fill empty seats. The Node servers use SQLite or in-memory rooms and render their boards with Three.js. Sign in to ARK Game Room to see friends, send invitations and keep your results.
 
 | Game | Players | What it is | Folder |
 | --- | --- | --- | --- |
 | Flutter | 2 to 8 | A stock-market dice game. Buy and sell shares in six companies while news cards move the prices. Has a TV screen mode at `/tv/<room code>`. | [`games/slump`](games/slump) |
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
+| Quick Quiz | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quick Quiz](site/quiz.html) |
 
 ## Fan-made, not official
 

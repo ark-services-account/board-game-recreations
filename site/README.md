@@ -25,3 +25,9 @@ The installable Game Room uses a root-scoped manifest and standalone display on 
 Open your account and choose **Avatar**. Selecting a portrait replaces any uploaded photo. Photos are public to anyone with the image link. The browser crops a JPG, PNG or WebP file of up to 8 MB and sends only 128 × 128 RGB pixels. The service encodes a PNG and stores it in the existing SQLite database. Backups of that database include profile pictures.
 
 The game services resolve an account's random public portrait ID via the private listener. Keep the session digest out of player snapshots. Numeric cast IDs follow the order in `portraits.json`. Append new entries to preserve old choices. Risk maps its original commander IDs separately. Flutter uses a compact seven-column sprite sheet for standalone guests and bots. Room-specific choices in Risk and Hotel Tycoon leave the account default unchanged.
+
+## Quick Quiz
+
+Open `/quiz.html` on a host reachable by all players. Select a question list and choose **Host live quiz**. Show the lobby directly or open **Screen mode** on another display. Players scan the QR code or enter the six-digit code under **Join with a code**. A TV can also use the code to enter screen mode. Join before the first question. The host reveals each answer and advances through the scores. Each correct answer earns one point.
+
+Lists stay in the creator's browser until hosted. Enter one question per line, e.g. `Capital of Italy? | Milan | *Rome | Venice`. Live rooms run in memory on one Game Room process and expire three hours after host activity stops. Restarting the process clears rooms. Use the public or LAN address when hosting, as a QR code generated on localhost points back to the scanning device.

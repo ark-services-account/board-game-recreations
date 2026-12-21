@@ -1,3 +1,4 @@
+import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { account, identify, read } from './accounts.mjs'
@@ -27,6 +28,8 @@ const assets = new Map(
     'icon-512.png',
     'touch.png',
     'risk.svg',
+    'quiz.html',
+    'quiz.js', 'qrcode.js',
     'account.js',
     'account.css',
   ].map((file) => ['/' + file, readFileSync(new URL(file, import.meta.url))]),
@@ -48,6 +51,7 @@ export const site = createServer(async (req, res) => {
       return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
     }
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
+    if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 128 * 1024)))
     const user = identify(req)
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
