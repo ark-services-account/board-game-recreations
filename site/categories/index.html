@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07182f">
+<title>20 Categories (Town, Country) · ARK Game Room</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/categories/style.css">
+<script defer src="/account.js"></script>
+<script defer src="/qrcode.js"></script>
+<script type="module" src="/categories/play.js"></script>
+</head>
+<body>
+<a class="skip" href="#game">Skip to the game</a>
+<header class="site-header">
+  <a class="brand" href="/"><img src="/favicon.svg" alt=""><span><b>ARK</b> Game Room</span></a>
+  <div class="header-actions"><a hidden id="admin-link" href="/categories/admin">Answer bank</a><button id="rules" class="quiet">How to play</button><div id="ark-account"></div></div>
+</header>
+<main id="game" tabindex="-1">
+  <div id="notice" role="status" aria-live="polite"></div>
+  <div id="screen"><p class="panel">Connecting to Game Room…</p></div>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <header><h2 id="guide-title">How to play</h2><button class="quiet" id="close-guide">Close</button></header>
+  <p>Use the round’s letter to answer each category. You get 10 points for an answer only you found, 5 if another player has the same answer and 0 for a blank or rejected answer. The same answer can score once per player each round.</p>
+  <p>Ask for up to two private clues each round. A possible spelling correction is only a suggestion. Answers and examples appear after the round closes.</p>
+  <dl id="policies"></dl>
+</dialog>
+<footer class="site-footer"><a href="/">Back to Game Room</a><a href="/categories/credits.html">Answer sources</a></footer>
+</body>
+</html>

@@ -129,7 +129,10 @@ jobs:
           node-version: '24'
       - run: npm ci --prefix games/risk --prefer-offline --no-audit --no-fund
       - run: node --test site/*.test.mjs games/risk/*.test.mjs
-      - run: for file in games/risk/*.mjs games/risk/public/*.js; do node --check "$file"; done
+      - run: for file in games/risk/*.mjs games/risk/public/*.js site/categories/*.mjs site/categories/*.js; do node --check "$file"; done
+      - run: npm ci --prefix site --prefer-offline --no-audit --no-fund
+      - run: npx --prefix site playwright install chromium
+      - run: npm run --prefix site test:categories-browser
 
   # On push to main, images.yml already builds and pushes the exact same images; only validate Docker builds on PRs/manual runs.
   docker:

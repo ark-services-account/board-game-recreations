@@ -144,11 +144,12 @@ test('server-only results, ties, rematches, winner identity, expiry and replay',
   assert.ok(data.games.some((g) => g.winner === 'Alex, Alex'))
 })
 
-test('Game Room offers four games and a standalone app with working icons', async () => {
+test('Game Room offers five games and a standalone app with working icons', async () => {
   const base = address(site)
   const html = await (await fetch(base)).text()
-  assert.equal(html.match(/class="card"/g).length, 4)
+  assert.equal(html.match(/class="card"/g).length, 5)
   assert.ok(html.includes('href="/quiz.html"'))
+  assert.ok(html.includes('href="/categories/"'))
   assert.ok(!html.includes('island-hoteliers'))
   assert.match(html, /href="\/flutter\/"[^]*?Play Flutter/)
   assert.match(await (await fetch(base + '/account.js')).text(), /slump: 'Flutter'/)
