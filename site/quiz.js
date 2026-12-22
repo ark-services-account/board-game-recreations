@@ -65,9 +65,20 @@ function liveMenu() {
   $('actions').insertAdjacentHTML('afterbegin','<button class="primary" id="join">Join with a code</button>')
   $('play').textContent='Play solo'
   $('play').insertAdjacentHTML('afterend','<p style="font-size:14px">'+(target?'TV paired · ':'')+'<a href="/tv" target="_blank" rel="noopener">TV setup</a> · Open '+location.host+'/tv on your TV</p>')
-  $('play').insertAdjacentHTML('beforebegin','<button class="primary" id="host">Host live quiz</button>')
+  $('play').insertAdjacentHTML('beforebegin',`<label class="switch"><input type="checkbox" id="participate" checked> Play as host</label>
+    <input id="hostName" aria-label="Host nickname" placeholder="Your nickname (Host)" maxlength="24" autocomplete="nickname">
+    <button class="primary" id="host">Host &amp; play</button>`)
+  $('hostName').value=stored('quick-quiz-host-name')||''
+  $('participate').onchange=()=>{
+    $('hostName').hidden=!$('participate').checked
+    $('host').textContent=$('participate').checked?'Host & play':'Host only'
+  }
   $('join').onclick=()=>joinForm('')
-  $('host').onclick=()=>enter('host',{action:'create',questions:selectedQuestions()})
+  $('host').onclick=()=>{
+    const name=$('hostName').value.trim()
+    remember('quick-quiz-host-name',name)
+    enter('host',{action:'create',questions:selectedQuestions(),name:$('participate').checked?(name||'Host'):undefined})
+  }
 }
 
 function joinForm(code) {
@@ -115,7 +126,7 @@ function connect(room) {
   session=room
   scrollTo(0,0)
   previous=''
-  document.body.className=room.role==='player'?'live':'live screen'
+  document.body.className=room.role==='player'?'live':room.role==='host'?'live screen hosting':'live screen'
   panel.innerHTML='<p>Connecting…</p><button class="link" id="back">Back</button>'
   $('back').onclick=leave
   poll()
@@ -132,7 +143,7 @@ async function poll() {
     if(previous!==snapshot) {
       const old=previous && JSON.parse(previous)
       if(old && old.phase==='question' && state.phase==='question' && old.index===state.index && old.choice===state.choice) {
-        if(room.role!=='player') $('status').textContent=state.answered+' / '+state.players.length+' answered'
+        if(room.role!=='player') updateCount(state)
       } else draw(state)
       previous=snapshot
     }
@@ -163,11 +174,18 @@ async function act(action,state,choice) {
   if(session) poll()
 }
 
+function updateCount(s) {
+  const hint=s.name?(s.choice===null?'Pick your answer':'Locked in')+' · ':''
+  $('status').textContent=hint+s.answered+' / '+s.players.length+' answered'
+}
 function draw(s) {
   const {code,role}=session
   const host=role==='host', player=role==='player'
   const lobby=s.phase==='lobby', reveal=s.phase==='reveal', done=s.phase==='finished'
   const showQR=lobby && !player
+  const playing=!!s.name
+  panel.dataset.phase=s.phase
+  if(!previous || JSON.parse(previous).index!==s.index || JSON.parse(previous).phase!==s.phase) scrollTo(0,0)
   panel.innerHTML=`
     <div class="row"><span id="title"></span><span id="info"></span></div>
     <div class="${showQR?'lobby':''}">
@@ -182,11 +200,11 @@ function draw(s) {
     ${!player && document.fullscreenEnabled?'<button class="link" id="full">Full screen</button>':''}
     <button class="link" id="exit">${host?'End room':'Leave'}</button>`
   tvButton()
-  $('title').textContent=player?s.name:'Quick Quiz'
+  $('title').textContent=playing?s.name:'Quick Quiz'
   $('info').textContent=lobby||done?'Room '+code:'Question '+(s.index+1)+' / '+s.total
   if(showQR) {
     $('headline').textContent='Scan to join'
-    $('url').textContent=location.host+location.pathname
+    $('url').textContent=location.host+'/quiz.html'
     const qr=qrcode(0,'M')
     qr.addData(joinURL(code))
     qr.make()
@@ -196,7 +214,7 @@ function draw(s) {
   else {
     $('headline').textContent=s.prompt
     showPicture(s.picture)
-    if(host && s.picture) $('title').textContent+=' · '+s.picture
+    if(host && !playing && s.picture) $('title').textContent+=' · '+s.picture
     if(reveal) showCredit(s.picture)
     s.answers.forEach((answer,i)=>{
       const button=document.createElement('button')
@@ -206,7 +224,7 @@ function draw(s) {
       const label=document.createElement('span')
       label.textContent=answer
       button.append(badge,label)
-      button.disabled=!player || reveal || s.choice!==null
+      button.disabled=!playing || reveal || s.choice!==null
       if(i===s.choice) button.style.outline='4px solid #653ce7'
       if(i===s.correct) button.className='right'
       else if(reveal && i===s.choice) button.className='wrong'
@@ -215,8 +233,9 @@ function draw(s) {
     })
   }
   if(lobby) $('status').textContent=s.players.length+' joined'
-  else if(reveal) $('status').textContent=(player?(s.choice===s.correct?'Correct! +1 · ':'Missed it · '):'')+'Answer: '+s.answers[s.correct]
-  else if(!done) $('status').textContent=player?(s.choice===null?'Pick one answer':'Answer locked in!'):s.answered+' / '+s.players.length+' answered'
+  else if(reveal) $('status').textContent=(playing?(s.choice===s.correct?'Correct! +1 · ':'Missed it · '):'')+'Answer: '+s.answers[s.correct]
+  else if(!done && player) $('status').textContent=s.choice===null?'Pick one answer':'Answer locked in!'
+  else if(!done) updateCount(s)
   if(lobby || reveal || done) {
     for(const p of s.players) {
       const chip=document.createElement('span')
@@ -225,7 +244,7 @@ function draw(s) {
     }
   }
   if($('advance')) {
-    $('advance').disabled=!s.players.length
+    $('advance').disabled=!s.players.length || (playing && s.phase==='question' && s.choice===null)
     $('advance').textContent=lobby?'Start quiz':reveal?(s.index+1===s.total?'Final scores':'Next question'):'Reveal answer'
     $('advance').onclick=()=>act('advance',s)
   }

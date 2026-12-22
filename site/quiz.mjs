@@ -32,15 +32,20 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
   }
   if (action === 'create') {
     requireValid(rooms.size < 500, 'All rooms are busy. Try again later.')
-    requireValid(Array.isArray(questions) && questions.length && questions.length <= 480 &&
+    requireValid(Array.isArray(questions) && questions.length && questions.length <= 960 &&
       questions.every(q => validText(q?.prompt, 500) && Array.isArray(q.answers) &&
         (q.picture === undefined || (typeof q.picture === 'string' && /^P0(0[1-9]|[1-5][0-9]|60)$/.test(q.picture))) &&
         q.answers.length >= 2 && q.answers.length <= 4 && q.answers.every(a => validText(a, 250)) &&
         Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length),
-      'Use up to 480 questions, 500 characters per question and 250 per answer.')
+      'Use up to 960 questions, 500 characters per question and 250 per answer.')
     do { code = String(randomInt(100000, 1000000)) } while (rooms.has(code))
     const host = randomUUID()
-    rooms.set(code, { host, questions, players: new Map(), index: 0, phase: 'lobby', expires: Date.now() + lifetime })
+    const players = new Map()
+    if (name !== undefined) {
+      requireValid(validText(name,24), 'Enter a host nickname of up to 24 characters.')
+      players.set(host, {name:name.trim(),score:0,choice:null})
+    }
+    rooms.set(code, { host, questions, players, index: 0, phase: 'lobby', expires: Date.now() + lifetime })
     return { code, token: host }
   }
   const room = rooms.get(code)
@@ -71,6 +76,7 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
   } else if (action === 'advance') {
     requireValid(host && expected === phase && index === room.index && phase !== 'finished' && players.size)
     if (phase === 'question') {
+      requireValid(!player || player.choice !== null, 'Pick your answer before revealing.')
       for (const p of players.values()) if (p.choice === q.correct) p.score++
       room.phase = 'reveal'
     } else {
