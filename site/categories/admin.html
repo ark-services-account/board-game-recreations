@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answer bank · 20 Categories</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/categories/style.css">
+<script defer src="/account.js"></script>
+<script type="module" src="/categories/admin.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/"><img src="/favicon.svg" alt=""><span><b>ARK</b> Game Room</span></a>
+  <div class="header-actions"><a href="/categories/">20 Categories</a><div id="ark-account"></div></div>
+</header>
+<main>
+  <h1 class="admin-title">Answer bank</h1>
+  <p role="status" id="notice"></p>
+  <div id="admin" class="stack" hidden>
+    <div class="actions" aria-label="Answer bank sections">
+      <button class="quiet" data-tab="entries" aria-pressed="true">Answers</button>
+      <button class="quiet" data-tab="review" aria-pressed="false">Review queue</button>
+      <button class="quiet" data-tab="coverage" aria-pressed="false">Categories and coverage</button>
+      <button class="quiet" data-tab="transfer" aria-pressed="false">Import and export</button>
+      <button class="quiet" data-tab="audit" aria-pressed="false">Audit log</button>
+    </div>
+    <section id="entries" class="columns">
+      <div class="panel stack">
+        <form class="stack" id="search">
+          <label>Search words, aliases or ID<input name="query" type="search" maxlength="100"></label>
+          <div class="fields">
+            <label>Category<select name="category"></select></label>
+            <label>Starting letter<select name="letter"></select></label>
+          </div>
+          <div class="actions"><button>Search</button><button class="quiet" type="button" id="new">Add answer</button></div>
+        </form>
+        <div id="entries-list"></div>
+        <div class="actions"><button id="prev" class="quiet" disabled>Previous</button><button id="next" class="quiet" disabled>Next</button><small id="page"></small></div>
+      </div>
+      <div class="stack">
+        <form class="panel stack" id="entry">
+          <h2 id="edit-title">Add verified answer</h2>
+          <label>Canonical ID<input name="id" required maxlength="150" autocomplete="off"></label>
+          <label>Display name<input name="label" required maxlength="100"></label>
+          <label>Source reference<input name="source" required maxlength="600"></label>
+          <label>Description<textarea name="description" maxlength="800"></textarea></label>
+          <fieldset><legend>Categories</legend><div class="fields" id="memberships"></div></fieldset>
+          <label>Town scope<select name="scope"><option value="all">Any</option><option value="uk">United Kingdom</option><option value="world">Worldwide option only</option></select></label>
+          <label>Aliases and variants, one per line<textarea name="aliases"></textarea></label>
+          <label>Clues, one per line, starting with easy, medium or hard followed by a vertical bar<textarea name="hints" placeholder="easy | A factual clue"></textarea></label>
+          <label class="check"><input name="familiar" type="checkbox"> Commonly recognised</label>
+          <label class="check"><input name="verified" type="checkbox" required> I verified this answer and its aliases and clues against the source.</label>
+          <label class="check"><input name="enabled" type="checkbox" checked> Enabled</label>
+          <div class="actions"><button>Save answer</button><button class="quiet" type="button" id="disable" disabled>Disable answer</button></div>
+        </form>
+        <form id="merge" class="panel stack">
+          <h2>Merge duplicate entries</h2>
+          <label>Canonical ID to keep<input name="keep" required></label>
+          <label>Canonical ID to merge and disable<input name="remove" required></label>
+          <div><button class="quiet">Merge entries</button></div>
+        </form>
+      </div>
+    </section>
+    <section class="panel" id="review" hidden><h2>Review queue</h2><div id="review-rows"></div></section>
+    <section class="stack" id="coverage" hidden>
+      <div class="panel">
+        <h2>Category and letter coverage</h2>
+        <label class="check"><input type="checkbox" id="worldwide"> Include international towns and cities</label>
+        <div id="coverage-table" class="summary-table"></div>
+      </div>
+      <form class="panel stack" id="category-form">
+        <h2>Category order and rules</h2>
+        <p>Use the order number to move a category. Disable a category to remove it from new games.</p>
+        <div class="summary-table"><table><thead><tr><th>Order</th><th>ID</th><th>Label</th><th>Eligibility policy</th><th>Enabled</th></tr></thead>
+          <tbody id="category-rows"></tbody></table></div>
+        <div class="actions"><button type="button" class="quiet" id="new-category">Add category</button><button>Save categories</button></div>
+      </form>
+    </section>
+    <section class="panel stack" id="transfer" hidden>
+      <h2>Import and export</h2>
+      <p>Download a JSON copy. Import an array of documented answer records or an export’s entries, in batches of up to 500. Existing IDs are updated. Import known, checked sources only.</p>
+      <div><button class="quiet" id="export">Export answer bank</button></div>
+      <form id="import" class="stack">
+        <label>Answer file<input type="file" accept=".json,application/json" required></label>
+        <label class="check"><input type="checkbox" required> I have verified the sources and redistribution terms for this import.</label>
+        <div><button>Import records</button></div>
+      </form>
+    </section>
+    <section class="panel" id="audit" hidden><h2>Recent changes</h2><div id="audit-rows"></div></section>
+  </div>
+</main>
+</body>
+</html>

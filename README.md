@@ -1,6 +1,6 @@
 # Board game recreations
 
-Three board games and a solo trivia game for phones. You open a link, share a room code, and play in the browser. Bots fill empty seats. The Node servers use SQLite or in-memory rooms and render their boards with Three.js. Sign in to ARK Game Room to see friends, send invitations and keep your results.
+Board games, trivia and word games for phones. You open a link, share a room code, and play in the browser. Bots fill empty seats. The Node servers use SQLite or in-memory rooms and render their boards with Three.js. Sign in to ARK Game Room to see friends, send invitations and keep your results.
 
 | Game | Players | What it is | Folder |
 | --- | --- | --- | --- |
@@ -8,6 +8,7 @@ Three board games and a solo trivia game for phones. You open a link, share a ro
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
 | Quiz Master | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quiz Master](site/quiz.html) |
+| 20 Categories (Town, Country) | 1–12 | Find words for a shared letter in private rooms or solo practice. Open `/categories/`. | [20 Categories](site/categories/README.md) |
 
 ## Fan-made, not official
 
@@ -17,7 +18,7 @@ If you hold rights to a game this resembles and want something changed or remove
 
 ## Hosting under a sub-path
 
-The Game Room server serves the landing page, accounts and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Flutter), `/hotel-tycoon`.
+The Game Room server serves the landing page, accounts, Quiz Master, 20 Categories and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Flutter), `/hotel-tycoon`.
 
 ## Run Game Room and Risk
 

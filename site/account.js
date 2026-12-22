@@ -1,6 +1,7 @@
 ;(() => {
   const titles = {
     risk: 'Risk',
+    categories: '20 Categories',
     slump: 'Flutter',
     'hotel-tycoon': 'Hotel Tycoon',
     'island-hoteliers': 'Island Hoteliers',
@@ -30,14 +31,14 @@
     `<button data-action="${key}" data-target="${esc(target)}">${label}</button>`
   function link({ game, code }, text) {
     const base =
-      game === 'slump' ? '/flutter/?room=' : game === 'risk' ? '/risk/?room=' : '/' + game + '/lobby?code='
+      game === 'slump' ? '/flutter/?room=' : game === 'risk' ? '/risk/?room=' : game === 'categories' ? '/categories/?join=' : '/' + game + '/lobby?code='
     return `<a class="go" href="${base}${encodeURIComponent(code)}">${text}</a>`
   }
   const picture = (avatar) => avatar
     ? `<img class="portrait" src="/avatars/${avatar.id}?v=${avatar.revision}" alt="">` : ''
   function avatars() {
     return `<h3>Your Game Room avatar</h3>
-      <p>Choose a character to save it across all three games. Your avatar is visible to other players, spectators and anyone with its image link.</p>
+      <p>Choose a character to save it across Game Room games. Your avatar is visible to other players, spectators and anyone with its image link.</p>
       <input hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a picture">
       <div class="photo">${action('upload', 'Upload a photo')}<small>JPG, PNG or WebP · up to 8 MB</small></div>
       <div class="characters">${state.portraits.map((name, i) =>

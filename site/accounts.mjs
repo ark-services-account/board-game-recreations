@@ -8,7 +8,7 @@ import portraits from './portraits.json' with { type: 'json' }
 const derive = promisify(scrypt)
 const digest = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 30 * 86400
-const games = ['slump', 'hotel-tycoon', 'risk']
+const games = ['slump', 'hotel-tycoon', 'risk', 'categories']
 const rates = new Map()
 const fail = (status, message) => {
   throw Object.assign(Error(message), { status })

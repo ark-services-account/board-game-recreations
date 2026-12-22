@@ -1,0 +1,120 @@
+# category | existing display name | easy clue | hard clue | alias or aliases
+town|Cambridge|A university city where people go punting on the Cam.|This university city is home to the Fitzwilliam Museum.
+town|Bath|This city has Roman baths and the Royal Crescent.
+town|Bristol|The Clifton Suspension Bridge crosses the Avon Gorge in this city.
+town|Chester|This walled city is known for its two-level shopping rows and Roman amphitheatre.
+town|Durham|This city has a Norman cathedral above a bend in the River Wear.
+town|Edinburgh|Scotland’s capital city is overlooked by a castle on volcanic rock.
+town|Glasgow|The largest city in Scotland stands on the River Clyde.
+town|London|The Houses of Parliament stand beside the Thames in this city.
+town|Manchester|This city has two famous football clubs, United and City.
+town|Norwich|A city in Norfolk with a cathedral and a Norman castle.
+town|Oxford|This English university city is home to the Bodleian Library.
+town|Perth|This Scottish city stands beside the Tay.
+town|Salisbury|A cathedral city near Stonehenge.
+town|Southampton|The Titanic set sail from this city in 1912.
+town|York|This city has a famous minster and a street called the Shambles.
+town|Derry|This Northern Irish city has intact historic walls and a bridge called the Peace Bridge.||Londonderry
+town|Cardiff|The capital of Wales.||Caerdydd
+town|Swansea|A Welsh city on the bay at the head of the Gower Peninsula.||Abertawe
+town|Caernarfon|This Welsh town is known for its medieval castle.||Carnarvon
+boy|Charles|The given name of the third British monarch to bear it.
+boy|David|The first name of the natural historian Sir Attenborough.
+boy|George|The first name of the author who wrote Animal Farm under a pen name.
+boy|Harry|The given name of the young wizard whose surname is Potter.
+boy|James|This is the first name of the fictional spy whose surname is Bond.
+boy|Michael|The given name of the astronaut who remained in lunar orbit on Apollo 11.
+boy|Oliver|The given name of the Dickens character whose surname is Twist.
+boy|Peter|The first name of the boy who flies to Neverland.
+boy|Samuel|The given name of the diarist whose surname is Pepys.
+girl|Charlotte|The given name of the author of Jane Eyre.
+girl|Diana|The Roman goddess of the hunt shares this given name.
+girl|Elizabeth|The given name of the British queen whose Platinum Jubilee was celebrated in 2022.
+girl|Florence|The first name of the nurse whose surname was Nightingale.
+girl|Jane|The given name of the author of Pride and Prejudice.
+girl|Mary|The given name of the author of Frankenstein.
+girl|Rose|A flower name and the given name of a girl in the film Titanic.
+girl|Victoria|The given name of the British queen who came to the throne in 1837.
+instrument|Accordion|A player stretches and squeezes bellows while pressing buttons or keys.
+instrument|Banjo|A string instrument with a circular drum-like body, often heard in bluegrass.
+instrument|Drum|You strike its stretched skin or head to make a rhythm.
+instrument|Guitar|This common six-string instrument has frets and is held across the body.
+instrument|Harp|Its strings stretch across a large triangular frame.
+instrument|Mandolin|A small fretted instrument usually played with a plectrum and eight strings in pairs.
+instrument|Oboe|This orchestral woodwind uses a double reed and often gives the tuning note.
+instrument|Piano|On the acoustic version of this instrument, pressing a key makes a hammer strike a string.
+instrument|Recorder|A simple woodwind instrument usually played with fingers covering holes, often taught at school.
+instrument|Saxophone|It is made of metal but classified as a woodwind because it has a single reed.
+instrument|Trumpet|A widely used brass instrument with three valves and a bright tone.
+instrument|Tuba|The lowest-pitched member of the standard orchestral brass section.
+instrument|Ukulele|A small, usually four-stringed instrument associated with Hawaiʻi.
+instrument|Xylophone|This percussion instrument uses tuned wooden bars.
+flower|Bluebell|A spring flower with nodding violet bells, often carpeting British woodland.
+flower|Hibiscus|A showy flower with a long projecting column of stamens.
+flower|Orchid|Many of these flowers have a distinctive lip-shaped petal.
+flower|Poppy|The red flower associated with Remembrance Day.
+flower|Sunflower|A tall plant with a large flower head, yellow rays and edible seeds.
+flower|Tulip|A cup-shaped spring flower often associated with the Netherlands.
+fruit|Grape|This fruit grows in bunches and is used to make wine and raisins.
+fruit|Lemon|A sour yellow citrus fruit used in drinks and on pancakes.
+fruit|Mango|A tropical stone fruit with sweet orange flesh, often used in chutney and lassi.
+fruit|Nectarine|A smooth-skinned form of peach.
+fruit|Orange|A round citrus fruit which shares its name with a colour.
+fruit|Pear|An orchard fruit often narrow at the top and broad at the base.
+fruit|Watermelon|A large fruit with a green rind, usually red flesh and lots of juice.
+vegetable|Broccoli|A green vegetable with a thick stalk and clusters of tiny flower buds.
+vegetable|Courgette|A long summer squash usually cooked while its skin is still tender.
+vegetable|Kale|A leafy brassica commonly sold in curly and cavolo nero varieties.
+vegetable|Leek|The Welsh emblem that looks like a large spring onion.
+vegetable|Onion|Cutting this layered bulb often makes your eyes water.
+vegetable|Potato|The starchy tuber used to make chips and mash.
+vegetable|Spinach|A leafy green famously eaten by Popeye.
+vegetable|Turnip|Usually white inside, this round root often has a purple crown.
+occupation|Baker|A person paid to make bread and pastries.
+occupation|Dentist|A person who checks and treats your teeth and gums.
+occupation|Electrician|This tradesperson installs and repairs wiring.
+occupation|Gardener|A person who tends lawns, flowerbeds and hedges for work.
+occupation|Librarian|This person helps readers find books and look after a collection.
+occupation|Nurse|This healthcare professional cares for patients and monitors their recovery.
+occupation|Plumber|A tradesperson who fits or repairs water pipes and taps.
+occupation|Teacher|A person whose job is to help pupils learn.
+household|Kettle|Use this to boil water for a cup of tea.
+household|Microwave|This appliance heats food rapidly using electromagnetic waves.
+household|Oven|Bread and cakes are baked inside this appliance.
+household|Pillow|You rest your head on this while sleeping.
+household|Spoon|A kitchen utensil with a small bowl at one end for stirring or eating.
+household|Toaster|An appliance for browning slices of bread.
+bird|Canary|A songbird often kept in a cage, with a familiar bright yellow variety.
+bird|Kingfisher|A bird often seen diving for fish, with a sharp bill and bright blue plumage in the British species.
+bird|Nightingale|A plain brown bird known for its rich song, often heard after dark.
+bird|Owl|A bird of prey whose large forward-facing eyes help it hunt in dim light.
+bird|Penguin|A flightless seabird with flipper-like wings.
+bird|Swan|A large waterbird whose neck often forms an S shape.
+animal|Giraffe|The tallest land animal has a very long neck and patterned coat.
+animal|Elephant|A very large land mammal with a trunk.
+animal|Kangaroo|An Australian marsupial that hops on powerful back legs.
+animal|Lion|A big cat whose adult males often have a mane.
+animal|Tiger|A large striped cat native to Asia.
+aquatic|Dolphin|A toothed marine mammal often seen leaping near boats.
+aquatic|Octopus|A soft-bodied sea creature with eight arms.
+aquatic|Starfish|This seabed animal commonly has five arms radiating from its centre.
+aquatic|Trout|A fish related to salmon often found in cool streams and lakes.
+sport|Badminton|Players use rackets to hit a shuttlecock over a net.
+sport|Darts|Players throw small flights towards a numbered circular board.
+sport|Golf|Players use clubs to get a small ball into a series of holes.
+sport|Sailing|This water sport uses the wind to propel a boat.
+sport|Tennis|This racket sport uses the scoring terms love, deuce and advantage.
+car|BMW|A German car marque from Munich whose badge has blue and white quarters.
+car|Ford|The American maker behind the Model T.
+car|Lamborghini|The Italian maker of the Miura and Countach.
+car|Mini|This small-car marque is associated with the original design by Alec Issigonis.
+car|Porsche|The German sports-car marque behind the 911.
+car|Toyota|The Japanese manufacturer that makes the Prius.
+colour|Blue|The colour most associated with a clear daytime sky.
+colour|Green|The colour of most fresh grass.
+colour|Orange|This colour takes its name from a citrus fruit.
+colour|Red|The colour of a stop sign.
+colour|White|The colour of freshly fallen snow.
+instrument|Lute|A plucked instrument with a rounded back and a bent-back pegbox.
+instrument|Lyre|On this ancient string instrument, the strings stretch to a crossbar supported by two arms.
+instrument|Ney|An end-blown reed flute used especially in Middle Eastern musical traditions.

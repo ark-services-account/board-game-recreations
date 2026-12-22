@@ -1,0 +1,29 @@
+{
+  "entries": 106461,
+  "sha256": {
+    "birds.zip": "fd8b737c63498650f1325ae9a41860040b69e00da97c445d1d655d0608418169",
+    "cities.zip": "82ba11b41fefdc7e77f79fe1704388fdacf63138779d0f42acda5fddcae1eb5b",
+    "colours.html": "5961922f98ea1e713bfceb41d252ed9cc1c9431c7acf5e185044fdd9ad660185",
+    "countries.tsv": "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04",
+    "gb.zip": "18ae81a344ec69b315b78e7b3ff4ec31e6c035feb3361c4340c6db4bae0b1ab8",
+    "jobs.xlsx": "866d56eea29e14d9a4fc23f8734577c363009f1818bd91697f29b72add97a67a",
+    "mammals.csv": "0d07a7e9409712fa86c1e3afadcf4c67bf4f9e16d5693a878e11ec1bf6860493",
+    "names.xlsx": "e07f8df04e3ab664db5d72ea95aecb6bbea18d36e6c820bf6ede6d6c15cf5eeb",
+    "plants.zip": "e65f68841c249c778e560739e3eaf2a309c3f78a6e7343385385399c2e2ed6ce",
+    "rivers.geojson": "bb854a900ecbd3b408df46d5e16e3e0f974ba55993f9d8b5c26e855273c0905a",
+    "seafood.csv": "8a68f5b01a464bb1b76f57e8ca028c82c1982c223efda0e6599b7d336127efa5"
+  },
+  "sources": {
+    "birds.zip": "https://hosted-datasets.gbif.org/datasets/ioc.zip",
+    "cities.zip": "https://download.geonames.org/export/dump/cities15000.zip",
+    "colours.html": "https://www.w3.org/TR/2022/REC-css-color-3-20220118/",
+    "countries.tsv": "https://download.geonames.org/export/dump/countryInfo.txt",
+    "gb.zip": "https://download.geonames.org/export/dump/GB.zip",
+    "jobs.xlsx": "https://www.ons.gov.uk/file?uri=/methodology/classificationsandstandards/standardoccupationalclassificationsoc/standardoccupationalclassificationsocextensionproject/soc2020volume2thecodingindexexcel20260827v4.xlsx",
+    "mammals.csv": "https://zenodo.org/api/records/21654811/files/MDD_v2.5_6904species.csv/content",
+    "names.xlsx": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/birthsdeathsandmarriages/livebirths/datasets/babynamesinenglandandwalesfrom1996/1996tocurrent/babynames1996to2021.xlsx",
+    "plants.zip": "https://hosted-datasets.gbif.org/datasets/grin.zip",
+    "rivers.geojson": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_rivers_lake_centerlines.geojson",
+    "seafood.csv": "https://hfpappexternal.fda.gov/scripts/fdcc/cfc/XMLService.cfm?method=downloadxls&set=SeafoodList"
+  }
+}

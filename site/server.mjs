@@ -1,3 +1,4 @@
+import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -30,6 +31,12 @@ const assets = new Map(
     'touch.png',
     'risk.svg',
     'quiz.html',
+    'categories/index.html',
+    'categories/admin.html',
+    'categories/credits.html',
+    'categories/play.js',
+    'categories/admin.js',
+    'categories/style.css',
     'master.svg',
     ...readdirSync(new URL('./pictures/', import.meta.url)).filter(file => /^P[0-9]{3}\.(png|svg|jpg)$/.test(file)).map(file => 'pictures/' + file),
     'quiz.js', 'qrcode.js',
@@ -56,9 +63,16 @@ export const site = createServer(async (req, res) => {
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
     if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024)))
     const user = identify(req)
+    if (path === '/categories/healthz') {
+      categoriesHealthy()
+      return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
+    }
+    if (path === '/api/categories') return json(res, 200, await categoriesRequest(req, user))
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
-    const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html' : path
+    const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
+      : path === '/categories' || path === '/categories/' ? '/categories/index.html'
+      : path === '/categories/admin' ? '/categories/admin.html' : path
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
