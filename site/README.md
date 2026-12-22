@@ -26,9 +26,11 @@ Open your account and choose **Avatar**. Selecting a portrait replaces any uploa
 
 The game services resolve an account's random public portrait ID via the private listener. Keep the session digest out of player snapshots. Numeric cast IDs follow the order in `portraits.json`. Append new entries to preserve old choices. Risk maps its original commander IDs separately. Flutter uses a compact seven-column sprite sheet for standalone guests and bots. Room-specific choices in Risk and Hotel Tycoon leave the account default unchanged.
 
-## Quick Quiz
+## Quiz Master
 
-Open `/quiz.html` on a host reachable by all players. Select a question list and choose **Host live quiz**. Show the lobby directly or open **Screen mode** on another display. Players scan the QR code or enter the six-digit code under **Join with a code**. A TV can also use the code to enter screen mode. Join before the first question. Play as host is selected by default. Enter a nickname and answer before revealing, or untick it to present only. The host reveals each answer and advances through the scores. Each correct answer earns one point.
+Open `/quiz.html` and choose **Create Game** or **Join Game**. The host selects topics and settings, then chooses **Host & play**, **Host only** or **Play solo**. Guests scan the lobby QR or enter the six-digit code before play starts.
+
+Live games use a shared server clock. After a two-second countdown, players have 15, 30, 45 or 60 seconds. Correct answers earn 500 points plus up to 500 for the fraction of time remaining. Incorrect answers and timeouts earn zero. Solo mode keeps the 500-point base after the timer. Live scores update together when everyone answers, time expires or the host ends a question early. Equal scores share a rank. The leaderboard shows points gained and positions moved for eight seconds. Hosts can pause the countdown or advance immediately. Final standings stay visible until the room closes.
 
 Lists stay in the creator's browser until hosted. Enter one question per line, e.g. `Capital of Italy? | Milan | *Rome | Venice`. Live rooms run in memory on one Game Room process and expire three hours after host activity stops. Restarting the process clears rooms. Use the public or LAN address when hosting, as a QR code generated on localhost points back to the scanning device.
 
