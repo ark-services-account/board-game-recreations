@@ -53,6 +53,33 @@ main:has(#clue){margin-top:1vh}
 main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
 #credit{font-size:13px;margin:12px auto}
 @media(max-width:550px){main:has(#clue) #answers{gap:10px}main:has(#clue) #answers button{min-height:48px;padding:7px}}
+.setup main{width:min(1060px,95%);margin:20px auto}
+.setup main>svg{width:68px;height:62px;vertical-align:middle}
+.setup h1{display:inline-block;font-size:clamp(30px,5vw,52px);vertical-align:middle;margin:0 0 0 8px}
+.setup section{padding:clamp(14px,3vw,32px)}
+.top,.builder,.tabs,#topics{display:grid;gap:12px}
+.top{grid-template-columns:1fr auto;align-items:center;text-align:left;margin-bottom:22px}
+.top h2,aside h2{margin:0}
+#join{margin:0;font-size:16px;padding:10px 16px}
+.builder{grid-template-columns:1.65fr 1fr;gap:24px;text-align:left}
+.builder>*{min-width:0}
+#mix{background:#baf3da;margin-bottom:16px;padding:10px}
+.tabs{grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:14px}
+.tabs button{padding:9px 0;font-size:14px;border:0;box-shadow:none;background:#f3f1f9}
+.tabs [aria-pressed=true]{background:#633be4;color:white}
+#topics{grid-template-columns:repeat(2,minmax(0,1fr));max-height:40vh;overflow:auto;padding:3px 8px 8px 2px;gap:10px}
+#topics button{text-align:left;font-size:16px;box-shadow:0 2px #211936;padding:12px;overflow-wrap:anywhere}
+#topics small{margin:4px 0 0;font-size:12px;font-weight:600}
+#topics [aria-pressed=true]{background:#eee8ff;border-color:#653ce7;color:#4925b5}
+#topics [aria-pressed=true]::before{content:'✓ ';float:right}
+aside{background:#f5f1ff;padding:22px;border-radius:20px;align-self:start}
+#summary{color:#5630bd;font-size:15px;margin-bottom:8px}
+aside h2{font-size:30px;margin-bottom:22px}
+.switch{display:flex;align-items:center;gap:9px;margin:20px 0 4px}
+.switch input{width:22px;height:22px;accent-color:#653ce7}
+.setup #play:not(:only-child){background:white;color:#211936;font-size:17px}
+.setup button:disabled{opacity:.5}
+@media(max-width:720px){.builder{grid-template-columns:1fr;gap:8px}.top h2{font-size:23px}.tabs button{font-size:12px}#topics{max-height:28vh}#topics button{font-size:14px;padding:9px}.setup .link{padding:10px}.top{margin-bottom:12px}aside{padding:16px}}
 </style>
 <div id="notice" role="alert"></div><main>
 <svg width="146" height="116" viewBox="0 0 160 130" aria-hidden="true">
@@ -1710,36 +1737,138 @@ function parse(raw) {
   if(!questions.length) throw Error('Add at least one question.')
   return questions
 }
+// Provisional family difficulty ratings in question order, 1 easy to 3 hard.
+const ratings = [
+ '111121121123','113112223131','121113112233','122112312232','122121223132',
+ '111122322121','132132123212','123311222213','111122212223','211122123231',
+ '121122113212','312113112222','121132313121','111122112322','113112222111',
+ '321113212212','221212222321','121331213123','112131112213','221332323212',
+ '131112123312','223322321132','112231231213','321213312122','212211322123',
+ '312112212213','211221112123','121132212113','212113112123','321312231222',
+ '121122211313','332121322131','222312233131','321223132312','212111112331',
+ '111211121232','111122111232','121122333212','112112223332','212231212131'
+]
+const topics=[...presets.keys()].filter(id=>!presets.get(id).startsWith('All '))
+const library=topics.map((id,i)=>({
+  id, text:presets.get(id).replace(/^(\d+|Picture round) · /,''),
+  kind:pictureLists.has(id)?'Pictures':'Trivia',
+  questions:(pictureLists.has(id)?packs.get(id):parse(packs.get(id))).map((q,j)=>({...q,level:Number(ratings[i][j])}))
+}))
+let chosen=new Set([topics[0]]), difficulty=0, shuffle=true, tab='All', limit=0
+function pool() {
+  if(!presets.has(current)) return parse(packs.get(current))
+  return library.filter(t=>chosen.has(t.id)).flatMap(t=>t.questions).filter(q=>!difficulty || q.level===difficulty)
+}
 function selectedQuestions() {
-  return pictureLists.has(current) ? packs.get(current) : parse(packs.get(current))
+  const list=pool()
+  if(shuffle) for(let i=list.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1))
+    ;[list[i],list[j]]=[list[j],list[i]]
+  }
+  const selected=list.slice(0,limit||list.length)
+  // Keep both formats in short mixed games, even if the random sample missed one.
+  if(shuffle && selected.length>1 && selected.length<list.length) {
+    const first=Boolean(selected[0].picture)
+    if(selected.every(q=>Boolean(q.picture)===first)){
+      const other=list.find(q=>Boolean(q.picture)!==first)
+      if(other) selected[Math.floor(Math.random()*selected.length)]=other
+    }
+  }
+  return selected
 }
 function home() {
-  document.body.className=""
-  $("notice").textContent=""
-  panel.innerHTML = `<label for="pack">Question list</label><select id="pack"></select>
-    <p id="count"></p><button class="primary" id="play">Start quiz →</button>
-    <button class="link" id="add">+ Add a list</button><button class="link" id="edit">Edit list</button>`
-  if(location.protocol!=="file:") liveMenu()
-  const group=document.createElement('optgroup')
-  group.label='Family Christmas Trivia'
-  const photos=document.createElement('optgroup')
-  photos.label='Family Christmas Picture Quiz'
-  for(const [id,label] of presets) (pictureLists.has(id)?photos:group).append(new Option(label,id))
-  $('pack').append(photos,group)
-  for(const name of packs.keys()) if(!presets.has(name)) $('pack').add(new Option(name,name))
-  $('pack').value=current
-  $('pack').onchange=()=>{
-    current=$('pack').value
-    const n=selectedQuestions().length
-    $('count').textContent=(pictureLists.has(current)?'Picture Quiz · ':presets.has(current)?'Family Christmas Trivia · ':'')+n+(n===1?' question':' questions')+' · 1 point each'
-    $('edit').hidden=current===starter || presets.has(current)
+  document.body.className='setup'
+  scrollTo(0,0)
+  $('notice').textContent=''
+  panel.innerHTML=`<div class="top"><h2>Build your quiz</h2><div id="actions"></div></div>
+  <div class="builder"><div>
+    <button id="mix">Mix all trivia + pictures</button>
+    <div class="tabs" id="tabs"></div>
+    <input type="search" id="search" placeholder="Find a topic…" aria-label="Find a topic">
+    <div class="row"><button class="link" id="all">Select all</button><button class="link" id="clear">Clear</button></div>
+    <div id="topics"></div>
+    <button class="link" id="add">+ Add a list</button><button class="link" id="edit">Edit list</button>
+  </div><aside>
+    <div id="summary"></div><h2 id="count"></h2>
+    <label for="difficulty">Difficulty · estimated</label>
+    <select id="difficulty"><option value="0">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select>
+    <label for="length">Quiz length</label><select id="length"></select>
+    <label class="switch"><input type="checkbox" id="shuffle"> Shuffle questions</label>
+    <button class="primary" id="play">Play solo</button>
+  </aside></div>`
+  if(location.protocol!=='file:') liveMenu()
+  const personal=()=>[...packs.keys()].filter(id=>!presets.has(id)).map(id=>({id,text:id,kind:'My lists',questions:parse(packs.get(id))}))
+  const visible=()=> (tab==='My lists'?personal():library).filter(t=>(tab==='All'||tab===t.kind)&&t.text.toLowerCase().includes($('search').value.toLowerCase()))
+  function refresh(){
+    const own=!presets.has(current)
+    const list=pool(), n=list.length, pics=list.filter(q=>q.picture).length
+    $('summary').textContent=own?current:(n-pics)+' trivia · '+pics+' pictures available'
+    $('count').textContent=(limit?Math.min(limit,n):n)+' questions'
+    $('difficulty').disabled=own
+    $('difficulty').value=own?0:difficulty
+    $('shuffle').checked=shuffle
+    $('length').replaceChildren(new Option('All available ('+n+')',0))
+    for(const size of [10,12,20,30,50,100]) if(size<n) $('length').add(new Option(size+' questions',size))
+    if(limit>=n) limit=0
+    $('length').value=limit
+    $('edit').hidden=!own||current===starter
+    for(const id of ['host','play']) if($(id)) $(id).disabled=!n
+    for(const button of $('topics').children) button.setAttribute('aria-pressed',own?button.topic===current:chosen.has(button.topic))
   }
-  $('pack').onchange()
-  $('play').onclick=()=>round(selectedQuestions(),0,0)
+  function render(){
+    $('topics').replaceChildren()
+    $('all').hidden=tab==='My lists'
+    for(const b of $('tabs').children) b.setAttribute('aria-pressed',b.textContent===tab)
+    for(const t of visible()){
+      const b=document.createElement('button')
+      b.topic=t.id
+      b.textContent=t.text
+      const meta=document.createElement('small')
+      meta.textContent=t.kind+' · '+t.questions.filter(q=>!difficulty||!q.level||q.level===difficulty).length
+      b.append(meta)
+      b.onclick=()=>{
+        if(t.kind==='My lists') current=t.id
+        else {
+          if(!presets.has(current)) chosen.clear()
+          current=topics[0]
+          if(chosen.has(t.id)) chosen.delete(t.id)
+          else chosen.add(t.id)
+        }
+        refresh()
+      }
+      $('topics').append(b)
+    }
+    if(!$('topics').children.length) $('topics').textContent='No matching topics'
+    refresh()
+  }
+  for(const name of ['All','Trivia','Pictures','My lists']){
+    const b=document.createElement('button')
+    b.textContent=name
+    b.onclick=()=>{tab=name;$('search').value='';render()}
+    $('tabs').append(b)
+  }
+  $('mix').onclick=()=>{
+    current=topics[0]
+    chosen=new Set(topics)
+    shuffle=true
+    tab='All'
+    $('search').value=''
+    render()
+  }
+  $('all').onclick=()=>{current=topics[0];for(const t of visible()) chosen.add(t.id);refresh()}
+  $('clear').onclick=()=>{current=topics[0];chosen.clear();refresh()}
+  $('search').oninput=render
+  $('difficulty').onchange=()=>{difficulty=Number($('difficulty').value);render()}
+  $('length').onchange=()=>{limit=Number($('length').value);refresh()}
+  $('shuffle').onchange=()=>{shuffle=$('shuffle').checked}
+  $('play').onclick=()=>{document.body.className='';round(selectedQuestions(),0,0);scrollTo(0,0)}
   $('add').onclick=()=>editor()
   $('edit').onclick=()=>editor(current)
+  render()
 }
 function editor(original) {
+  document.body.className='live'
+  scrollTo(0,0)
   panel.innerHTML=`<h2>Question list</h2><label for="name">List name</label><input id="name" placeholder="Friday night trivia">
     <label for="raw">One question per line</label>
     <small>Separate 2–4 choices with | and put * before the correct answer.</small>
@@ -1757,6 +1886,7 @@ function editor(original) {
     } catch(e) { $('error').textContent=e.message; return }
     if(original) packs.delete(original)
     packs.set(name,raw)
+    tab="My lists"
     current=name
     home()
     try { localStorage.setItem(key,JSON.stringify([...packs].filter(([id])=>id!==starter && !presets.has(id)))) }
@@ -1764,11 +1894,12 @@ function editor(original) {
   }
 }
 function round(questions,index,score) {
+  scrollTo(0,0)
   const q=questions[index]
   if(!q) {
     panel.innerHTML=`<h2>Quiz complete!</h2>Score · ${score} / ${questions.length}
       <button class="primary" id="again">Play again</button><button class="link" id="home">Choose another list</button>`
-    $('again').onclick=()=>round(questions,0,0)
+    $('again').onclick=()=>round(selectedQuestions(),0,0)
     $('home').onclick=home
     return
   }

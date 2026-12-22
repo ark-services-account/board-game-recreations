@@ -72,3 +72,16 @@ test('picture rounds use local assets and only send an approved clue during play
   assert.equal(state.correct,undefined)
   quiz({...host,action:'close'})
 })
+
+test('only the host can send a room to an open, paired display', () => {
+  const display = 'a'.repeat(36)
+  const host = quiz({action:'create',questions:[{prompt:'Colour?',answers:['Red','Blue'],correct:0}]})
+  const send = {action:'send', ...host, display}
+  assert.throws(()=>quiz(send))
+  assert.deepEqual(quiz({action:'display',display}),{})
+  assert.throws(()=>quiz({...send,token:'wrong'}))
+  quiz(send)
+  assert.deepEqual(quiz({action:'display',display}),{code:host.code})
+  assert.deepEqual(quiz({action:'display',display}),{})
+  quiz({...host,action:'close'})
+})

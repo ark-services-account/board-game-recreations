@@ -31,3 +31,7 @@ The game services resolve an account's random public portrait ID via the private
 Open `/quiz.html` on a host reachable by all players. Select a question list and choose **Host live quiz**. Show the lobby directly or open **Screen mode** on another display. Players scan the QR code or enter the six-digit code under **Join with a code**. A TV can also use the code to enter screen mode. Join before the first question. The host reveals each answer and advances through the scores. Each correct answer earns one point.
 
 Lists stay in the creator's browser until hosted. Enter one question per line, e.g. `Capital of Italy? | Milan | *Rome | Venice`. Live rooms run in memory on one Game Room process and expire three hours after host activity stops. Restarting the process clears rooms. Use the public or LAN address when hosting, as a QR code generated on localhost points back to the scanning device.
+
+Select several topic cards or use **Mix all trivia + pictures**. Difficulty ratings are provisional estimates for the built-in rounds. Personal lists use all levels. The host shuffles once before creating a room so every player sees the same order. Short shuffled games include both formats when available.
+
+For a separate display, bookmark `/tv` in the TV browser. Scan its pairing QR with the host phone, then create a room in that browser and press **Send to TV**. The paired page must be open. The TV returns to standby when the host ends the room. Use **Reset pairing** on the TV to forget previous hosts.

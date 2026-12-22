@@ -1,8 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto'
 
 const rooms = new Map()
+const displays = new Map()
 const lifetime = 3 * 60 * 60 * 1000
 setInterval(() => {
+  for (const [id, tv] of displays) if (tv.seen < Date.now()-30000) displays.delete(id)
   for (const [code, room] of rooms) if (room.expires < Date.now()) rooms.delete(code)
 }, 60000).unref()
 
@@ -14,15 +16,28 @@ function validText(value, length) {
   return typeof value === 'string' && value.trim() && value.length <= length
 }
 
-export function quiz({ action, code, token, questions, name, index, choice, expected }) {
+export function quiz({ action, code, token, questions, name, index, choice, expected, display }) {
+  if (action === 'display' || action === 'send') {
+    requireValid(typeof display === 'string' && /^[a-f0-9-]{36}$/.test(display))
+    const tv = displays.get(display)
+    if (action === 'display') {
+      requireValid(tv || displays.size < 1000, 'Too many displays.')
+      displays.set(display, {seen:Date.now()})
+      return tv?.room && rooms.get(tv.code) === tv.room ? {code:tv.code} : {}
+    }
+    requireValid(rooms.has(code) && rooms.get(code).host === token)
+    requireValid(tv && tv.seen > Date.now()-6000, 'Open the paired TV page at /tv and try again.')
+    displays.set(display, {seen:tv.seen, code, room:rooms.get(code)})
+    return {}
+  }
   if (action === 'create') {
     requireValid(rooms.size < 500, 'All rooms are busy. Try again later.')
-    requireValid(Array.isArray(questions) && questions.length && questions.length <= 420 &&
+    requireValid(Array.isArray(questions) && questions.length && questions.length <= 480 &&
       questions.every(q => validText(q?.prompt, 500) && Array.isArray(q.answers) &&
         (q.picture === undefined || (typeof q.picture === 'string' && /^P0(0[1-9]|[1-5][0-9]|60)$/.test(q.picture))) &&
         q.answers.length >= 2 && q.answers.length <= 4 && q.answers.every(a => validText(a, 250)) &&
         Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length),
-      'Use up to 420 questions, 500 characters per question and 250 per answer.')
+      'Use up to 480 questions, 500 characters per question and 250 per answer.')
     do { code = String(randomInt(100000, 1000000)) } while (rooms.has(code))
     const host = randomUUID()
     rooms.set(code, { host, questions, players: new Map(), index: 0, phase: 'lobby', expires: Date.now() + lifetime })

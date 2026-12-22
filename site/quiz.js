@@ -1,5 +1,5 @@
 const params = new URLSearchParams(location.search)
-const joinURL = code => location.origin + location.pathname + '?join=' + code
+const joinURL = code => location.origin + '/quiz.html?join=' + code
 let session, timer, previous, busy = false
 
 async function request(data) {
@@ -11,9 +11,60 @@ async function request(data) {
   return result
 }
 
+// Only a host with the private pairing link can send a room to this display.
+const tvMode=location.pathname==='/tv'
+let displayKey
+function stored(key) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+function remember(key,value) {
+  try { localStorage.setItem(key,value) } catch {}
+}
+let target=stored('quick-quiz-target')
+if(/^#pair=[a-f0-9-]{36}$/.test(location.hash)){
+  target=location.hash.slice(6)
+  remember('quick-quiz-target',target)
+  history.replaceState(null,'',location.pathname+location.search)
+}
+function standby(){
+  document.body.className='live screen'
+  displayKey=stored('quick-quiz-tv')||Array.from(crypto.getRandomValues(new Uint8Array(18)),n=>n.toString(16).padStart(2,'0')).join('')
+  remember('quick-quiz-tv',displayKey)
+  panel.innerHTML=`<div class="lobby"><div id="qr"></div><div>
+    <h2>Pair your quiz host</h2><p>Scan with the host phone once. Then choose Send to TV in your live room.</p>
+    <p>Already paired? Leave this page open.</p>
+    <button class="link" id="reset">Reset pairing</button></div></div>`
+  const qr=qrcode(0,'M')
+  qr.addData(location.origin+'/quiz.html#pair='+displayKey)
+  qr.make()
+  $('qr').innerHTML=qr.createSvgTag({scalable:true})
+  $('reset').onclick=()=>{remember('quick-quiz-tv','');location.reload()}
+  waitForHost()
+}
+async function waitForHost(){
+  try {
+    const result=await request({action:'display',display:displayKey})
+    $('notice').textContent=''
+    if(result.code) return connect({role:'screen',code:result.code})
+  } catch { $('notice').textContent='Reconnecting to Game Room…' }
+  timer=setTimeout(waitForHost,1800)
+}
+function tvButton(){
+  const button=$('send')
+  if(!button) return
+  button.onclick=async()=>{
+    if(!target) return alert('Open '+location.host+'/tv in the TV browser and scan its QR code with your phone. Then host from the paired browser.')
+    try {
+      await request({...session,action:'send',display:target})
+      button.textContent='Sent to TV ✓'
+    } catch(e) { $('notice').textContent=e.message }
+  }
+}
+
 function liveMenu() {
-  panel.insertAdjacentHTML('afterbegin','<button class="primary" id="join">Join with a code</button>')
+  $('actions').insertAdjacentHTML('afterbegin','<button class="primary" id="join">Join with a code</button>')
   $('play').textContent='Play solo'
+  $('play').insertAdjacentHTML('afterend','<p style="font-size:14px">'+(target?'TV paired · ':'')+'<a href="/tv" target="_blank" rel="noopener">TV setup</a> · Open '+location.host+'/tv on your TV</p>')
   $('play').insertAdjacentHTML('beforebegin','<button class="primary" id="host">Host live quiz</button>')
   $('join').onclick=()=>joinForm('')
   $('host').onclick=()=>enter('host',{action:'create',questions:selectedQuestions()})
@@ -54,6 +105,7 @@ async function enter(role,data) {
 function leave() {
   clearTimeout(timer)
   session=null
+  if(tvMode) return standby()
   history.replaceState(null,'',location.pathname)
   home()
 }
@@ -61,6 +113,7 @@ function leave() {
 function connect(room) {
   $('notice').textContent=''
   session=room
+  scrollTo(0,0)
   previous=''
   document.body.className=room.role==='player'?'live':'live screen'
   panel.innerHTML='<p>Connecting…</p><button class="link" id="back">Back</button>'
@@ -125,9 +178,10 @@ function draw(s) {
     <div class="roster" id="roster"></div>
     ${host && !done?'<button class="primary" id="advance"></button>':''}
     </div></div>
-    ${host?'<a class="link" target="_blank" rel="noopener" href="?screen='+code+'">Open screen mode ↗</a>':''}
+    ${host?'<button id="send" class="link">Send to TV</button><a class="link" target="_blank" rel="noopener" href="?screen='+code+'">Open screen mode ↗</a>':''}
     ${!player && document.fullscreenEnabled?'<button class="link" id="full">Full screen</button>':''}
     <button class="link" id="exit">${host?'End room':'Leave'}</button>`
+  tvButton()
   $('title').textContent=player?s.name:'Quick Quiz'
   $('info').textContent=lobby||done?'Room '+code:'Question '+(s.index+1)+' / '+s.total
   if(showQR) {
@@ -176,6 +230,7 @@ function draw(s) {
     $('advance').onclick=()=>act('advance',s)
   }
   if($('full')) $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+  if(tvMode) $('exit').hidden=true
   $('exit').onclick=()=>{
     if(!host) leave()
     else if(confirm('Close this room for everyone?')) act('close',s)
@@ -183,7 +238,8 @@ function draw(s) {
 }
 
 const role=['host','player','screen'].find(r=>params.has(r))
-if(role) {
+if(tvMode) standby()
+else if(role) {
   const code=params.get(role)
   let token
   try { token=sessionStorage.getItem('quiz-'+role+code) } catch {}

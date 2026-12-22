@@ -57,7 +57,7 @@ export const site = createServer(async (req, res) => {
     const user = identify(req)
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
-    const key = path === '/' ? '/index.html' : path
+    const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html' : path
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
