@@ -55,6 +55,605 @@ progress{width:100%;accent-color:#653ce7;margin:14px 0}
 <h1>QUICK QUIZ!</h1>
 <section id="panel"></section>
 </main>
+<script type="application/json" id="christmas">
+[
+  [
+    "01 · General Knowledge",
+    [
+      "How many days are there in a leap year? | *366 | 364 | 367 | 365",
+      "What colour do you get by mixing red and yellow paint? | Pink | Purple | *Orange | Green",
+      "How many sides does a hexagon have? | Five | Seven | *Six | Eight",
+      "Which direction is opposite to north? | West | *South | North-east | East",
+      "What is the main ingredient in ordinary glass? | Clay | *Sand | Wool | Wood",
+      "How many minutes are in two hours? | *120 | 90 | 150 | 100",
+      "What colour are traditional London taxis? | Red | Blue | White | *Black",
+      "What shape is a standard stop sign? | Circle | Rectangle | *Octagon | Triangle",
+      "Which of these is a renewable energy source? | *Sunlight | Coal | Diesel | Petrol",
+      "What does a thermometer measure? | Speed | *Temperature | Distance | Weight",
+      "How many letters are in the English alphabet? | 27 | 24 | 25 | *26",
+      "Which metal is represented by the symbol Au? | Copper | Iron | Silver | *Gold"
+    ]
+  ],
+  [
+    "02 · United Kingdom",
+    [
+      "What is the capital city of Scotland? | Inverness | Glasgow | *Edinburgh | Aberdeen",
+      "Which river flows through central London? | Severn | Trent | *Thames | Mersey",
+      "In which county is Stonehenge? | Norfolk | Kent | Devon | *Wiltshire",
+      "What is the capital city of Wales? | Newport | Wrexham | Swansea | *Cardiff",
+      "Which of these is on the British flag? | A crown | *A cross | A star | A lion",
+      "Which city is famous for its Roman Baths? | *Bath | Cambridge | York | Oxford",
+      "What is the highest mountain in the UK? | *Ben Nevis | Helvellyn | Scafell Pike | Snowdon",
+      "Which British city was home to the Beatles? | Leeds | *Liverpool | Bristol | Manchester",
+      "Which English county is home to the White Cliffs of Dover? | Hampshire | Berkshire | Surrey | *Kent",
+      "Which country shares the island of Great Britain with England and Wales? | Ireland | France | *Scotland | Northern Ireland",
+      "Which city is home to the Clifton Suspension Bridge? | *Bristol | Bradford | Birmingham | Brighton",
+      "What is the name of the famous bell in the clock tower at Westminster? | Old Tom | *Big Ben | Little John | Great George"
+    ]
+  ],
+  [
+    "03 · World Geography",
+    [
+      "What is the capital of France? | Madrid | *Paris | Rome | Berlin",
+      "Which is the largest ocean on Earth? | Indian Ocean | Arctic Ocean | Atlantic Ocean | *Pacific Ocean",
+      "Which country has the city of Sydney? | South Africa | Canada | New Zealand | *Australia",
+      "On which continent is Brazil? | *South America | Asia | North America | Africa",
+      "Which country is shaped like a boot on a map? | *Italy | Spain | Portugal | Greece",
+      "What is the capital of Canada? | Toronto | Montreal | *Ottawa | Vancouver",
+      "Which country contains the city of Barcelona? | France | *Spain | Italy | Portugal",
+      "Which continent is the Sahara Desert mainly in? | Australia | Asia | *Africa | Europe",
+      "Which country is home to Mount Fuji? | China | *Japan | Thailand | South Korea",
+      "What is the capital of Germany? | Hamburg | Munich | Frankfurt | *Berlin",
+      "Which ocean lies between Africa and Australia? | *Indian Ocean | Pacific Ocean | Arctic Ocean | Atlantic Ocean",
+      "Which is the smallest continent by land area? | Europe | Antarctica | *Australia | Africa"
+    ]
+  ],
+  [
+    "04 · History",
+    [
+      "Who was the first person to walk on the Moon? | *Neil Armstrong | Yuri Gagarin | Tim Peake | Buzz Aldrin",
+      "In which year did the Second World War end? | 1918 | 1950 | 1939 | *1945",
+      "Which Roman ruler says 'Et tu, Brute?' in a famous Shakespeare play? | Augustus | Hadrian | Nero | *Julius Caesar",
+      "Which ancient civilisation built the Great Pyramid of Giza? | Vikings | Romans | *Ancient Egyptians | Ancient Greeks",
+      "Which famous ship sank on its maiden voyage in 1912? | Mayflower | *Titanic | Lusitania | Queen Mary",
+      "Who was the British prime minister for most of the Second World War? | Clement Attlee | Neville Chamberlain | *Winston Churchill | Harold Wilson",
+      "In which year was Magna Carta first issued? | *1215 | 1066 | 1492 | 1666",
+      "Which city suffered the Great Fire of 1666? | Edinburgh | *London | Manchester | York",
+      "Who was the first president of the United States? | *George Washington | Thomas Jefferson | Abraham Lincoln | John Adams",
+      "Which ancient people are famous for their longships? | Mongols | Ottomans | *Vikings | Aztecs",
+      "In which year did the Battle of Hastings take place? | 1492 | *1066 | 1805 | 1215",
+      "Which wall was built across northern England by the Romans? | Great Wall | Berlin Wall | Offa's Wall | *Hadrian's Wall"
+    ]
+  ],
+  [
+    "05 · Sport",
+    [
+      "How many players are on the pitch for one standard football team at kick-off? | 10 | *11 | 12 | 9",
+      "In which sport would you use a shuttlecock? | *Badminton | Squash | Tennis | Cricket",
+      "How many rings are on the Olympic flag? | Four | Six | *Five | Seven",
+      "Which sport is played at Wimbledon? | Golf | Cricket | Rugby | *Tennis",
+      "In which sport might you score a try? | *Rugby | Basketball | Tennis | Hockey",
+      "Which sport uses a puck? | Volleyball | Baseball | Cricket | *Ice hockey",
+      "What is the name for a score of zero in tennis? | Nil | Blank | Duck | *Love",
+      "Which sport takes place at the Tour de France? | *Cycling | Running | Sailing | Swimming",
+      "How many points is a basketball free throw worth? | Four | Three | *One | Two",
+      "In which sport do players hit a ball towards a hole? | Baseball | Snooker | *Golf | Tennis",
+      "How many players are on each netball team on court? | Six | *Seven | Five | Eight",
+      "Which sport uses a pommel horse? | Athletics | *Gymnastics | Equestrian | Cycling"
+    ]
+  ],
+  [
+    "06 · Football",
+    [
+      "Which country won the men's FIFA World Cup in 1966? | *England | Germany | Brazil | France",
+      "What colour card means a player is sent off? | *Red | Yellow | Green | Blue",
+      "Which position normally wears gloves in football? | Striker | *Goalkeeper | Midfielder | Centre-back",
+      "How long is a standard adult football match, excluding stoppage time? | 120 minutes | 80 minutes | *90 minutes | 60 minutes",
+      "Which club plays its home games at Anfield? | Everton | *Liverpool | Chelsea | Arsenal",
+      "Which club is known as the Red Devils? | Manchester City | Newcastle United | Tottenham Hotspur | *Manchester United",
+      "Which country is Lionel Messi from? | Portugal | Spain | Brazil | *Argentina",
+      "Which country is Cristiano Ronaldo from? | France | Italy | *Portugal | Argentina",
+      "Which team plays home matches at Emirates Stadium? | Chelsea | Leeds United | *Arsenal | West Ham United",
+      "What is scoring three goals in one match called? | A double | *A hat-trick | A clean sheet | A volley",
+      "How often is the men's FIFA World Cup normally held? | Every two years | Every five years | Every three years | *Every four years",
+      "Which sport's governing body is FIFA? | *Football | Rugby | Tennis | Basketball"
+    ]
+  ],
+  [
+    "07 · Motorsport",
+    [
+      "What colour flag signals the end of a Formula 1 race? | Solid red | *Chequered black and white | Solid yellow | Solid blue",
+      "Which country is home to the Monaco Grand Prix? | France | *Monaco | Spain | Italy",
+      "Which famous British driver won his first F1 championship in 2008? | Jenson Button | David Coulthard | *Lewis Hamilton | George Russell",
+      "What does a pit stop normally involve? | Awarding the trophy | Changing the circuit | *Servicing the racing car | Starting the race",
+      "Which racing series features the Indianapolis 500? | *IndyCar | Formula E | World Rally Championship | MotoGP",
+      "Which circuit hosts the British Formula 1 Grand Prix? | Goodwood | *Silverstone | Brands Hatch | Donington Park",
+      "Which type of vehicle races in MotoGP? | Boats | Trucks | Go-karts | *Motorcycles",
+      "In motorsport, what is pole position? | A penalty point | The fastest pit stop | Last place in the race | *First place on the starting grid",
+      "Which motorsport is associated with stages on varied surfaces? | *Rallying | Darts | Snooker | Rowing",
+      "What is the usual purpose of a safety car? | Repair damaged tyres | Refuel all the cars | *Slow and control the race field | Lead the winner's parade only",
+      "Which company is famous for its red Formula 1 team and prancing horse logo? | *Ferrari | Williams | Mercedes | McLaren",
+      "How many wheels does a standard Formula 1 car have? | Three | Five | Six | *Four"
+    ]
+  ],
+  [
+    "08 · Cars and Motoring",
+    [
+      "Which company makes the Mustang sports car? | Toyota | Chevrolet | Honda | *Ford",
+      "Which car manufacturer uses four interlocking rings as its logo? | BMW | Volvo | *Audi | Volkswagen",
+      "What does ABS help prevent under heavy braking? | The engine overheating | *Wheels locking | Windows fogging | Tyres losing air",
+      "Which car manufacturer is famous for the 911? | Ferrari | Bentley | *Porsche | Jaguar",
+      "What fuel powers a fully electric car? | Kerosene | *Electricity | Petrol | Diesel",
+      "Which side of the road do people drive on in the UK? | The middle | Either side | *Left | Right",
+      "Which German brand makes the Golf? | *Volkswagen | Porsche | Mercedes-Benz | Audi",
+      "What is used to check the level of engine oil in many cars? | Speedometer | Radiator | Aerial | *Dipstick",
+      "What does an odometer measure? | Engine temperature | Fuel pressure | Wind speed | *Distance travelled",
+      "Which country did Toyota originate in? | *Japan | USA | South Korea | Germany",
+      "What is the main purpose of a seatbelt? | *To restrain occupants | To improve steering | To charge the battery | To cool the engine",
+      "Which British brand is famous for the Phantom luxury car? | Vauxhall | *Rolls-Royce | Mini | Lotus"
+    ]
+  ],
+  [
+    "09 · Animals",
+    [
+      "What is the largest living land animal? | *African elephant | Rhinoceros | Hippopotamus | Giraffe",
+      "What is a baby sheep called? | Foal | Kid | *Lamb | Calf",
+      "How many legs does a spider have? | Ten | Twelve | Six | *Eight",
+      "Which animal is famous for its black and white stripes? | *Zebra | Leopard | Giraffe | Camel",
+      "What is a group of lions called? | A herd | A school | A flock | *A pride",
+      "Which animal is famous for changing colour and having a long, sticky tongue? | Tortoise | Crocodile | *Chameleon | Alligator",
+      "Which mammal can fly using its own wings? | Ostrich | *Bat | Flying squirrel | Penguin",
+      "Which animal is the tallest living land animal? | *Giraffe | Moose | Ostrich | Elephant",
+      "What kind of animal is a dolphin? | Fish | Reptile | *Mammal | Amphibian",
+      "Which animal builds dams in rivers? | Rabbit | Otter | Badger | *Beaver",
+      "What is a young horse called? | Chick | *Foal | Calf | Cub",
+      "How many legs does an insect have? | Ten | *Six | Eight | Four"
+    ]
+  ],
+  [
+    "10 · Science",
+    [
+      "What is the chemical symbol for oxygen? | *O | Og | Om | Ox",
+      "At standard atmospheric pressure, at what temperature does water freeze? | *0°C | 10°C | 32°C | 100°C",
+      "Which force pulls objects towards Earth's surface? | Electricity | Magnetism | *Gravity | Friction",
+      "What is water's chemical formula? | O2 | *H2O | NaCl | CO2",
+      "What gas do plants mainly absorb from the air during photosynthesis? | Helium | *Carbon dioxide | Hydrogen | Oxygen",
+      "What is a material called if it lets most visible light pass through? | Magnetic | Opaque | *Transparent | Elastic",
+      "Which of these is an example of a liquid at room temperature? | Ice | Oxygen | Iron | *Water",
+      "What is the hardest naturally occurring mineral on the Mohs scale? | *Diamond | Quartz | Gold | Chalk",
+      "Which gas makes up most of Earth's atmosphere? | Helium | Oxygen | Carbon dioxide | *Nitrogen",
+      "What is the name for the change from liquid to gas at the surface of a liquid? | Freezing | Condensation | *Evaporation | Melting",
+      "What does a magnet attract most strongly from these options? | Glass | *Iron | Plastic | Wood",
+      "Which instrument can magnify tiny objects such as cells? | Barometer | Stethoscope | Telescope | *Microscope"
+    ]
+  ],
+  [
+    "11 · Space",
+    [
+      "Which planet is known as the Red Planet? | Jupiter | *Mars | Venus | Mercury",
+      "Which planet is closest to the Sun? | *Mercury | Earth | Venus | Mars",
+      "Which planet is famous for its spectacular rings? | Venus | Mars | Neptune | *Saturn",
+      "What is Earth's natural satellite called? | The Sun | Polaris | Mars | *The Moon",
+      "Which planet is the largest in our solar system? | Earth | *Jupiter | Neptune | Saturn",
+      "What is the name of our galaxy? | *Milky Way | Andromeda | Whirlpool | Sombrero",
+      "What is the Sun? | A comet | A planet | *A star | A moon",
+      "Approximately how long does Earth take to orbit the Sun? | One month | One day | Ten years | *One year",
+      "Which planet is the hottest on average in our solar system? | Jupiter | Mars | *Venus | Mercury",
+      "What causes day and night on Earth? | Earth changing size | *Earth rotating | The Sun orbiting Earth | The Moon blocking the Sun",
+      "What is a person who travels into space commonly called? | *Astronaut | Astronomer | Geologist | Meteorologist",
+      "How many planets orbit the Sun in our solar system? | Nine | Seven | *Eight | Ten"
+    ]
+  ],
+  [
+    "12 · Nature and Environment",
+    [
+      "What process do plants use to make sugar using sunlight? | Digestion | *Photosynthesis | Evaporation | Pollination",
+      "What are bees best known for producing? | Wax crayons | Milk | *Honey | Silk",
+      "Which tree produces acorns? | Birch | Pine | Willow | *Oak",
+      "Which part of a plant usually absorbs water from the soil? | Seeds | Flowers | Petals | *Roots",
+      "What season comes immediately after spring in the UK? | *Summer | Autumn | Spring | Winter",
+      "What is a forest dominated by trees that lose their leaves seasonally called? | Grassland | Desert | *Deciduous forest | Tundra",
+      "Which of these can be recycled into new glass containers? | Cotton shirts | Food scraps | *Glass bottles | Cardboard boxes",
+      "What is the name for a young frog before it develops legs? | Hatchling bird | Larva fly | Pupa | *Tadpole",
+      "Which tree is closely associated with syrup production in Canada? | *Maple | Pine | Birch | Oak",
+      "Which natural feature is a large moving mass of ice? | Volcano | *Glacier | Canyon | Lagoon",
+      "Which bird is famous for standing on one leg in shallow water and often being pink? | *Flamingo | Owl | Eagle | Puffin",
+      "What part of a flower often attracts pollinators with its bright colour? | Stem | *Petals | Soil | Roots"
+    ]
+  ],
+  [
+    "13 · Food and Drink",
+    [
+      "Which country is traditionally associated with pizza? | Spain | France | Greece | *Italy",
+      "What is the main ingredient in guacamole? | Cucumber | Spinach | *Avocado | Tomato",
+      "Which fruit is traditionally used to make cider? | Grapes | Bananas | Oranges | *Apples",
+      "What type of food is cheddar? | *Cheese | Meat | Pasta | Bread",
+      "Which nut is used to make traditional marzipan? | Walnut | *Almond | Cashew | Peanut",
+      "Which country is sushi associated with? | *Japan | Italy | India | Mexico",
+      "What is the main ingredient in traditional hummus? | Rice | *Chickpeas | Potatoes | Lentils",
+      "What is a dried grape commonly called? | Fig | Date | *Raisin | Prune",
+      "Which spice gives many curries a bright yellow colour? | Nutmeg | *Turmeric | Cinnamon | Paprika",
+      "What type of fruit is a Granny Smith? | *Apple | Peach | Pear | Orange",
+      "Which vegetable is the main ingredient in traditional chips? | Turnip | Carrot | *Potato | Onion",
+      "Which drink is made by infusing tea leaves in water? | Lemonade | Coffee | Hot chocolate | *Tea"
+    ]
+  ],
+  [
+    "14 · Christmas",
+    [
+      "Which date is Christmas Day? | 31 December | 24 December | *25 December | 26 December",
+      "What is traditionally left out for Father Christmas in many UK homes? | A bowl of porridge | A sandwich | A birthday cake | *A mince pie",
+      "Which reindeer is famous for a red nose? | Comet | *Rudolph | Dancer | Dasher",
+      "What is the day after Christmas Day called in the UK? | New Year's Day | Twelfth Night | *Boxing Day | Christmas Eve",
+      "In the Nativity story, where was Jesus born? | Jerusalem | *Bethlehem | Rome | Nazareth",
+      "Which plant is traditionally hung up for people to kiss underneath? | Fern | *Mistletoe | Ivy | Daffodil",
+      "What colour are the berries on most traditional holly decorations? | *Red | Purple | Blue | Black",
+      "Which character tries to steal Christmas in a Dr. Seuss story? | *The Grinch | Peter Pan | Scrooge | Paddington",
+      "What is traditionally pulled with a small bang at a British Christmas dinner? | Party hat | Paper lantern | Birthday balloon | *Christmas cracker",
+      "Which ballet features the Sugar Plum Fairy? | Swan Lake | Giselle | Sleeping Beauty | *The Nutcracker",
+      "Which of these is a traditional Christmas dessert in the UK? | *Christmas pudding | Lemon sorbet | Pancakes | Eton mess",
+      "Which gift in 'The Twelve Days of Christmas' is in a pear tree? | A swan | A turtle dove | *A partridge | A goose"
+    ]
+  ],
+  [
+    "15 · Films",
+    [
+      "What kind of animal is Simba in The Lion King? | *Lion | Tiger | Cheetah | Leopard",
+      "What is the name of the wizarding school in the Harry Potter films? | Neverland | Narnia | Rivendell | *Hogwarts",
+      "Which actor plays Kevin in the original Home Alone film? | Tom Holland | *Macaulay Culkin | Daniel Radcliffe | Elijah Wood",
+      "Which film features a snowman named Olaf? | *Frozen | Moana | Tangled | Encanto",
+      "What is Woody in Toy Story? | A robot | *A cowboy doll | A teddy bear | A dinosaur",
+      "Which film features a shark terrorising a seaside town? | Jurassic Park | King Kong | *Jaws | Finding Nemo",
+      "Which film series features characters called Luke Skywalker and Darth Vader? | The Matrix | Indiana Jones | Star Trek | *Star Wars",
+      "Which fictional explorer often wears a fedora and carries a whip? | *Indiana Jones | James Bond | Sherlock Holmes | Batman",
+      "Which film features a magical nanny who arrives with an umbrella? | Nanny McPhee | Matilda | *Mary Poppins | Frozen",
+      "Which creatures are brought back to life in Jurassic Park? | Dragons | *Dinosaurs | Unicorns | Mammoths",
+      "Which film features a clownfish searching for his son? | Shrek | The Little Mermaid | *Finding Nemo | Finding Dory",
+      "What is the name of the ogre in the film Shrek? | Donkey | Fiona | Gaston | *Shrek"
+    ]
+  ],
+  [
+    "16 · Television",
+    [
+      "What is the name of the family dog in The Simpsons? | *Santa's Little Helper | Snowy | Scooby-Doo | Brian",
+      "What is the Doctor's time machine called in Doctor Who? | Millennium Falcon | DeLorean | *TARDIS | Enterprise",
+      "Which UK television programme features celebrities dancing with professionals? | Mastermind | Pointless | The Apprentice | *Strictly Come Dancing",
+      "Which TV show involves contestants baking cakes and bread in a large tent? | Top Gear | MasterChef | *The Great British Bake Off | The Traitors",
+      "What is the name of the yellow sponge who lives in a pineapple under the sea? | Patrick Star | Squidward | *SpongeBob SquarePants | Bugs Bunny",
+      "In Friends, what is the name of the coffee shop? | New York Beans | Coffee House | Monica's Cafe | *Central Perk",
+      "Which TV detective is known for solving mysteries with Dr Watson? | Inspector Morse | *Sherlock Holmes | Columbo | Hercule Poirot",
+      "Which children's TV character has a brother called George Pig? | Postman Pat | *Peppa Pig | Bluey | Dora the Explorer",
+      "Which show features the catchphrase 'You're fired!' in the boardroom? | *The Apprentice | Countdown | Dragons' Den | The Chase",
+      "Which television show asks contestants to identify words and numbers against a clock? | *Countdown | Top Gear | Countryfile | Antiques Roadshow",
+      "Which fictional bear wears a blue coat and red hat? | Baloo | Winnie-the-Pooh | Yogi Bear | *Paddington",
+      "Which British TV quiz features expert Chasers? | Pointless | *The Chase | Eggheads | Mastermind"
+    ]
+  ],
+  [
+    "17 · Music",
+    [
+      "Which band released Bohemian Rhapsody? | The Rolling Stones | *Queen | The Beatles | Oasis",
+      "Which singer is known as the King of Rock and Roll? | George Michael | *Elvis Presley | David Bowie | Michael Jackson",
+      "Which instrument usually has 88 keys? | Trumpet | Guitar | *Piano | Violin",
+      "Who was the lead singer of Queen during the 1970s and 1980s? | Mick Jagger | *Freddie Mercury | John Lennon | Elton John",
+      "Which instrument is associated with the Scottish Highlands? | Accordion | Harp | Saxophone | *Bagpipes",
+      "Which British band released the album Definitely Maybe? | *Oasis | Coldplay | Radiohead | Blur",
+      "Which singer released the song 'Shape of You'? | *Ed Sheeran | Bruno Mars | Harry Styles | Sam Smith",
+      "Which girl group was formed by Sporty, Baby, Posh, Ginger and Scary Spice? | The Saturdays | Little Mix | Girls Aloud | *Spice Girls",
+      "What is a person who leads an orchestra called? | Soloist | Drummer | *Conductor | Composer",
+      "Which instrument normally has six strings? | Harp | Violin | Double bass | *Standard guitar",
+      "Which singer performed the hit song 'Rocket Man'? | David Bowie | Phil Collins | *Elton John | Rod Stewart",
+      "Which singer released the album Thriller? | *Michael Jackson | Prince | Lionel Richie | Stevie Wonder"
+    ]
+  ],
+  [
+    "18 · Books and Stories",
+    [
+      "Who wrote the Harry Potter books? | Roald Dahl | Enid Blyton | C. S. Lewis | *J. K. Rowling",
+      "Who wrote Charlie and the Chocolate Factory? | Lewis Carroll | *Roald Dahl | J. R. R. Tolkien | David Walliams",
+      "What kind of animal is the title character in The Tale of Peter Rabbit? | *Rabbit | Mouse | Hedgehog | Fox",
+      "Which author created Sherlock Holmes? | Charles Dickens | Mark Twain | *Arthur Conan Doyle | Agatha Christie",
+      "Who wrote Alice's Adventures in Wonderland? | *Lewis Carroll | A. A. Milne | Oscar Wilde | Roald Dahl",
+      "Which bear loves honey and lives in the Hundred Acre Wood? | Baloo | Rupert | Paddington | *Winnie-the-Pooh",
+      "Who wrote A Christmas Carol? | Jane Austen | George Orwell | William Shakespeare | *Charles Dickens",
+      "Which fairy-tale character leaves a glass slipper behind after a royal ball? | Snow White | *Cinderella | Rapunzel | Aurora",
+      "Who wrote The Hobbit? | Terry Pratchett | J. K. Rowling | *J. R. R. Tolkien | C. S. Lewis",
+      "What did the three little pigs build to protect themselves? | Bridges | *Houses | Boats | Trees",
+      "Which famous play features characters named Romeo and Juliet? | Macbeth | Othello | *Romeo and Juliet | Hamlet",
+      "Who is the author of The Lion, the Witch and the Wardrobe? | *C. S. Lewis | Enid Blyton | Beatrix Potter | J. R. R. Tolkien"
+    ]
+  ],
+  [
+    "19 · Technology",
+    [
+      "What does GPS help you find? | Your shoe size | *Your location | Your blood type | Your height",
+      "Which device is used to print documents onto paper? | Scanner | Projector | Microphone | *Printer",
+      "What does Wi-Fi allow devices to do? | *Connect to a wireless network | Wash clothes | Print without ink | Measure weight",
+      "Which company developed the iPhone? | Microsoft | Sony | *Apple | Samsung",
+      "What does CPU stand for? | Control panel unit | Central picture utility | *Central processing unit | Computer power user",
+      "Which of these is used to store digital files? | A pencil sharpener | A spirit level | A stapler | *USB flash drive",
+      "What does a browser allow you to do? | *Visit websites | Measure temperature | Recharge batteries | Wash dishes",
+      "Which computer accessory is commonly used to move a pointer? | Printer | *Mouse | Speaker | Webcam",
+      "Which of these is an example of an email service? | *Outlook | Excel | Paint | PowerPoint",
+      "What does a QR code usually contain? | Only musical notes | Only handwritten words | A circuit board | *Machine-readable information",
+      "Which computer device is used to capture video of your face? | Keyboard | Router | *Webcam | Scanner",
+      "What does Bluetooth commonly enable? | Screen cleaning | *Short-range wireless connections | Waterproofing | Long-distance space travel"
+    ]
+  ],
+  [
+    "20 · Inventions and Discoveries",
+    [
+      "Who is famous for developing the laws of motion and universal gravitation? | *Isaac Newton | Louis Pasteur | Michael Faraday | Charles Darwin",
+      "Which brothers made the first widely recognised powered, controlled aeroplane flight in 1903? | Warner brothers | *Wright brothers | Montgolfier brothers | Grimm brothers",
+      "Which device is used to see distant objects in space? | Compass | Binocular microphone | Microscope | *Telescope",
+      "Which British inventor is widely associated with the telephone's early development? | Isaac Newton | Tim Berners-Lee | James Watt | *Alexander Graham Bell",
+      "What did Johannes Gutenberg famously develop in Europe? | Electric battery | Radio receiver | *Movable-type printing press | Steam locomotive",
+      "Who developed the theory of evolution by natural selection alongside Alfred Russel Wallace? | Robert Hooke | *Charles Darwin | Galileo Galilei | Albert Einstein",
+      "Who invented the World Wide Web? | *Tim Berners-Lee | Bill Gates | Alan Turing | Steve Jobs",
+      "What is James Watt famously associated with improving? | Typewriter | Telephone | *Steam engine | Bicycle",
+      "What did Alexander Fleming discover in 1928? | DNA | Insulin | *Penicillin | Vitamin C",
+      "Which inventor is associated with the early practical electric light bulb? | Guglielmo Marconi | *Thomas Edison | Benjamin Franklin | Henry Ford",
+      "Which invention uses a magnetic needle to indicate direction? | Calculator | Clock | Camera | *Compass",
+      "Who is famous for the theory of relativity? | *Albert Einstein | Isaac Newton | Charles Darwin | Marie Curie"
+    ]
+  ],
+  [
+    "21 · Human Body",
+    [
+      "Which organ pumps blood around the body? | Liver | Lungs | Stomach | *Heart",
+      "How many bones are usually in the adult human body? | 306 | *206 | 406 | 106",
+      "Which organ is mainly responsible for breathing? | Pancreas | Liver | *Lungs | Kidneys",
+      "What are the bones protecting the heart and lungs called? | Femurs | *Ribs | Skull | Vertebrae",
+      "Which part of the body contains the smallest bones? | Hand | Nose | *Ear | Foot",
+      "What is the largest organ of the human body? | *Skin | Liver | Lungs | Heart",
+      "Which part of the body helps us to smell? | Ear | Elbow | *Nose | Tongue",
+      "Which muscles are at the front of the upper arm? | *Biceps | Abdominals | Hamstrings | Calves",
+      "How many teeth does a typical adult have, including wisdom teeth? | 36 | 28 | 24 | *32",
+      "What is the name of the large bone in the upper leg? | *Femur | Humerus | Tibia | Radius",
+      "Which body part is responsible for most thinking and memory? | Stomach | *Brain | Heart | Liver",
+      "What is the black opening in the middle of the eye called? | Cornea | Iris | Retina | *Pupil"
+    ]
+  ],
+  [
+    "22 · Art and Culture",
+    [
+      "Who painted the Mona Lisa? | Michelangelo | Vincent van Gogh | Claude Monet | *Leonardo da Vinci",
+      "Which artist painted The Starry Night? | Rembrandt | *Vincent van Gogh | Pablo Picasso | Salvador Dali",
+      "Which artist was famous for his paintings of Campbell's soup cans? | Rembrandt | Vincent van Gogh | *Andy Warhol | Michelangelo",
+      "Which artist is famous for painting the ceiling of the Sistine Chapel? | *Michelangelo | Leonardo da Vinci | Claude Monet | Banksy",
+      "Which art form uses pieces of coloured glass or stone to make a picture? | *Mosaic | Watercolour | Origami | Sketch",
+      "What is the Japanese art of folding paper called? | Calligraphy | *Origami | Ikebana | Pottery",
+      "Which artist is famous for paintings of water lilies? | Leonardo da Vinci | *Claude Monet | Vincent van Gogh | Pablo Picasso",
+      "Which tool is used to carve stone traditionally? | Spatula | Rolling pin | *Chisel | Paint roller",
+      "What name is given to a painting of a person? | Still life | Seascape | Landscape | *Portrait",
+      "Which city is home to the Louvre Museum? | *Paris | Rome | Vienna | Madrid",
+      "Which country is closely associated with flamenco music and dance? | China | Brazil | *Spain | Sweden",
+      "Which festival is commonly known as the Hindu festival of lights? | Easter | Holi | Hanukkah | *Diwali"
+    ]
+  ],
+  [
+    "23 · Landmarks and Wonders",
+    [
+      "Which country is home to the Eiffel Tower? | Germany | Belgium | *France | Italy",
+      "In which city is the Statue of Liberty? | Boston | *New York City | Philadelphia | Washington DC",
+      "Which country is home to the Taj Mahal? | Egypt | *India | Pakistan | Nepal",
+      "Which city is home to the Colosseum? | *Rome | Florence | Athens | Naples",
+      "In which country is Machu Picchu? | Colombia | Mexico | *Peru | Chile",
+      "Which landmark stretches across northern China? | Berlin Wall | Golden Gate Bridge | Hadrian's Wall | *Great Wall of China",
+      "Which city is famous for its leaning tower? | Milan | Rome | Venice | *Pisa",
+      "Which country is home to the ancient city of Petra? | *Jordan | Egypt | Greece | Turkey",
+      "What structure is the Golden Gate in San Francisco? | Cathedral | Tunnel | Skyscraper | *Bridge",
+      "Which city is famous for the Burj Khalifa? | Doha | Abu Dhabi | *Dubai | Riyadh",
+      "Which country is home to the Sydney Opera House? | *Australia | United States | New Zealand | Canada",
+      "Which city is home to the famous Sagrada Familia basilica? | Lisbon | *Barcelona | Seville | Madrid"
+    ]
+  ],
+  [
+    "24 · Weather and Seasons",
+    [
+      "What instrument measures atmospheric pressure? | Speedometer | Thermometer | Compass | *Barometer",
+      "What are balls or lumps of ice falling from a cloud called? | *Hail | Mist | Dew | Fog",
+      "Which season has the shortest daylight hours in the UK? | Summer | Autumn | Spring | *Winter",
+      "What is a rainbow caused by sunlight interacting with? | Leaves | Snowflakes only | *Water droplets | Sand particles",
+      "What name is given to a powerful rotating column of air reaching the ground? | *Tornado | Breeze | Cloud | Rainbow",
+      "Which of these is a type of cloud? | Quartz | *Cumulus | Coral | Granite",
+      "What instrument measures wind speed? | *Anemometer | Odometer | Thermometer | Barometer",
+      "Which form of precipitation usually falls as ice crystals? | Rain | Dew | Mist | *Snow",
+      "What is the name for water droplets that form on cool grass overnight? | Hail | *Dew | Sleet | Steam",
+      "Which season comes after summer in the UK? | Summer | Winter | *Autumn | Spring",
+      "Which type of weather is lightning usually associated with? | Heatwaves | *Thunderstorms | Gentle breezes | Frost",
+      "What is fog made up of? | Dust alone | Sand alone | *Tiny water droplets or ice crystals | Smoke alone"
+    ]
+  ],
+  [
+    "25 · Numbers and Maths",
+    [
+      "What is 7 multiplied by 8? | 64 | 48 | *56 | 54",
+      "How many centimetres are in a metre? | 10 | 1,000 | 50 | *100",
+      "What is half of 150? | 65 | *75 | 85 | 50",
+      "How many degrees are in a right angle? | *90 | 45 | 360 | 180",
+      "What is 25% of 200? | 100 | *50 | 25 | 75",
+      "How many sides does a square have? | *Four | Five | Three | Six",
+      "What is the next prime number after 7? | *11 | 8 | 10 | 9",
+      "How many items are in a dozen? | 14 | 10 | *12 | 16",
+      "What is 144 divided by 12? | 10 | 14 | 11 | *12",
+      "What is the Roman numeral for ten? | C | L | *X | V",
+      "How many grams are in a kilogram? | 500 | 10,000 | 100 | *1,000",
+      "What is the total number of degrees in a triangle? | 270 | *180 | 90 | 360"
+    ]
+  ],
+  [
+    "26 · Games and Toys",
+    [
+      "How many squares are on a standard chessboard? | 48 | 100 | 72 | *64",
+      "Which board game involves buying streets and collecting rent? | *Monopoly | Chess | Cluedo | Scrabble",
+      "In chess, which piece moves in an L-shape? | Bishop | Queen | Rook | *Knight",
+      "Which game uses letter tiles to create words? | *Scrabble | Battleships | Monopoly | Connect Four",
+      "Which toy brand is famous for interlocking plastic bricks? | Hot Wheels | Sylvanian Families | *LEGO | Playmobil",
+      "Which game asks players to solve a murder mystery involving a suspect, weapon and room? | Snakes and Ladders | Risk | *Cluedo | Jenga",
+      "How many small squares are on each face of a standard 3x3 Rubik's Cube? | Six | *Nine | Twelve | Four",
+      "Which game involves pulling wooden blocks from a tower? | Draughts | *Jenga | Twister | Dominoes",
+      "Which video game character is a plumber with a red cap? | Pac-Man | Link | Sonic | *Mario",
+      "Which game features a board grid with hidden ships? | Boggle | Chess | *Battleships | Ludo",
+      "In rock-paper-scissors, what beats rock? | Rock | *Paper | Scissors | Neither option",
+      "How many cards are in a standard deck without jokers? | *52 | 54 | 56 | 48"
+    ]
+  ],
+  [
+    "27 · Brands and Companies",
+    [
+      "Which company makes the PlayStation? | Microsoft | *Sony | Nintendo | Apple",
+      "Which fast-food company uses golden arches? | Subway | KFC | Burger King | *McDonald's",
+      "Which brand is associated with the slogan 'Just Do It'? | Reebok | Puma | *Nike | Adidas",
+      "Which brand makes the Galaxy range of smartphones? | Motorola | *Samsung | Nokia | Apple",
+      "Which company produces the Xbox games console? | Sony | Nintendo | *Microsoft | Google",
+      "Which chocolate brand makes Dairy Milk? | *Cadbury | Nestle | Lindt | Mars",
+      "Which company is best known for delivering letters in the UK with a red postal logo? | DHL | *Royal Mail | UPS | FedEx",
+      "Which company makes the iPad? | Samsung | Lenovo | Amazon | *Apple",
+      "Which supermarket is famous for the slogan 'Every Little Helps'? | *Tesco | Waitrose | Aldi | Asda",
+      "Which company is associated with the three-stripe logo? | Nike | Puma | Under Armour | *Adidas",
+      "Which coffee chain is traditionally recognised by a green and white siren logo? | *Starbucks | Costa | Caffe Nero | Pret A Manger",
+      "Which company is famous for its yellow and black 'CAT' construction equipment? | Komatsu | JCB | *Caterpillar | Volvo"
+    ]
+  ],
+  [
+    "28 · Transport and Travel",
+    [
+      "What is the name of London's underground railway system? | *The Tube | The Loop | The Subway Express | The Metro",
+      "Which tunnel connects Great Britain and France by rail? | Thames Tunnel | Gotthard Tunnel | *Channel Tunnel | Merthyr Tunnel",
+      "What is the name for the person who flies an aircraft? | Conductor | *Pilot | Engineer | Captain's mate",
+      "Which form of transport travels on rails? | Bus | *Train | Ferry | Taxi",
+      "What does a ship use to steer? | Propeller shaft only | Anchor | Wing | *Rudder",
+      "Which airline is the UK's flag carrier? | Ryanair | Jet2 | *British Airways | easyJet",
+      "What is the main purpose of a runway? | *Aircraft take-off and landing | Docking ships | Loading trains | Parking bicycles",
+      "Which city is served by Heathrow Airport? | Edinburgh | *London | Manchester | Birmingham",
+      "What is a lighthouse traditionally used to help guide? | *Ships | Bicycles | Trains | Cars",
+      "What vehicle is traditionally associated with London's red double-deckers? | Tram | Taxi | Train | *Bus",
+      "What type of vehicle travels on two wheels and is usually powered by pedals? | Caravan | Tractor | Motorboat | *Bicycle",
+      "What is used to open and close a railway track's route at a junction? | Brakes | Anchors | *Points | Wipers"
+    ]
+  ],
+  [
+    "29 · Words and Language",
+    [
+      "What is the opposite of 'generous'? | Helpful | Friendly | Kind | *Selfish",
+      "What is the plural of mouse (the animal)? | *Mice | Moose | Mousees | Mouses",
+      "Which word is a colour and also a fruit? | Yellow | Purple | Green | *Orange",
+      "What is the Spanish word commonly used for hello? | Ciao | Hallo | *Hola | Bonjour",
+      "What is the French word for thank you? | Prego | *Merci | Gracias | Danke",
+      "Which of these words is a palindrome? | *Level | Table | House | Chair",
+      "Which punctuation mark ends a direct question? | Comma | *Question mark | Colon | Apostrophe",
+      "What is the opposite of 'ancient'? | *Modern | Previous | Old | Historic",
+      "Which word means the same as 'enormous'? | Tiny | Narrow | Quiet | *Huge",
+      "Which of these is a verb? | Seven | Table | *Run | Blue",
+      "Which of these is a collective noun used for birds? | Pod | Pack | *Flock | Team",
+      "Which language is primarily spoken in Brazil? | Italian | *Portuguese | Spanish | French"
+    ]
+  ],
+  [
+    "30 · Mixed Challenge",
+    [
+      "What was the name of the first artificial satellite launched into space? | Voyager 1 | *Sputnik 1 | Hubble | Apollo 11",
+      "Which country is home to the kiwi bird? | *New Zealand | Australia | South Africa | Canada",
+      "How many sides does a traditional triangular road warning sign have? | Five | Six | *Three | Four",
+      "What is the largest internal organ in the human body? | Lungs | Heart | Stomach | *Liver",
+      "Which instrument is commonly associated with Louis Armstrong? | Violin | Flute | *Trumpet | Drums",
+      "Which city is the capital of the Netherlands? | Utrecht | The Hague | Rotterdam | *Amsterdam",
+      "Which currency is used in Japan? | Dollar | *Yen | Pound | Euro",
+      "What is the most abundant element in the universe? | Iron | Carbon | Oxygen | *Hydrogen",
+      "Which animal is commonly associated with the Australian outback and travels by hopping? | Giraffe | *Kangaroo | Bison | Polar bear",
+      "In darts, what is the highest score possible with three darts on a standard board? | 150 | 170 | *180 | 200",
+      "Which ocean is between the United Kingdom and the United States? | *Atlantic Ocean | Southern Ocean | Indian Ocean | Pacific Ocean",
+      "What is the name for a person who studies rocks? | *Geologist | Biologist | Astronomer | Psychologist"
+    ]
+  ],
+  [
+    "31 · Countries, Flags and Currencies",
+    [
+      "Which country's flag features a maple leaf? | *Canada | Japan | Mexico | Germany",
+      "Which country's flag features a red circle on a white background? | India | *Japan | South Korea | China",
+      "What is the capital of the Republic of Ireland? | Cork | Limerick | *Dublin | Galway",
+      "Which currency is used in France? | Pound | Franc | Krone | *Euro",
+      "Which country has a national flag featuring two horizontal stripes of blue and yellow? | *Ukraine | Austria | Denmark | Poland",
+      "Which country contains the region of Bavaria? | Austria | Italy | *Germany | Switzerland",
+      "Which country is famous for tulips, canals and traditional windmills? | *The Netherlands | Greece | Norway | Spain",
+      "Which UK nation has a red dragon on its flag? | England | Northern Ireland | *Wales | Scotland",
+      "Which country's flag has 50 stars? | Brazil | *United States | New Zealand | Australia",
+      "Which country has a square national flag with a white cross on a red background? | Sweden | Finland | Italy | *Switzerland",
+      "Which currency is used in the United Kingdom? | Dollar | Yen | Euro | *Pound sterling",
+      "What is the capital of Portugal? | Porto | *Lisbon | Seville | Madrid"
+    ]
+  ],
+  [
+    "32 · Classic Cars and Car Brands",
+    [
+      "Which manufacturer makes the MX-5 sports car? | Subaru | Honda | Toyota | *Mazda",
+      "Which country did the Saab car brand originate in? | France | Italy | Japan | *Sweden",
+      "Which manufacturer originally produced the Beetle? | *Volkswagen | Fiat | Citroen | Renault",
+      "Which electric car company produces the Model Y? | Nissan | Polestar | Ford | *Tesla",
+      "Which British car brand is associated with a leaping cat logo? | Lotus | Bentley | *Jaguar | Aston Martin",
+      "What is a convertible car designed to allow its roof to do? | *Open or fold away | Hold extra fuel | Change the car's colour | Turn into a trailer",
+      "In a car with a front-mounted engine, what does the bonnet normally cover? | The boot | *The engine compartment | The rear seats | The exhaust pipe",
+      "Which car brand uses a three-pointed star logo? | Peugeot | BMW | *Mercedes-Benz | Audi",
+      "Which Italian supercar brand uses a charging bull logo? | Ferrari | *Lamborghini | Fiat | Maserati",
+      "Which British car brand is traditionally associated with the original Defender? | Rolls-Royce | Aston Martin | *Land Rover | Vauxhall",
+      "Which manufacturer produces the Octavia? | *Skoda | Ford | Volvo | Seat",
+      "What does a car's speedometer display? | Fuel level | *Road speed | Engine oil level | Distance travelled"
+    ]
+  ],
+  [
+    "33 · Sporting Terms",
+    [
+      "In cricket, what is scoring zero runs as a batter commonly called? | An egg | *A duck | A goose | A birdie",
+      "Which sport features a scrum? | Cricket | Golf | *Rugby | Tennis",
+      "In which sport is a 147 maximum break famous? | *Snooker | Pool | Darts | Bowling",
+      "In golf, what is one stroke under par on a hole called? | *Birdie | Albatross | Eagle | Bogey",
+      "In tenpin bowling, what is knocking over all ten pins with the first ball called? | Hat-trick | Spare | Double fault | *Strike",
+      "Which sport uses foil, epee and sabre? | Boxing | *Fencing | Wrestling | Archery",
+      "In tennis, what is a score of 40-40 called? | Match point | *Deuce | Love | Ace",
+      "Approximately how many kilometres long is a marathon? | 30 | 21 | *42 | 50",
+      "In baseball, how many strikes normally make a strikeout? | *Three | Four | Two | One",
+      "Which sport uses a table with a net in the middle and small paddles? | Badminton | Darts | Squash | *Table tennis",
+      "In cricket, what does an umpire raising their index finger usually signal? | The end of the match | A six | *The batter is out | A boundary four",
+      "In which sport would you hear the term 'knockout' for a fighter unable to continue? | Swimming | Cycling | Golf | *Boxing"
+    ]
+  ],
+  [
+    "34 · Christmas Films and Music",
+    [
+      "Who plays Buddy in the film Elf? | *Will Ferrell | Ben Stiller | Tom Hanks | Jim Carrey",
+      "Which band released the Christmas song 'Last Christmas' in 1984? | ABBA | The Beatles | *Wham! | Queen",
+      "Which singer recorded the 1994 hit 'All I Want for Christmas Is You'? | Kylie Minogue | Celine Dion | *Mariah Carey | Whitney Houston",
+      "Which 1988 film is set during Christmas at Nakatomi Plaza? | Speed | The Matrix | Lethal Weapon | *Die Hard",
+      "What is the first name of Scrooge in A Christmas Carol? | Elliot | Edward | *Ebenezer | Ernest",
+      "Who plays Scrooge in The Muppet Christmas Carol? | Patrick Stewart | Ian McKellen | Hugh Grant | *Michael Caine",
+      "What vehicle takes children to the North Pole in The Polar Express? | *Train | Bus | Sleigh | Plane",
+      "Which British band released 'Merry Xmas Everybody' in 1973? | Queen | *Slade | Wizzard | T. Rex",
+      "Which Christmas film features the characters Jack Skellington and Sally? | The Santa Clause | *The Nightmare Before Christmas | Frozen | Elf",
+      "Which singer released 'Driving Home for Christmas'? | Rod Stewart | Elton John | George Michael | *Chris Rea",
+      "In The Snowman, what does the boy build in his garden? | A sleigh | *A snowman | A snow fort | A wooden cabin",
+      "Who plays the title character in the 2000 film How the Grinch Stole Christmas? | *Jim Carrey | Adam Sandler | Robin Williams | Will Ferrell"
+    ]
+  ],
+  [
+    "35 · Everyday Life",
+    [
+      "Which tool tightens a screw with a single straight slot? | *Flat-head screwdriver | Pliers | Hammer | Spanner",
+      "Which unit is normally used to display car speeds in the UK? | Litres | *Miles per hour | Kilograms | Metres per second",
+      "Which material is commonly used to make a ceramic mug? | Cardboard | Steel wool | Rubber | *Clay",
+      "How many pennies are in one pound sterling? | 50 | 10 | 1,000 | *100",
+      "Which appliance is designed to brown slices of bread? | *Toaster | Blender | Freezer | Kettle",
+      "What does a barista typically prepare? | Flowers | Medicine | *Coffee | Car tyres",
+      "How many seconds are in a minute? | 30 | 90 | *60 | 100",
+      "What material is made from the fleece of sheep? | Nylon | *Wool | Cotton | Silk",
+      "What shape is a standard six-sided die? | Sphere | *Cube | Cone | Cylinder",
+      "Which unit commonly measures electrical energy on a household electricity bill? | Kilogram | Mile | Litre | *Kilowatt-hour",
+      "Which tool checks whether a shelf is level? | *Spirit level | Paint roller | Tape measure | Hacksaw",
+      "Which small appliance is typically used to remove creases from clothes? | Vacuum cleaner | Blender | *Iron | Toaster"
+    ]
+  ]
+]
+</script>
 <script>
 const sample = `Which ocean is the largest? | Atlantic | *Pacific | Indian | Arctic
 What is the capital of Canada? | Toronto | Vancouver | Montreal | *Ottawa
@@ -77,7 +676,18 @@ try {
     packs.set(name,raw)
   }
 } catch {}
-let current = starter
+// Keep personal lists separate, even when a saved name matches a new preset.
+const presets = new Map()
+function preset(label,raw) {
+  let id = label
+  while(packs.has(id)) id += ' (preset)'
+  packs.set(id,raw)
+  presets.set(id,label)
+}
+const christmas = JSON.parse($('christmas').textContent)
+for(const [title,lines] of christmas) preset(title,lines.join('\n'))
+preset('All 420 questions',christmas.flatMap(([,lines])=>lines).join('\n'))
+let current = presets.keys().next().value
 function parse(raw) {
   const questions = []
   raw.split(/\r?\n/).forEach((line,i)=>{
@@ -100,13 +710,17 @@ function home() {
     <p id="count"></p><button class="primary" id="play">Start quiz →</button>
     <button class="link" id="add">+ Add a list</button><button class="link" id="edit">Edit list</button>`
   if(location.protocol!=="file:") liveMenu()
-  for(const name of packs.keys()) $('pack').add(new Option(name,name))
+  const group=document.createElement('optgroup')
+  group.label='Family Christmas Trivia'
+  for(const [id,label] of presets) group.append(new Option(label,id))
+  $('pack').append(group)
+  for(const name of packs.keys()) if(!presets.has(name)) $('pack').add(new Option(name,name))
   $('pack').value=current
   $('pack').onchange=()=>{
     current=$('pack').value
     const n=parse(packs.get(current)).length
-    $('count').textContent=n+(n===1?' question':' questions')+' · 1 point each'
-    $('edit').hidden=current===starter
+    $('count').textContent=(presets.has(current)?'Family Christmas Trivia · ':'')+n+(n===1?' question':' questions')+' · 1 point each'
+    $('edit').hidden=current===starter || presets.has(current)
   }
   $('pack').onchange()
   $('play').onclick=()=>round(parse(packs.get(current)),0,0)
@@ -133,7 +747,7 @@ function editor(original) {
     packs.set(name,raw)
     current=name
     home()
-    try { localStorage.setItem(key,JSON.stringify([...packs].slice(1))) }
+    try { localStorage.setItem(key,JSON.stringify([...packs].filter(([id])=>id!==starter && !presets.has(id)))) }
     catch { panel.append('Storage unavailable. This list will only last until you reload.') }
   }
 }

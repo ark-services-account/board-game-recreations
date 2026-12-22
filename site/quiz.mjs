@@ -17,11 +17,11 @@ function validText(value, length) {
 export function quiz({ action, code, token, questions, name, index, choice, expected }) {
   if (action === 'create') {
     requireValid(rooms.size < 500, 'All rooms are busy. Try again later.')
-    requireValid(Array.isArray(questions) && questions.length && questions.length <= 200 &&
+    requireValid(Array.isArray(questions) && questions.length && questions.length <= 420 &&
       questions.every(q => validText(q?.prompt, 500) && Array.isArray(q.answers) &&
         q.answers.length >= 2 && q.answers.length <= 4 && q.answers.every(a => validText(a, 250)) &&
         Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length),
-      'Use up to 200 questions, 500 characters per question and 250 per answer.')
+      'Use up to 420 questions, 500 characters per question and 250 per answer.')
     do { code = String(randomInt(100000, 1000000)) } while (rooms.has(code))
     const host = randomUUID()
     rooms.set(code, { host, questions, players: new Map(), index: 0, phase: 'lobby', expires: Date.now() + lifetime })

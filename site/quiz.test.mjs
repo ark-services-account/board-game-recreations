@@ -31,3 +31,23 @@ test('live quiz protects answers, restricts host controls and scores once per ro
   quiz({...host,action:'close'})
   assert.throws(state)
 })
+
+test('Family Christmas Trivia fits in one live room and preserves all 35 rounds', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const html = await readFile(new URL('quiz.html', import.meta.url), 'utf8')
+  const sets = JSON.parse(html.split('id="christmas">')[1].split('</script>')[0])
+  assert.equal(sets.length, 35)
+  const questions = sets.flatMap(([, lines]) => {
+    assert.equal(lines.length, 12)
+    return lines.map(line => {
+      const [prompt, ...choices] = line.split(' | ')
+      assert.equal(choices.length, 4)
+      assert.equal(choices.filter(c => c.startsWith('*')).length, 1)
+      return { prompt, answers: choices.map(c => c.replace(/^\*/, '')), correct: choices.findIndex(c => c.startsWith('*')) }
+    })
+  })
+  assert.ok(Buffer.byteLength(JSON.stringify({action:'create', questions})) < 128 * 1024)
+  const host = quiz({action:'create', questions})
+  assert.equal(quiz({...host, action:'state'}).total, 420)
+  quiz({...host, action:'close'})
+})
