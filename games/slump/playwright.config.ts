@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './test',
   testMatch: '*.spec.ts',
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 3,
   retries: process.env.CI ? 2 : 0,
   timeout: 70_000,
   use: {

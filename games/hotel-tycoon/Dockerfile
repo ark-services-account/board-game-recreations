@@ -16,16 +16,17 @@ RUN BASE_PATH=$BASE_PATH npm run build -w packages/game-data \
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ARG BUILD_ID=local
 ARG BASE_PATH=/
 LABEL org.opencontainers.image.source="https://github.com/ark-services-account/board-game-recreations"
-ENV NODE_ENV=production PORT=8080 BUILD_SHA=$BUILD_ID BASE_PATH=$BASE_PATH
+ENV NODE_ENV=production PORT=8080 BASE_PATH=$BASE_PATH
 COPY --from=build /app/package.json ./
 COPY --from=build /app/tsconfig.base.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/apps ./apps
 COPY --from=build /app/web/dist ./web/dist
+ARG BUILD_ID=local
+ENV BUILD_SHA=$BUILD_ID
 USER node
 EXPOSE 8080
 CMD ["node", "apps/server/start.mjs"]

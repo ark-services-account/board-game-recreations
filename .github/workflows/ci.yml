@@ -6,25 +6,77 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: [self-hosted, linux, x64, ark-ci-standard]
+    timeout-minutes: 5
+    outputs:
+      slump: ${{ steps.filter.outputs.slump }}
+      hotel_tycoon: ${{ steps.filter.outputs.hotel_tycoon }}
+      room: ${{ steps.filter.outputs.room }}
+      games_matrix: ${{ steps.filter.outputs.games_matrix }}
+      docker_matrix: ${{ steps.filter.outputs.docker_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          SLUMP=false; HT=false; ROOM=false
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            SLUMP=true; HT=true; ROOM=true
+          else
+            FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+            if grep -qE '^(games/slump/|\.github/workflows/ci\.yml$)' <<<"$FILES"; then SLUMP=true; fi
+            if grep -qE '^(games/hotel-tycoon/|\.github/workflows/ci\.yml$)' <<<"$FILES"; then HT=true; fi
+            if grep -qE '^(site/|games/risk/|\.github/workflows/ci\.yml$)' <<<"$FILES"; then ROOM=true; fi
+          fi
+          GAMES='[]'; DOCKER='[]'
+          GAMES=$(python3 -c "
+          import json
+          g=[]
+          if '$SLUMP'=='true': g.append({'game':'slump','node':'24','build':'npm run build','test':'npm test'})
+          if '$HT'=='true': g.append({'game':'hotel-tycoon','node':'24','build':'npm run build','test':'npm test'})
+          print(json.dumps(g))
+          ")
+          DOCKER=$(python3 -c "
+          import json
+          d=[]
+          if '$SLUMP'=='true': d.append({'game':'slump','context':'games/slump','base':'/flutter'})
+          if '$HT'=='true': d.append({'game':'hotel-tycoon','context':'games/hotel-tycoon','base':'/hotel-tycoon'})
+          if '$ROOM'=='true': d.append({'game':'site','context':'.','dockerfile':'site/Dockerfile','base':'/'})
+          print(json.dumps(d))
+          ")
+          {
+            echo "slump=$SLUMP"
+            echo "hotel_tycoon=$HT"
+            echo "room=$ROOM"
+            echo "games_matrix=$GAMES"
+            echo "docker_matrix=$DOCKER"
+          } >> "$GITHUB_OUTPUT"
+
   test:
     name: ${{ matrix.game }}
-    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.games_matrix != '[]'
+    runs-on: [self-hosted, linux, x64, ark-ci-standard]
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - game: slump
-            node: '24'
-            build: npm run build
-            test: npm test
-          - game: hotel-tycoon
-            node: '24'
-            build: npm run build
-            test: npm test
+        include: ${{ fromJSON(needs.changes.outputs.games_matrix) }}
     defaults:
       run:
         working-directory: games/${{ matrix.game }}
@@ -33,69 +85,71 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: games/${{ matrix.game }}/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - run: ${{ matrix.build }}
       - run: ${{ matrix.test }}
 
   browser:
-    name: browser tests (${{ matrix.game }})
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        game: [slump]
+    name: browser tests (slump)
+    needs: changes
+    if: needs.changes.outputs.slump == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'pull_request')
+    runs-on: [self-hosted, linux, x64, ark-ci-standard]
     defaults:
       run:
-        working-directory: games/${{ matrix.game }}
+        working-directory: games/slump
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: games/${{ matrix.game }}/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Ensure Playwright Chromium is available
+        run: npx playwright install chromium
       - run: npm run build
-      - run: npm run test:browser
+      - name: Browser tests (parallel)
+        run: |
+          export PW_WORKERS=$(command -v ci-budget >/dev/null 2>&1 && ci-budget playwright || echo 3)
+          echo "PW_WORKERS=${PW_WORKERS}"
+          npm run test:browser
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-${{ matrix.game }}
-          path: games/${{ matrix.game }}/test-results
+          name: playwright-slump
+          path: games/slump/test-results
           retention-days: 7
 
   room:
-    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.room == 'true'
+    runs-on: [self-hosted, linux, x64, ark-ci-standard]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci --prefix games/risk
+      - run: npm ci --prefix games/risk --prefer-offline --no-audit --no-fund
       - run: node --test site/*.test.mjs games/risk/*.test.mjs
       - run: for file in games/risk/*.mjs games/risk/public/*.js; do node --check "$file"; done
 
+  # On push to main, images.yml already builds and pushes the exact same images; only validate Docker builds on PRs/manual runs.
   docker:
     name: docker build (${{ matrix.game }})
-    runs-on: ubuntu-latest
+    needs: changes
+    if: github.event_name != 'push' && needs.changes.outputs.docker_matrix != '[]'
+    runs-on: [self-hosted, linux, x64, ark-ci-standard]
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { game: slump, context: games/slump, base: /flutter }
-          - { game: hotel-tycoon, context: games/hotel-tycoon, base: /hotel-tycoon }
-          - { game: site, context: ., dockerfile: site/Dockerfile, base: / }
+        include: ${{ fromJSON(needs.changes.outputs.docker_matrix) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile || format('{0}/Dockerfile', matrix.context) }}
-          push: false
-          build-args: BASE_PATH=${{ matrix.base }}
-          cache-from: type=gha,scope=${{ matrix.game }}
+      - name: Build Docker image (local BuildKit cache)
+        run: |
+          set -euo pipefail
+          FILE="${{ matrix.dockerfile || format('{0}/Dockerfile', matrix.context) }}"
+          DOCKER_BUILDKIT=1 docker build \
+            -f "$FILE" \
+            --build-arg "BASE_PATH=${{ matrix.base }}" \
+            -t "bgr-${{ matrix.game }}:ci-${GITHUB_SHA}" \
+            "${{ matrix.context }}"
+          docker image rm "bgr-${{ matrix.game }}:ci-${GITHUB_SHA}" >/dev/null 2>&1 || true
