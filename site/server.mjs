@@ -1,6 +1,6 @@
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { account, identify, read } from './accounts.mjs'
 import { profile, serveAvatar } from './avatars.mjs'
 import { db, report, session } from './records.mjs'
@@ -11,6 +11,7 @@ const mime = {
   json: 'application/json',
   svg: 'image/svg+xml',
   png: 'image/png',
+  jpg: 'image/jpeg',
   webmanifest: 'application/manifest+json',
   js: 'text/javascript',
   css: 'text/css',
@@ -29,6 +30,7 @@ const assets = new Map(
     'touch.png',
     'risk.svg',
     'quiz.html',
+    ...readdirSync(new URL('./pictures/', import.meta.url)).filter(file => /^P[0-9]{3}\.(png|svg|jpg)$/.test(file)).map(file => 'pictures/' + file),
     'quiz.js', 'qrcode.js',
     'account.js',
     'account.css',
@@ -59,7 +61,7 @@ export const site = createServer(async (req, res) => {
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
-      'Content-Type': mime[key.split('.').pop()] + (key.endsWith('.png') ? '' : '; charset=utf-8'),
+      'Content-Type': mime[key.split('.').pop()] + (/\.(png|jpg)$/.test(key) ? '' : '; charset=utf-8'),
       'Cache-Control': 'no-cache',
     })
     res.end(assets.get(key))

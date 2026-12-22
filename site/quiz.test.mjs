@@ -51,3 +51,24 @@ test('Family Christmas Trivia fits in one live room and preserves all 35 rounds'
   assert.equal(quiz({...host, action:'state'}).total, 420)
   quiz({...host, action:'close'})
 })
+
+test('picture rounds use local assets and only send an approved clue during play', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const html = await readFile(new URL('quiz.html', import.meta.url), 'utf8')
+  const pictures = JSON.parse(html.split('id="pictures">')[1].split('</script>')[0])
+  const questions = Object.entries(pictures).map(([picture,{prompt,answers,correct}])=>({picture,prompt,answers,correct}))
+  assert.equal(questions.length,60)
+  for (const [id,p] of Object.entries(pictures)) {
+    assert.ok(p.file.startsWith(id+'.') && p.credit && p.source)
+    assert.ok((await readFile(new URL('./pictures/'+p.file, import.meta.url))).length)
+  }
+  assert.throws(()=>quiz({action:'create',questions:[{...questions[0],picture:'https://example.com'}]}))
+  const host=quiz({action:'create',questions})
+  const player=quiz({action:'join',code:host.code,name:'Sam'})
+  assert.equal(quiz({...player,action:'state'}).picture,undefined)
+  quiz({...host,action:'advance',expected:'lobby',index:0})
+  const state=quiz({...player,action:'state'})
+  assert.equal(state.picture,'P001')
+  assert.equal(state.correct,undefined)
+  quiz({...host,action:'close'})
+})

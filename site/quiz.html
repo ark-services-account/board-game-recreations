@@ -46,6 +46,13 @@ progress{width:100%;accent-color:#653ce7;margin:14px 0}
 #join{background:#ffda49;color:#211936}
 #notice{color:#a51538;text-align:center}
 @media(max-width:750px){.lobby{display:block}#qr svg{width:min(100%,40vh)}.screen section{padding:16px}}
+#clue{display:block;width:100%;height:clamp(120px,24vh,280px);object-fit:contain;background:white;margin:0 auto 18px}
+.screen #clue{height:32vh}
+main:has(#clue)>svg,main:has(#clue)>h1{display:none}
+main:has(#clue){margin-top:1vh}
+main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
+#credit{font-size:13px;margin:12px auto}
+@media(max-width:550px){main:has(#clue) #answers{gap:10px}main:has(#clue) #answers button{min-height:48px;padding:7px}}
 </style>
 <div id="notice" role="alert"></div><main>
 <svg width="146" height="116" viewBox="0 0 160 130" aria-hidden="true">
@@ -55,6 +62,970 @@ progress{width:100%;accent-color:#653ce7;margin:14px 0}
 <h1>QUICK QUIZ!</h1>
 <section id="panel"></section>
 </main>
+<script type="application/json" id="pictures">
+{
+  "P001": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "United Kingdom",
+      "New Zealand",
+      "United States",
+      "Australia"
+    ],
+    "correct": 0,
+    "file": "P001.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P002": {
+    "category": "Flags",
+    "prompt": "Which UK nation does this flag represent?",
+    "answers": [
+      "Northern Ireland",
+      "Scotland",
+      "England",
+      "Wales"
+    ],
+    "correct": 2,
+    "file": "P002.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P003": {
+    "category": "Flags",
+    "prompt": "Which UK nation does this flag represent?",
+    "answers": [
+      "England",
+      "Wales",
+      "Scotland",
+      "Northern Ireland"
+    ],
+    "correct": 2,
+    "file": "P003.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P004": {
+    "category": "Flags",
+    "prompt": "Which UK nation does this flag represent?",
+    "answers": [
+      "Scotland",
+      "Wales",
+      "Northern Ireland",
+      "England"
+    ],
+    "correct": 1,
+    "file": "P004.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P005": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Ireland",
+      "France",
+      "Germany",
+      "Italy"
+    ],
+    "correct": 1,
+    "file": "P005.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P006": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Germany",
+      "Netherlands",
+      "Austria",
+      "Belgium"
+    ],
+    "correct": 0,
+    "file": "P006.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P007": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "France",
+      "Ireland",
+      "Hungary",
+      "Italy"
+    ],
+    "correct": 3,
+    "file": "P007.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P008": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Belgium",
+      "Romania",
+      "Spain",
+      "Portugal"
+    ],
+    "correct": 2,
+    "file": "P008.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P009": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Japan",
+      "China",
+      "South Korea",
+      "Thailand"
+    ],
+    "correct": 0,
+    "file": "P009.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P010": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Denmark",
+      "Canada",
+      "Switzerland",
+      "Austria"
+    ],
+    "correct": 1,
+    "file": "P010.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P011": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "Mexico",
+      "Argentina",
+      "Colombia",
+      "Brazil"
+    ],
+    "correct": 3,
+    "file": "P011.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P012": {
+    "category": "Flags",
+    "prompt": "Which country uses this flag?",
+    "answers": [
+      "New Zealand",
+      "Fiji",
+      "United Kingdom",
+      "Australia"
+    ],
+    "correct": 3,
+    "file": "P012.png",
+    "credit": "Flagpedia / Flagcdn; underlying Wikimedia Commons flag artwork",
+    "source": "https://flagpedia.net/download/api",
+    "licence": "Flag artwork; review source terms and any national flag restrictions.",
+    "terms": "https://flagpedia.net/terms-of-use"
+  },
+  "P013": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which company uses this logo?",
+    "answers": [
+      "Microsoft",
+      "Samsung",
+      "Apple",
+      "Sony"
+    ],
+    "correct": 2,
+    "file": "P013.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P014": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which sportswear brand uses this logo?",
+    "answers": [
+      "Adidas",
+      "Puma",
+      "Nike",
+      "Reebok"
+    ],
+    "correct": 2,
+    "file": "P014.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P015": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which sportswear brand uses this logo?",
+    "answers": [
+      "Puma",
+      "Nike",
+      "Under Armour",
+      "Adidas"
+    ],
+    "correct": 3,
+    "file": "P015.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P016": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which restaurant chain uses this logo?",
+    "answers": [
+      "KFC",
+      "Subway",
+      "Burger King",
+      "McDonald's"
+    ],
+    "correct": 3,
+    "file": "P016.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P017": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which coffee chain uses this logo?",
+    "answers": [
+      "Caffè Nero",
+      "Starbucks",
+      "Pret A Manger",
+      "Costa Coffee"
+    ],
+    "correct": 1,
+    "file": "P017.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P018": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which fuel company uses this logo?",
+    "answers": [
+      "Shell",
+      "Texaco",
+      "Esso",
+      "BP"
+    ],
+    "correct": 0,
+    "file": "P018.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P019": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which music streaming service uses this logo?",
+    "answers": [
+      "Spotify",
+      "Amazon Music",
+      "Deezer",
+      "Apple Music"
+    ],
+    "correct": 0,
+    "file": "P019.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P020": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which video platform uses this logo?",
+    "answers": [
+      "TikTok",
+      "YouTube",
+      "Netflix",
+      "Twitch"
+    ],
+    "correct": 1,
+    "file": "P020.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P021": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which social media platform uses this logo?",
+    "answers": [
+      "Facebook",
+      "Pinterest",
+      "Snapchat",
+      "Instagram"
+    ],
+    "correct": 3,
+    "file": "P021.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P022": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which games console brand uses this logo?",
+    "answers": [
+      "Nintendo Switch",
+      "Atari",
+      "PlayStation",
+      "Xbox"
+    ],
+    "correct": 2,
+    "file": "P022.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P023": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which smartphone operating system uses this logo?",
+    "answers": [
+      "Android",
+      "HarmonyOS",
+      "iOS",
+      "Windows"
+    ],
+    "correct": 0,
+    "file": "P023.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P024": {
+    "category": "Famous Brand Logos",
+    "prompt": "Which social media platform uses this logo?",
+    "answers": [
+      "Instagram",
+      "TikTok",
+      "YouTube",
+      "Snapchat"
+    ],
+    "correct": 1,
+    "file": "P024.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P025": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Volkswagen",
+      "Audi",
+      "BMW",
+      "Mercedes-Benz"
+    ],
+    "correct": 1,
+    "file": "P025.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P026": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "BMW",
+      "Volvo",
+      "Audi",
+      "Mercedes-Benz"
+    ],
+    "correct": 3,
+    "file": "P026.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://github.com/simple-icons/simple-icons/blob/11.15.0/icons/mercedes.svg",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P027": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Nissan",
+      "Mazda",
+      "Honda",
+      "Toyota"
+    ],
+    "correct": 3,
+    "file": "P027.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P028": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Volkswagen",
+      "Skoda",
+      "Audi",
+      "Volvo"
+    ],
+    "correct": 0,
+    "file": "P028.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P029": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Honda",
+      "Mazda",
+      "Hyundai",
+      "Toyota"
+    ],
+    "correct": 0,
+    "file": "P029.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P030": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Honda",
+      "Kia",
+      "Hyundai",
+      "Toyota"
+    ],
+    "correct": 2,
+    "file": "P030.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P031": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Nissan",
+      "Mazda",
+      "Toyota",
+      "Honda"
+    ],
+    "correct": 1,
+    "file": "P031.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P032": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Fiat",
+      "Peugeot",
+      "Renault",
+      "Citroën"
+    ],
+    "correct": 2,
+    "file": "P032.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P033": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Subaru",
+      "Mitsubishi",
+      "Mazda",
+      "Suzuki"
+    ],
+    "correct": 1,
+    "file": "P033.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P034": {
+    "category": "Car Badges",
+    "prompt": "Which car manufacturer uses this badge?",
+    "answers": [
+      "Peugeot",
+      "Renault",
+      "Fiat",
+      "Citroën"
+    ],
+    "correct": 3,
+    "file": "P034.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P035": {
+    "category": "Car Badges",
+    "prompt": "Which electric car manufacturer uses this badge?",
+    "answers": [
+      "Tesla",
+      "Polestar",
+      "Lucid",
+      "BYD"
+    ],
+    "correct": 0,
+    "file": "P035.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P036": {
+    "category": "Car Badges",
+    "prompt": "Which country did the car manufacturer shown originate in?",
+    "answers": [
+      "France",
+      "Italy",
+      "Germany",
+      "Japan"
+    ],
+    "correct": 2,
+    "file": "P036.svg",
+    "credit": "Simple Icons contributors; original brand mark belongs to its owner",
+    "source": "https://simpleicons.org/",
+    "licence": "Simple Icons brand icon; trademark/brand usage rights may apply.",
+    "terms": "https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md"
+  },
+  "P037": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this famous London landmark commonly called?",
+    "answers": [
+      "Big Ben",
+      "The Shard",
+      "Nelson's Column",
+      "Tower Bridge"
+    ],
+    "correct": 0,
+    "file": "P037.jpg",
+    "credit": "Pinguinguy",
+    "source": "https://commons.wikimedia.org/wiki/File:Big-Ben-London.jpg",
+    "licence": "CC0 1.0",
+    "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "P038": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this London bridge called?",
+    "answers": [
+      "Westminster Bridge",
+      "Millennium Bridge",
+      "London Bridge",
+      "Tower Bridge"
+    ],
+    "correct": 3,
+    "file": "P038.jpg",
+    "credit": "Massimo Catarinella",
+    "source": "https://commons.wikimedia.org/wiki/File:TowerBridge.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P039": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this prehistoric landmark called?",
+    "answers": [
+      "The White Cliffs of Dover",
+      "Avebury Manor",
+      "Hadrian's Wall",
+      "Stonehenge"
+    ],
+    "correct": 3,
+    "file": "P039.jpg",
+    "credit": "RedNovember82",
+    "source": "https://commons.wikimedia.org/wiki/File:Stonehenge%2C_Wiltshire%2C_England.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P040": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this famous tower called?",
+    "answers": [
+      "CN Tower",
+      "Leaning Tower of Pisa",
+      "Eiffel Tower",
+      "Blackpool Tower"
+    ],
+    "correct": 2,
+    "file": "P040.jpg",
+    "credit": "Kate",
+    "source": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower%2C_Paris.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P041": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this landmark called?",
+    "answers": [
+      "Angel of the North",
+      "Statue of Liberty",
+      "Christ the Redeemer",
+      "Nelson's Column"
+    ],
+    "correct": 1,
+    "file": "P041.jpg",
+    "credit": "Tori Crouch",
+    "source": "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_-_New_York.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P042": {
+    "category": "Famous Landmarks",
+    "prompt": "What city is this famous building in?",
+    "answers": [
+      "Auckland",
+      "Melbourne",
+      "Sydney",
+      "Brisbane"
+    ],
+    "correct": 2,
+    "file": "P042.jpg",
+    "credit": "Unknown author (PxHere)",
+    "source": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_%282017%29.jpg",
+    "licence": "CC0 1.0",
+    "terms": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  "P043": {
+    "category": "Famous Landmarks",
+    "prompt": "Which Italian city is this landmark in?",
+    "answers": [
+      "Pisa",
+      "Rome",
+      "Venice",
+      "Milan"
+    ],
+    "correct": 0,
+    "file": "P043.jpg",
+    "credit": "Maksym Kozlenko",
+    "source": "https://commons.wikimedia.org/wiki/File:Leaning_Tower_at_Pisa.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P044": {
+    "category": "Famous Landmarks",
+    "prompt": "Which country is this famous landmark in?",
+    "answers": [
+      "Egypt",
+      "India",
+      "Turkey",
+      "Pakistan"
+    ],
+    "correct": 1,
+    "file": "P044.jpg",
+    "credit": "Vinay8861",
+    "source": "https://commons.wikimedia.org/wiki/File:THE_TAJ_MAHAL.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P045": {
+    "category": "Famous Landmarks",
+    "prompt": "What is this ancient Roman landmark called?",
+    "answers": [
+      "The Colosseum",
+      "The Pantheon",
+      "The Parthenon",
+      "The Acropolis"
+    ],
+    "correct": 0,
+    "file": "P045.jpg",
+    "credit": "Podluzhnaya",
+    "source": "https://commons.wikimedia.org/wiki/File:Colosseum%2C_Rome.JPG",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P046": {
+    "category": "Famous Landmarks",
+    "prompt": "Which UK city is this castle in?",
+    "answers": [
+      "Cardiff",
+      "London",
+      "Edinburgh",
+      "York"
+    ],
+    "correct": 2,
+    "file": "P046.jpg",
+    "credit": "Tilmandralle",
+    "source": "https://commons.wikimedia.org/wiki/File:Edinburgh_castle.jpg",
+    "licence": "Public domain",
+    "terms": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "P047": {
+    "category": "Famous Landmarks",
+    "prompt": "Which British seaside town is this famous tower in?",
+    "answers": [
+      "Bournemouth",
+      "Blackpool",
+      "Scarborough",
+      "Brighton"
+    ],
+    "correct": 1,
+    "file": "P047.jpg",
+    "credit": "Mayašleča",
+    "source": "https://commons.wikimedia.org/wiki/File:Blackpool_Tower%2C_Blackpool.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P048": {
+    "category": "Famous Landmarks",
+    "prompt": "What is the name of this landmark?",
+    "answers": [
+      "Offa's Dyke",
+      "Hadrian's Wall",
+      "Berlin Wall",
+      "Great Wall of China"
+    ],
+    "correct": 3,
+    "file": "P048.jpg",
+    "credit": "Eunice winG",
+    "source": "https://commons.wikimedia.org/wiki/File:Great_Wall_of_China.jpg",
+    "licence": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "P049": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Fox",
+      "Red panda",
+      "Meerkat",
+      "Raccoon"
+    ],
+    "correct": 1,
+    "file": "P049.jpg",
+    "credit": "Greg Hume",
+    "source": "https://commons.wikimedia.org/wiki/File:RedPandaFullBody.JPG",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P050": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Meerkat",
+      "Squirrel",
+      "Otter",
+      "Ferret"
+    ],
+    "correct": 0,
+    "file": "P050.jpg",
+    "credit": "Adrian Pingstone",
+    "source": "https://commons.wikimedia.org/wiki/File:Meerkat_arp.jpg",
+    "licence": "Public domain",
+    "terms": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "P051": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Wombat",
+      "Sloth",
+      "Koala",
+      "Panda"
+    ],
+    "correct": 2,
+    "file": "P051.jpg",
+    "credit": "Thomas",
+    "source": "https://commons.wikimedia.org/wiki/File:Koala_Bear.jpg",
+    "licence": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "P052": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which bird is pictured?",
+    "answers": [
+      "Penguin",
+      "Seagull",
+      "Toucan",
+      "Puffin"
+    ],
+    "correct": 3,
+    "file": "P052.jpg",
+    "credit": "BirdingInSpain",
+    "source": "https://commons.wikimedia.org/wiki/File:Atlantic_Puffin%2C_Fratercula_arctica.jpg",
+    "licence": "CC BY-SA 3.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "P053": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which type of bird is pictured?",
+    "answers": [
+      "Penguin",
+      "Ostrich",
+      "Albatross",
+      "Puffin"
+    ],
+    "correct": 0,
+    "file": "P053.jpg",
+    "credit": "Pavan Nair",
+    "source": "https://commons.wikimedia.org/wiki/File:Emperor_Penguin.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P054": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Water buffalo",
+      "Elephant",
+      "Hippopotamus",
+      "Rhinoceros"
+    ],
+    "correct": 3,
+    "file": "P054.jpg",
+    "credit": "JPS pet Nation",
+    "source": "https://commons.wikimedia.org/wiki/File:Rhinoceros_photo.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P055": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Llama",
+      "Giraffe",
+      "Alpaca",
+      "Camel"
+    ],
+    "correct": 3,
+    "file": "P055.jpg",
+    "credit": "Gregory Moine",
+    "source": "https://commons.wikimedia.org/wiki/File:Dromedary_Camel_%28camelus_dromedarius%29.jpg",
+    "licence": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "P056": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Polar bear",
+      "Brown bear",
+      "Panda",
+      "Black bear"
+    ],
+    "correct": 0,
+    "file": "P056.jpg",
+    "credit": "KylePiira",
+    "source": "https://commons.wikimedia.org/wiki/File:A_polar_bear.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P057": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Donkey",
+      "Antelope",
+      "Zebra",
+      "Giraffe"
+    ],
+    "correct": 2,
+    "file": "P057.jpg",
+    "credit": "Raja Vikrant Sharma",
+    "source": "https://commons.wikimedia.org/wiki/File:A_Zebra.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P058": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Tapir",
+      "Rhinoceros",
+      "Elephant",
+      "Hippopotamus"
+    ],
+    "correct": 2,
+    "file": "P058.jpg",
+    "credit": "Timothy Akolamazima",
+    "source": "https://commons.wikimedia.org/wiki/File:African_elephant_front_view_portrait.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P059": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Chimpanzee",
+      "Orangutan",
+      "Gorilla",
+      "Baboon"
+    ],
+    "correct": 1,
+    "file": "P059.jpg",
+    "credit": "KelvinToh",
+    "source": "https://commons.wikimedia.org/wiki/File:Orangutan_at_Semenggoh_Nature_reserve.jpg",
+    "licence": "CC BY-SA 4.0",
+    "terms": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "P060": {
+    "category": "Animals and Wildlife",
+    "prompt": "Which animal is pictured?",
+    "answers": [
+      "Okapi",
+      "Giraffe",
+      "Ostrich",
+      "Camel"
+    ],
+    "correct": 1,
+    "file": "P060.jpg",
+    "credit": "William Warby",
+    "source": "https://commons.wikimedia.org/wiki/File:Giraffe_%282405348668%29.jpg",
+    "licence": "CC BY 2.0",
+    "terms": "https://creativecommons.org/licenses/by/2.0/"
+  }
+}
+</script>
 <script type="application/json" id="christmas">
 [
   [
@@ -683,11 +1654,47 @@ function preset(label,raw) {
   while(packs.has(id)) id += ' (preset)'
   packs.set(id,raw)
   presets.set(id,label)
+  return id
 }
 const christmas = JSON.parse($('christmas').textContent)
 for(const [title,lines] of christmas) preset(title,lines.join('\n'))
 preset('All 420 questions',christmas.flatMap(([,lines])=>lines).join('\n'))
 let current = presets.keys().next().value
+const pictures=JSON.parse($('pictures').textContent)
+const pictureLists=new Set()
+const pictureBank=Object.entries(pictures).map(([picture,{prompt,answers,correct}])=>({picture,prompt,answers,correct}))
+for(const category of new Set(Object.values(pictures).map(p=>p.category))) {
+  pictureLists.add(preset('Picture round · '+category,pictureBank.filter(q=>pictures[q.picture].category===category)))
+}
+pictureLists.add(preset('All 60 picture questions',pictureBank))
+
+function showPicture(id) {
+  const picture=pictures[id]
+  if(!picture) return
+  const img=new Image()
+  img.id='clue'
+  img.alt='Picture clue · '+picture.category
+  img.onerror=()=>{ img.alt='Picture unavailable. Refresh to retry.' }
+  img.src='pictures/'+picture.file
+  $('answers').before(img)
+}
+function showCredit(id) {
+  const picture=pictures[id]
+  if(!picture) return
+  const credit=document.createElement('div')
+  credit.id='credit'
+  for(const [text,url] of [[picture.credit,picture.source],[picture.licence,picture.terms]]) {
+    if(credit.childNodes.length) credit.append(' · ')
+    if(!url) { credit.append(text); continue }
+    const link=document.createElement('a')
+    link.href=url
+    link.target='_blank'
+    link.rel='noopener'
+    link.textContent=text
+    credit.append(link)
+  }
+  panel.append(credit)
+}
 function parse(raw) {
   const questions = []
   raw.split(/\r?\n/).forEach((line,i)=>{
@@ -703,6 +1710,9 @@ function parse(raw) {
   if(!questions.length) throw Error('Add at least one question.')
   return questions
 }
+function selectedQuestions() {
+  return pictureLists.has(current) ? packs.get(current) : parse(packs.get(current))
+}
 function home() {
   document.body.className=""
   $("notice").textContent=""
@@ -712,18 +1722,20 @@ function home() {
   if(location.protocol!=="file:") liveMenu()
   const group=document.createElement('optgroup')
   group.label='Family Christmas Trivia'
-  for(const [id,label] of presets) group.append(new Option(label,id))
-  $('pack').append(group)
+  const photos=document.createElement('optgroup')
+  photos.label='Family Christmas Picture Quiz'
+  for(const [id,label] of presets) (pictureLists.has(id)?photos:group).append(new Option(label,id))
+  $('pack').append(photos,group)
   for(const name of packs.keys()) if(!presets.has(name)) $('pack').add(new Option(name,name))
   $('pack').value=current
   $('pack').onchange=()=>{
     current=$('pack').value
-    const n=parse(packs.get(current)).length
-    $('count').textContent=(presets.has(current)?'Family Christmas Trivia · ':'')+n+(n===1?' question':' questions')+' · 1 point each'
+    const n=selectedQuestions().length
+    $('count').textContent=(pictureLists.has(current)?'Picture Quiz · ':presets.has(current)?'Family Christmas Trivia · ':'')+n+(n===1?' question':' questions')+' · 1 point each'
     $('edit').hidden=current===starter || presets.has(current)
   }
   $('pack').onchange()
-  $('play').onclick=()=>round(parse(packs.get(current)),0,0)
+  $('play').onclick=()=>round(selectedQuestions(),0,0)
   $('add').onclick=()=>editor()
   $('edit').onclick=()=>editor(current)
 }
@@ -766,6 +1778,7 @@ function round(questions,index,score) {
     <button class="primary" id="next" hidden></button><button class="link" id="quit">Quit quiz</button>`
   $('quit').onclick=home
   $('question').textContent=q.prompt
+  showPicture(q.picture)
   const buttons=q.answers.map((answer,i)=>{
     const button=document.createElement('button')
     button.style.setProperty('--tint',['#ffc1cb','#bde6ff','#ffe492','#d9caff'][i])
@@ -781,6 +1794,7 @@ function round(questions,index,score) {
       if(i===q.correct) score++
       else button.className='wrong'
       $('feedback').textContent=i===q.correct?'Correct! +1 point':'Correct answer: '+q.answers[q.correct]
+      showCredit(q.picture)
       $('next').hidden=false
       $('next').textContent=index+1===questions.length?'See results →':'Next question →'
       $('next').onclick=()=>round(questions,index+1,score)

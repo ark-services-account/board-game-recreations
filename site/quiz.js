@@ -16,7 +16,7 @@ function liveMenu() {
   $('play').textContent='Play solo'
   $('play').insertAdjacentHTML('beforebegin','<button class="primary" id="host">Host live quiz</button>')
   $('join').onclick=()=>joinForm('')
-  $('host').onclick=()=>enter('host',{action:'create',questions:parse(packs.get(current))})
+  $('host').onclick=()=>enter('host',{action:'create',questions:selectedQuestions()})
 }
 
 function joinForm(code) {
@@ -141,6 +141,9 @@ function draw(s) {
   else if(done) $('headline').textContent='Final scores'
   else {
     $('headline').textContent=s.prompt
+    showPicture(s.picture)
+    if(host && s.picture) $('title').textContent+=' · '+s.picture
+    if(reveal) showCredit(s.picture)
     s.answers.forEach((answer,i)=>{
       const button=document.createElement('button')
       button.style.setProperty('--tint',['#ffc1cb','#bde6ff','#ffe492','#d9caff'][i])
