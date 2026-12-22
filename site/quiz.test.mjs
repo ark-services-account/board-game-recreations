@@ -95,3 +95,30 @@ test('only the host can send a room to an open, paired display', () => {
   assert.deepEqual(quiz({action:'display',display}),{})
   quiz({...host,action:'close'})
 })
+
+test('Pictures excludes previously selected trivia at every difficulty and length', async () => {
+  const {readFile}=await import('node:fs/promises')
+  const {runInNewContext}=await import('node:vm')
+  const html=await readFile(new URL('quiz.html',import.meta.url),'utf8')
+  const script=html.split('<script>')[1].split('</script>')[0]
+  const document={getElementById(id){
+    return {textContent:html.split('id="'+id+'">')[1]?.split('</script>')[0]}
+  }}
+  runInNewContext(script+`
+    chosen=new Set(topics)
+    tab='Pictures'
+    for(difficulty of [0,1,2,3]) {
+      for(shuffle of [true,false]) {
+        for(limit of [0,5,20]) {
+          const quiz=selectedQuestions()
+          assert.ok(quiz.length && quiz.every(q=>pictures[q.picture]))
+        }
+      }
+    }
+    difficulty=limit=0
+    tab='Trivia'
+    assert.equal(selectedQuestions().length,840)
+    tab='All'
+    assert.equal(selectedQuestions().length,900)
+  `,{document,assert})
+})

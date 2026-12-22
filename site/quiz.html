@@ -160,6 +160,9 @@ main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
   .setup section{padding:20px;margin-top:8px}
   #topics{max-height:28vh}
 }
+#formatHint{margin:0 0 10px;text-align:left;font-size:14px;color:#53466f}
+@media(max-width:480px){#topics{max-height:clamp(130px,25svh,235px)}}
+@media(max-height:680px) and (max-width:760px){#formatHint{font-size:13px;margin-bottom:5px}#topics{max-height:125px}}
 </style>
 <div id="notice" role="alert"></div><main>
 <svg width="146" height="116" viewBox="0 0 160 130" aria-hidden="true">
@@ -12420,7 +12423,17 @@ function showPicture(id) {
   const img=new Image()
   img.id='clue'
   img.alt='Picture clue · '+picture.category
-  img.onerror=()=>{ img.alt='Picture unavailable. Refresh to retry.' }
+  img.onerror=()=>{
+    if(!img.isConnected) return
+    const retry=document.createElement('button')
+    retry.type='button'
+    retry.textContent='Picture unavailable · Tap to retry'
+    retry.onclick=()=>{
+      retry.replaceWith(img)
+      img.src='pictures/'+picture.file+'?retry='+Date.now()
+    }
+    img.replaceWith(retry)
+  }
   img.src='pictures/'+picture.file
   $('answers').before(img)
 }
@@ -12468,9 +12481,14 @@ function uniqueImages(list) {
   })
 }
 let chosen=new Set(), difficulty=0, shuffle=true, tab='All', limit=0
+function matchesFormat(topic) {
+  return tab==='All' || topic.kind===tab
+}
 function pool() {
   if(!presets.has(current)) return parse(packs.get(current))
-  return library.filter(t=>chosen.has(t.id)).flatMap(t=>t.questions).filter(q=>!difficulty || q.level===difficulty)
+  return library.filter(t=>matchesFormat(t) && chosen.has(t.id)).flatMap(t=>t.questions)
+    .filter(q=>tab==='All' || (tab==='Pictures' ? !!q.picture : !q.picture))
+    .filter(q=>!difficulty || q.level===difficulty)
 }
 function selectedQuestions() {
   let list=pool()
@@ -12506,6 +12524,7 @@ function home(saved) {
     <div id="steps"><span aria-current="step">1 · Topics</span><span>2 · Settings</span><span>3 · Play</span></div>
     <div id="pick">
       <div class="tabs" id="tabs"></div>
+      <p id="formatHint" role="status"></p>
       <input type="search" id="search" placeholder="Search topics, e.g. logos" aria-label="Search topics">
       <div class="row" id="tools">
         <label class="switch"><input type="checkbox" id="mix"> Mix topics</label>
@@ -12534,7 +12553,7 @@ function home(saved) {
     <button class="link" id="previous" hidden></button>`
   if(location.protocol!=='file:') liveMenu()
   const personal=()=>[...packs.keys()].filter(id=>!presets.has(id)).map(id=>({id,text:id,kind:'My lists',questions:parse(packs.get(id))}))
-  const visible=()=> (tab==='My lists'?personal():library).filter(t=>(tab==='All'||tab===t.kind)&&t.text.toLowerCase().includes($('search').value.trim().toLowerCase()))
+  const visible=()=> (tab==='My lists'?personal():library).filter(t=>matchesFormat(t)&&t.text.toLowerCase().includes($('search').value.trim().toLowerCase()))
   let step=0
   function refresh(){
     const own=!presets.has(current)
@@ -12546,6 +12565,7 @@ function home(saved) {
     $('settings').disabled=!n
     $('difficultyLabel').hidden=$('difficulty').hidden=own
     $('difficulty').value=own?0:difficulty
+    $('difficulty').options[1].text=pics===n && n?'Easy · Identify the picture':'Easy'
     $('shuffle').checked=shuffle
     $('repeatLabel').hidden=!pics||!!difficulty
     $('repeat').checked=repeatImages
@@ -12579,6 +12599,7 @@ function home(saved) {
   function render(){
     $('topics').replaceChildren()
     const lists=tab==='My lists'
+    $('formatHint').textContent=tab==='Pictures'?'Pictures only. Choose Easy for “What is it?” questions.':tab==='Trivia'?'Text questions only.':tab==='All'?'Choose one topic or turn on Mix topics to combine them.':'Choose a saved list or add your own.'
     $('add').hidden=!lists
     $('mix').parentElement.hidden=lists
     $('all').hidden=lists||!$('mix').checked
@@ -12613,6 +12634,10 @@ function home(saved) {
     b.onclick=()=>{
       if((tab==='My lists')!==(name==='My lists')) {clearSelection();$('mix').checked=false}
       tab=name
+      // A format tab must never retain a hidden topic of the opposite kind.
+      if(tab==='Pictures' || tab==='Trivia'){
+        for(const topic of library) if(!matchesFormat(topic)) chosen.delete(topic.id)
+      }
       $('search').value=''
       render()
     }
