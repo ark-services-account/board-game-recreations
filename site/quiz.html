@@ -57,13 +57,11 @@ main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
 .setup main>svg{width:68px;height:62px;vertical-align:middle}
 .setup h1{display:inline-block;font-size:clamp(30px,5vw,52px);vertical-align:middle;margin:0 0 0 8px}
 .setup section{padding:clamp(14px,3vw,32px)}
-.top,.builder,.tabs,#topics{display:grid;gap:12px}
+.top,.tabs,#topics{display:grid;gap:12px}
 .top{grid-template-columns:1fr auto;align-items:center;text-align:left;margin-bottom:22px}
-.top h2,aside h2{margin:0}
+.top h2{margin:0}
 #join{margin:0;font-size:16px;padding:10px 16px}
-.builder{grid-template-columns:1.65fr 1fr;gap:24px;text-align:left}
-.builder>*{min-width:0}
-#mix{background:#baf3da;margin-bottom:16px;padding:10px}
+
 .tabs{grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:14px}
 .tabs button{padding:9px 0;font-size:14px;border:0;box-shadow:none;background:#f3f1f9}
 .tabs [aria-pressed=true]{background:#633be4;color:white}
@@ -72,14 +70,12 @@ main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
 #topics small{margin:4px 0 0;font-size:12px;font-weight:600}
 #topics [aria-pressed=true]{background:#eee8ff;border-color:#653ce7;color:#4925b5}
 #topics [aria-pressed=true]::before{content:'✓ ';float:right}
-aside{background:#f5f1ff;padding:22px;border-radius:20px;align-self:start}
 #summary{color:#5630bd;font-size:15px;margin-bottom:8px}
-aside h2{font-size:30px;margin-bottom:22px}
 .switch{display:flex;align-items:center;gap:9px;margin:20px 0 4px}
 .switch input{width:22px;height:22px;accent-color:#653ce7}
 .setup #play:not(:only-child){background:white;color:#211936;font-size:17px}
 .setup button:disabled{opacity:.5}
-@media(max-width:720px){.builder{grid-template-columns:1fr;gap:8px}.top h2{font-size:23px}.tabs button{font-size:12px}#topics{max-height:28vh}#topics button{font-size:14px;padding:9px}.setup .link{padding:10px}.top{margin-bottom:12px}aside{padding:16px}}
+@media(max-width:720px){.top h2{font-size:23px}.tabs button{font-size:12px}#topics{max-height:28vh}#topics button{font-size:14px;padding:9px}.setup .link{padding:10px}.top{margin-bottom:12px}}
 [hidden]{display:none!important}
 #hostName{margin-top:10px}
 #answers button span,.row span,.lobby>div{min-width:0;overflow-wrap:anywhere}
@@ -112,20 +108,57 @@ aside h2{font-size:30px;margin-bottom:22px}
   .setup .tabs button{min-height:44px}
   .setup .switch{margin:12px 0 4px}
   .switch input{flex-shrink:0}
-  .setup aside{min-width:0}
+
 }
 @media(max-height:670px) and (max-width:760px){
   .live #answers{grid-template-columns:repeat(2,minmax(0,1fr))}
   .live #answers button,.live.screen #answers button{padding:8px 6px;font-size:15px;gap:5px}
   .live #answers b{padding:3px 5px}
 }
-#settings{display:none}
+
 @media(max-width:720px){
-  #settings{display:block;background:#653ce7;color:white;margin-top:10px;padding:10px}
+
   .setup main{margin-top:8px}
   .setup section{margin-top:8px}
   .setup main>svg{height:48px;width:55px}
-  .setup aside{scroll-margin-top:8px}
+
+}
+.setup main{width:min(720px,95%)}
+#heading{font-size:clamp(22px,4vw,32px);outline:none}
+#steps{display:flex;gap:6px;margin-bottom:18px}
+#steps span{flex:1;color:#655c79;font-size:14px;padding:7px 0;border-bottom:4px solid #e8e3ef}
+#steps [aria-current=step]{border-color:#653ce7;color:#5026c0;font-weight:900}
+#tools{min-height:50px}
+#tools .switch,#tools .link{margin:0;padding:8px 0}
+#selection{display:flex;align-items:center;gap:8px;background:#f3efff;color:#4925b5;border-radius:14px;padding:12px;margin-top:14px;text-align:left}
+#selected{flex:1;max-height:16vh;overflow:auto;font-size:16px}
+#selection .link{padding:4px}
+#options,#launch{text-align:left}
+#options label,#launch label{margin-top:18px}
+#summary,#count{font-size:16px;margin:14px 0 0}
+#previous{margin-top:12px}
+#topics{max-height:clamp(152px,32svh,350px)}
+@media(max-width:480px){
+  #steps span{font-size:12px}
+  #heading{font-size:20px}
+  .setup #search{padding:10px}
+  #selection{padding:9px}
+  #selected{font-size:14px}
+  .setup #settings{font-size:17px}
+  #topics{max-height:clamp(142px,29svh,260px)}
+}
+@media(max-height:680px) and (max-width:760px){
+  .setup main>svg,.setup h1{display:none}
+  .setup section{padding:12px}
+  .setup #steps,.setup .tabs,.setup .top{margin-bottom:8px}
+  #tools{min-height:42px}
+  #selection{margin-top:8px}
+  .setup #settings{padding:10px;margin-top:10px}
+}
+@media(min-width:761px) and (max-height:860px){
+  .setup main{margin:8px auto}
+  .setup section{padding:20px;margin-top:8px}
+  #topics{max-height:28vh}
 }
 </style>
 <div id="notice" role="alert"></div><main>
@@ -12434,7 +12467,7 @@ function uniqueImages(list) {
     return true
   })
 }
-let chosen=new Set([topics[0]]), difficulty=0, shuffle=true, tab='All', limit=0
+let chosen=new Set(), difficulty=0, shuffle=true, tab='All', limit=0
 function pool() {
   if(!presets.has(current)) return parse(packs.get(current))
   return library.filter(t=>chosen.has(t.id)).flatMap(t=>t.questions).filter(q=>!difficulty || q.level===difficulty)
@@ -12457,65 +12490,112 @@ function selectedQuestions() {
   }
   return selected
 }
-function home() {
+function home(saved) {
   document.body.className='setup'
   scrollTo(0,0)
   $('notice').textContent=''
-  panel.innerHTML=`<div class="top"><h2>Build your quiz</h2><div id="actions"></div></div>
-  <div class="builder"><div>
-    <button id="mix">Mix all trivia + pictures</button>
-    <div class="tabs" id="tabs"></div>
-    <input type="search" id="search" placeholder="Find a topic…" aria-label="Find a topic">
-    <div class="row"><button class="link" id="all">Select all</button><button class="link" id="clear">Clear</button></div>
-    <div id="topics"></div>
-    <button id="settings">Quiz settings ↓</button>
-    <button class="link" id="add">+ Add a list</button><button class="link" id="edit">Edit list</button>
-  </div><aside>
-    <div id="summary"></div><h2 id="count"></h2>
-    <label for="difficulty">Difficulty</label>
-    <select id="difficulty"><option value="0">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select>
-    <label for="length">Quiz length</label><select id="length"></select>
-    <label class="switch"><input type="checkbox" id="shuffle"> Shuffle questions</label>
-    <label class="switch" id="repeatLabel"><input type="checkbox" id="repeat"> Include follow-ups using the same pictures</label>
-    <button class="primary" id="play">Play solo</button>
-  </aside></div>`
+  delete panel.dataset.phase
+  const custom=typeof saved==='string' && packs.has(saved)
+  current=custom?saved:topics[0]
+  chosen.clear()
+  tab=custom?'My lists':'All'
+  difficulty=limit=0
+  shuffle=true
+  repeatImages=false
+  panel.innerHTML=`<div class="top"><h2 id="heading" tabindex="-1">Choose a topic</h2><div id="actions"></div></div>
+    <div id="steps"><span aria-current="step">1 · Topics</span><span>2 · Settings</span><span>3 · Play</span></div>
+    <div id="pick">
+      <div class="tabs" id="tabs"></div>
+      <input type="search" id="search" placeholder="Search topics, e.g. logos" aria-label="Search topics">
+      <div class="row" id="tools">
+        <label class="switch"><input type="checkbox" id="mix"> Mix topics</label>
+        <button class="link" id="all" hidden>Select all</button>
+        <button class="link" id="add" hidden>+ Add a list</button>
+      </div>
+      <div id="topics"></div>
+    </div>
+    <div id="selection"><strong id="selected" aria-live="polite"></strong>
+      <button class="link" id="clear">Clear</button><button class="link" id="edit">Edit list</button>
+    </div>
+    <button class="primary" id="settings">Next · Quiz settings →</button>
+    <div id="options" hidden>
+      <label for="difficulty" id="difficultyLabel">Difficulty</label>
+      <select id="difficulty"><option value="0">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select>
+      <label for="length">Quiz length</label><select id="length"></select>
+      <label class="switch"><input type="checkbox" id="shuffle"> Shuffle question order</label>
+      <label class="switch" id="repeatLabel"><input type="checkbox" id="repeat"> Include follow-ups using the same pictures</label>
+      <p id="summary"></p>
+      <button class="primary" id="review">Next · Review &amp; play →</button>
+    </div>
+    <div id="launch" hidden>
+      <p id="count"></p>
+      <button class="primary" id="play">Play solo</button>
+    </div>
+    <button class="link" id="previous" hidden></button>`
   if(location.protocol!=='file:') liveMenu()
   const personal=()=>[...packs.keys()].filter(id=>!presets.has(id)).map(id=>({id,text:id,kind:'My lists',questions:parse(packs.get(id))}))
-  const visible=()=> (tab==='My lists'?personal():library).filter(t=>(tab==='All'||tab===t.kind)&&t.text.toLowerCase().includes($('search').value.toLowerCase()))
+  const visible=()=> (tab==='My lists'?personal():library).filter(t=>(tab==='All'||tab===t.kind)&&t.text.toLowerCase().includes($('search').value.trim().toLowerCase()))
+  let step=0
   function refresh(){
     const own=!presets.has(current)
     const list=uniqueImages(pool()), n=list.length, pics=list.filter(q=>q.picture).length
-    $('summary').textContent=own?current:(n-pics)+' trivia · '+pics+' pictures available'
-    $('count').textContent=(limit?Math.min(limit,n):n)+' questions'
-    $('difficulty').disabled=own
+    const names=own?[current]:library.filter(t=>chosen.has(t.id)).map(t=>t.text)
+    $('selected').textContent=!names.length?'No topic selected':names.length===topics.length?'All 40 topics':names.join(' · ')
+    $('clear').hidden=step!==0||!n
+    $('edit').hidden=step!==0||!own||current===starter
+    $('settings').disabled=!n
+    $('difficultyLabel').hidden=$('difficulty').hidden=own
     $('difficulty').value=own?0:difficulty
     $('shuffle').checked=shuffle
     $('repeatLabel').hidden=!pics||!!difficulty
     $('repeat').checked=repeatImages
     $('length').replaceChildren(new Option('All available ('+n+')',0))
-    for(const size of [10,12,20,30,50,100]) if(size<n) $('length').add(new Option(size+' questions',size))
+    for(const size of [5,10,12,20,30,50,100]) if(size<n) $('length').add(new Option(size+' questions',size))
     if(limit>=n) limit=0
     $('length').value=limit
-    $('edit').hidden=!own||current===starter
-    for(const id of ['host','play']) if($(id)) $(id).disabled=!n
+    const format=!pics?'Trivia only':pics===n?'Pictures only':'Trivia and pictures'
+    $('summary').textContent=format+' · '+n+' available'
+    $('count').textContent=[(limit||n)+' questions',format,own?'':$('difficulty').selectedOptions[0].text,shuffle?'Shuffled':'In order'].filter(Boolean).join(' · ')
     for(const button of $('topics').children) button.setAttribute('aria-pressed',own?button.topic===current:chosen.has(button.topic))
+  }
+  function show(index){
+    step=index
+    $('heading').textContent=['Choose a topic','Quiz settings','Ready to play?'][step]
+    ;[...$('steps').children].forEach((el,i)=>el.setAttribute('aria-current',i===step?'step':'false'))
+    $('pick').hidden=$('settings').hidden=$('actions').hidden=step!==0
+    $('options').hidden=step!==1
+    $('launch').hidden=step!==2
+    $('previous').hidden=step===0
+    $('previous').textContent=step===1?'← Change topics':'← Change settings'
+    refresh()
+    $('heading').focus({preventScroll:true})
+    scrollTo(0,0)
+  }
+  function clearSelection(){
+    current=topics[0]
+    chosen.clear()
+    refresh()
   }
   function render(){
     $('topics').replaceChildren()
-    $('all').hidden=tab==='My lists'
+    const lists=tab==='My lists'
+    $('add').hidden=!lists
+    $('mix').parentElement.hidden=lists
+    $('all').hidden=lists||!$('mix').checked
+    $('all').textContent=$('search').value?'Add matches':tab==='All'?'Add all 40':'Add all '+tab.toLowerCase()
     for(const b of $('tabs').children) b.setAttribute('aria-pressed',b.textContent===tab)
     for(const t of visible()){
       const b=document.createElement('button')
       b.topic=t.id
       b.textContent=t.text
       const meta=document.createElement('small')
-      meta.textContent=t.kind+' · '+uniqueImages(t.questions.filter(q=>!difficulty||!q.level||q.level===difficulty)).length
+      meta.textContent=t.kind==='Pictures'?new Set(t.questions.map(q=>q.picture)).size+' pictures':t.questions.length+' questions'
       b.append(meta)
       b.onclick=()=>{
-        if(t.kind==='My lists') current=t.id
+        if(lists){chosen.clear();current=t.id}
         else {
-          if(!presets.has(current)) chosen.clear()
           current=topics[0]
+          if(!$('mix').checked) chosen.clear()
           if(chosen.has(t.id)) chosen.delete(t.id)
           else chosen.add(t.id)
         }
@@ -12524,34 +12604,39 @@ function home() {
       $('topics').append(b)
     }
     if(!$('topics').children.length) $('topics').textContent='No matching topics'
+    $('topics').scrollTop=0
     refresh()
   }
   for(const name of ['All','Trivia','Pictures','My lists']){
     const b=document.createElement('button')
     b.textContent=name
-    b.onclick=()=>{tab=name;$('search').value='';render()}
+    b.onclick=()=>{
+      if((tab==='My lists')!==(name==='My lists')) {clearSelection();$('mix').checked=false}
+      tab=name
+      $('search').value=''
+      render()
+    }
     $('tabs').append(b)
   }
-  $('mix').onclick=()=>{
-    current=topics[0]
-    chosen=new Set(topics)
-    shuffle=true
-    tab='All'
-    $('search').value=''
+  $('mix').onchange=()=>{
+    if(!$('mix').checked && chosen.size>1) clearSelection()
     render()
   }
-  $('all').onclick=()=>{current=topics[0];for(const t of visible()) chosen.add(t.id);refresh()}
-  $('clear').onclick=()=>{current=topics[0];chosen.clear();refresh()}
-  $('settings').onclick=()=>document.querySelector('aside').scrollIntoView({block:'start'})
+  $('all').onclick=()=>{for(const t of visible()) chosen.add(t.id);refresh()}
+  $('clear').onclick=clearSelection
+  $('settings').onclick=()=>show(1)
+  $('review').onclick=()=>show(2)
+  $('previous').onclick=()=>show(step-1)
   $('search').oninput=render
-  $('difficulty').onchange=()=>{difficulty=Number($('difficulty').value);render()}
+  $('difficulty').onchange=()=>{difficulty=Number($('difficulty').value);refresh()}
   $('length').onchange=()=>{limit=Number($('length').value);refresh()}
-  $('repeat').onchange=()=>{repeatImages=$('repeat').checked;render()}
-  $('shuffle').onchange=()=>{shuffle=$('shuffle').checked}
+  $('repeat').onchange=()=>{repeatImages=$('repeat').checked;refresh()}
+  $('shuffle').onchange=()=>{shuffle=$('shuffle').checked;refresh()}
   $('play').onclick=()=>{document.body.className='';round(selectedQuestions(),0,0);scrollTo(0,0)}
   $('add').onclick=()=>editor()
   $('edit').onclick=()=>editor(current)
   render()
+  refresh()
 }
 function editor(original) {
   document.body.className='live'
@@ -12573,9 +12658,7 @@ function editor(original) {
     } catch(e) { $('error').textContent=e.message; return }
     if(original) packs.delete(original)
     packs.set(name,raw)
-    tab="My lists"
-    current=name
-    home()
+    home(name)
     try { localStorage.setItem(key,JSON.stringify([...packs].filter(([id])=>id!==starter && !presets.has(id)))) }
     catch { panel.append('Storage unavailable. This list will only last until you reload.') }
   }
