@@ -30,6 +30,7 @@ const assets = new Map(
     'touch.png',
     'risk.svg',
     'quiz.html',
+    'master.svg',
     ...readdirSync(new URL('./pictures/', import.meta.url)).filter(file => /^P[0-9]{3}\.(png|svg|jpg)$/.test(file)).map(file => 'pictures/' + file),
     'quiz.js', 'qrcode.js',
     'account.js',

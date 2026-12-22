@@ -62,7 +62,6 @@ function tvButton(){
 }
 
 function liveMenu() {
-  $('actions').insertAdjacentHTML('afterbegin','<button class="primary" id="join">Join with a code</button>')
   $('play').textContent='Play solo'
   $('play').insertAdjacentHTML('afterend','<p style="font-size:14px">'+(target?'TV paired · ':'')+'<a href="/tv" target="_blank" rel="noopener">TV setup</a> · Open '+location.host+'/tv on your TV</p>')
   $('play').insertAdjacentHTML('beforebegin',`<label class="switch"><input type="checkbox" id="participate" checked> Play as host</label>
@@ -73,17 +72,16 @@ function liveMenu() {
     $('hostName').hidden=!$('participate').checked
     $('host').textContent=$('participate').checked?'Host & play':'Host only'
   }
-  $('join').onclick=()=>joinForm('')
   $('host').onclick=()=>{
     const name=$('hostName').value.trim()
     remember('quick-quiz-host-name',name)
-    enter('host',{action:'create',questions:selectedQuestions(),name:$('participate').checked?(name||'Host'):undefined})
+    enter('host',{action:'create',seconds:Number($('seconds').value),questions:selectedQuestions(),name:$('participate').checked?(name||'Host'):undefined})
   }
 }
 
 function joinForm(code) {
   document.body.className='live'
-  panel.innerHTML=`<h2>Join Quick Quiz</h2><form>
+  panel.innerHTML=`<h2>Join Quiz Master</h2><form>
     <label for="code">Room code</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
     <label for="nick">Nickname</label><input id="nick" maxlength="24" autocomplete="nickname" required>
     <button class="primary">Join game →</button></form><button class="link" id="tv">Screen mode</button><button class="link" id="back">Back</button>`
@@ -114,6 +112,7 @@ async function enter(role,data) {
 }
 
 function leave() {
+  clearInterval(tick)
   clearTimeout(timer)
   session=null
   if(tvMode) return standby()
@@ -137,13 +136,16 @@ async function poll() {
   const serial=++generation
   clearTimeout(timer)
   try {
+    const sent=Date.now()
     const state=await request({...room,action:'state'})
     if(room!==session || serial!==generation) return
+    offset=state.serverTime-(sent+Date.now())/2
+    delete state.serverTime
     const snapshot=JSON.stringify(state)
     if(previous!==snapshot) {
       const old=previous && JSON.parse(previous)
       if(old && old.phase==='question' && state.phase==='question' && old.index===state.index && old.choice===state.choice) {
-        if(room.role!=='player') updateCount(state)
+        updateCount(state)
       } else draw(state)
       previous=snapshot
     }
@@ -158,7 +160,7 @@ async function poll() {
     $('notice').textContent=e.message+' Retrying…'
     $('notice').dataset.retry='yes'
   }
-  if(session===room && serial===generation) timer=setTimeout(poll,1000)
+  if(session===room && serial===generation) timer=setTimeout(poll,650)
 }
 let generation=0
 
@@ -174,34 +176,121 @@ async function act(action,state,choice) {
   if(session) poll()
 }
 
+let tick, offset=0
 function updateCount(s) {
   const hint=s.name?(s.choice===null?'Pick your answer':'Locked in')+' · ':''
   $('status').textContent=hint+s.answered+' / '+s.players.length+' answered'
 }
+
+function celebrate(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const sky=document.createElement('div')
+  sky.id='celebrate'
+  sky.setAttribute('aria-hidden','true')
+  for(let i=0;i<45;i++){
+    const piece=document.createElement('i')
+    piece.style.left=Math.random()*96+'%'
+    piece.style.background=['#ffc627','#6b45ef','#ff527e','#19bf95'][i%4]
+    piece.style.animationDelay=Math.random()+'s'
+    sky.append(piece)
+  }
+  panel.append(sky)
+  setTimeout(()=>sky.remove(),3600)
+}
+
+function leaderboard(s) {
+  const heading=document.createElement('h3')
+  heading.textContent='Leaderboard'
+  const list=document.createElement('div')
+  list.className='standings'
+  list.tabIndex=0
+  list.setAttribute('aria-label','Player standings')
+  s.players.forEach((p,i)=>{
+    const line=document.createElement('div')
+    line.className='place'+(s.name===p.name?' mine':'')
+    line.style.setProperty('--order',Math.min(i,10))
+    line.style.setProperty('--move',Math.max(-100,Math.min(100,p.movement*45))+'px')
+    const rank=document.createElement('span')
+    rank.textContent='#'+p.rank
+    const name=document.createElement('strong')
+    name.textContent=p.name
+    const delta=document.createElement('small')
+    if(s.phase!=='question'){
+      delta.textContent=p.movement>0?'▲ '+p.movement:p.movement<0?'▼ '+Math.abs(p.movement):'–'
+      if(p.movement<0) delta.className='down'
+    }
+    const score=document.createElement('b')
+    score.textContent=p.score.toLocaleString()+' pts'
+    if(s.phase==='reveal' && p.gained){
+      const gain=document.createElement('em')
+      gain.textContent='+'+p.gained
+      score.append(gain)
+    }
+    line.append(rank,name,delta,score)
+    list.append(line)
+  })
+  $('board').append(heading,list)
+}
+
+function runClock(s) {
+  const question=s.phase==='question'
+  const clock=$('clock')
+  function update(){
+    const now=Date.now()+offset
+    const waiting=question && now<s.starts
+    $('arena').classList.toggle('waiting',waiting)
+    $('answers').inert=waiting
+    const left=Math.max(0,s.until-now)
+    const seconds=Math.ceil(left/1000)
+    if(question){
+      clock.textContent=waiting?'Get ready · '+Math.ceil((s.starts-now)/1000):seconds+'s'
+      $('bar').style.transform='scaleX('+Math.min(1,left/s.duration)+')'
+      if(left<=5000) $('bar').style.background='#df385e'
+      if(!left) $('answers').inert=true
+      if($('advance')) $('advance').disabled=waiting || !left || (!!s.name && s.choice===null)
+    } else {
+      const upcoming=s.index+1===s.total?'Final scores':'Next question'
+      clock.textContent=s.until?upcoming+' in '+seconds+'s':'Paused by host'
+    }
+  }
+  update()
+  if(s.until) tick=setInterval(update,100)
+}
+
 function draw(s) {
+  clearInterval(tick)
   const {code,role}=session
   const host=role==='host', player=role==='player'
   const lobby=s.phase==='lobby', reveal=s.phase==='reveal', done=s.phase==='finished'
   const showQR=lobby && !player
-  const playing=!!s.name
+  const me=s.players.find(p=>p.name===s.name)
+  const old=previous && JSON.parse(previous)
   panel.dataset.phase=s.phase
-  if(!previous || JSON.parse(previous).index!==s.index || JSON.parse(previous).phase!==s.phase) scrollTo(0,0)
+  if(!old || old.index!==s.index || old.phase!==s.phase) scrollTo(0,0)
   panel.innerHTML=`
-    <div class="row"><span id="title"></span><span id="info"></span></div>
-    <div class="${showQR?'lobby':''}">
+    <div class="row"><span id="title"></span><span id="info"></span><span id="rank"></span></div>
+    <div id="arena" class="${showQR?'lobby':'arena'}">
     ${showQR?'<div id="qr"></div>':''}
-    <div><h2 id="headline"></h2>
+    <div>
+    ${done?'<img id="podium" src="/master.svg" alt="">':''}
+    <div id="clock" class="watch"></div>
+    ${s.phase==='question'?'<div id="clockTrack"><div id="bar"></div></div>':''}
+    <h2 id="headline"></h2>
     ${showQR?'<div id="url"></div><div class="pin">'+code+'</div>':''}
+    <div id="result" role="status"></div>
     <div id="answers"></div><p id="status" role="status"></p>
     <div class="roster" id="roster"></div>
-    ${host && !done?'<button class="primary" id="advance"></button>':''}
-    </div></div>
+    ${host && !done && !reveal?'<button class="primary" id="advance"></button>':''}
+    </div>
+    <div id="board"></div></div>
+    ${host && reveal?'<button class="primary" id="advance"></button>'+(s.until?'<button class="link" id="pause">Pause countdown</button>':''):''}
     ${host?'<button id="send" class="link">Send to TV</button><a class="link" target="_blank" rel="noopener" href="?screen='+code+'">Open screen mode ↗</a>':''}
     ${!player && document.fullscreenEnabled?'<button class="link" id="full">Full screen</button>':''}
     <button class="link" id="exit">${host?'End room':'Leave'}</button>`
   tvButton()
-  $('title').textContent=playing?s.name:'Quick Quiz'
+  $('title').textContent=s.name||'Quiz Master'
   $('info').textContent=lobby||done?'Room '+code:'Question '+(s.index+1)+' / '+s.total
+  if(me && !lobby) $('rank').innerHTML='<b>#'+me.rank+'</b> · '+me.score.toLocaleString()+' pts'
   if(showQR) {
     $('headline').textContent='Scan to join'
     $('url').textContent=location.host+'/quiz.html'
@@ -210,12 +299,29 @@ function draw(s) {
     qr.make()
     $('qr').innerHTML=qr.createSvgTag({scalable:true})
   } else if(lobby) $('headline').textContent='You’re in! Waiting for the host…'
-  else if(done) $('headline').textContent='Final scores'
-  else {
+  if(lobby){
+    $('status').textContent=s.players.length+' joined · '+s.duration/1000+'s per question'
+    for(const p of s.players) {
+      const chip=document.createElement('span')
+      chip.textContent=p.name
+      $('roster').append(chip)
+    }
+  } else if(done){
+    const winners=s.players.filter(p=>p.rank===1)
+    $('headline').textContent=!s.players[0].score?'Final scores':winners.length===1?winners[0].name+' wins!':'Joint winners!'
+    leaderboard(s)
+    if(s.players[0].score) celebrate()
+  } else if(reveal){
+    $('headline').textContent='Leaderboard'
+    const feedback=me?(me.gained?'Correct! +'+me.gained+' pts':me.choice===null?'Time’s up':'Incorrect')+' · ':''
+    $('result').textContent=feedback+'Answer: '+s.answers[s.correct]
+    leaderboard(s)
+    if(s.picture) showCredit(s.picture)
+    if($('pause')) $('pause').onclick=()=>act('pause',s)
+    runClock(s)
+  } else {
     $('headline').textContent=s.prompt
     showPicture(s.picture)
-    if(host && !playing && s.picture) $('title').textContent+=' · '+s.picture
-    if(reveal) showCredit(s.picture)
     s.answers.forEach((answer,i)=>{
       const button=document.createElement('button')
       button.style.setProperty('--tint',['#ffc1cb','#bde6ff','#ffe492','#d9caff'][i])
@@ -224,28 +330,18 @@ function draw(s) {
       const label=document.createElement('span')
       label.textContent=answer
       button.append(badge,label)
-      button.disabled=!playing || reveal || s.choice!==null
+      button.disabled=!me || s.choice!==null
       if(i===s.choice) button.style.outline='4px solid #653ce7'
-      if(i===s.correct) button.className='right'
-      else if(reveal && i===s.choice) button.className='wrong'
       button.onclick=()=>act('answer',s,i)
       $('answers').append(button)
     })
-  }
-  if(lobby) $('status').textContent=s.players.length+' joined'
-  else if(reveal) $('status').textContent=(playing?(s.choice===s.correct?'Correct! +1 · ':'Missed it · '):'')+'Answer: '+s.answers[s.correct]
-  else if(!done && player) $('status').textContent=s.choice===null?'Pick one answer':'Answer locked in!'
-  else if(!done) updateCount(s)
-  if(lobby || reveal || done) {
-    for(const p of s.players) {
-      const chip=document.createElement('span')
-      chip.textContent=p.name+(lobby?'':' · '+p.score)
-      $('roster').append(chip)
-    }
+    updateCount(s)
+    if(!player) leaderboard(s)
+    runClock(s)
   }
   if($('advance')) {
-    $('advance').disabled=!s.players.length || (playing && s.phase==='question' && s.choice===null)
-    $('advance').textContent=lobby?'Start quiz':reveal?(s.index+1===s.total?'Final scores':'Next question'):'Reveal answer'
+    if(lobby) $('advance').disabled=!s.players.length
+    $('advance').textContent=lobby?'Start quiz':reveal?(s.index+1===s.total?'Final scores':'Next question'):'End question early'
     $('advance').onclick=()=>act('advance',s)
   }
   if($('full')) $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()

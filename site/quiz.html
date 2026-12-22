@@ -2,10 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quick Quiz · ARK Game Room</title>
+<link rel="icon" href="master.svg"><title>Quiz Master · ARK Game Room</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;color:#211936;background:radial-gradient(#ded6c3 1px,transparent 1.3px) 0 0/22px 22px,#fff9ea;font:600 17px/1.45 system-ui,sans-serif}
+body{margin:0;color:#211936;background:radial-gradient(#d8d0ed 1px,transparent 1.3px) 0 0/22px 22px,#f4f0ff;font:600 17px/1.45 system-ui,sans-serif}
 main{width:min(680px,92%);margin:5vh auto;text-align:center;overflow-wrap:anywhere}
 section{background:white;border:3px solid;border-radius:28px;box-shadow:6px 7px #211936;padding:clamp(18px,4vw,38px);margin:22px 6px 24px 0}
 h1,h2{line-height:1.1;letter-spacing:-.05em;margin:15px 0 25px;font-weight:950}
@@ -163,13 +163,108 @@ main:has(#clue) h2{margin:8px 0 16px;font-size:clamp(21px,3vw,40px)}
 #formatHint{margin:0 0 10px;text-align:left;font-size:14px;color:#53466f}
 @media(max-width:480px){#topics{max-height:clamp(130px,25svh,235px)}}
 @media(max-height:680px) and (max-width:760px){#formatHint{font-size:13px;margin-bottom:5px}#topics{max-height:125px}}
+
+body.welcome{min-height:100svh;display:grid;place-items:center;margin:0;background:radial-gradient(ellipse at 50% 40%,#7448f7,#4522bb 65%,#29116e);overflow-x:hidden}
+.welcome main{position:relative;width:min(510px,88%);margin:5vh auto}
+.welcome main:before,.welcome main:after{content:"";position:fixed;border:clamp(18px,4vw,65px) solid #ffffff10;width:35vw;height:35vw;pointer-events:none;z-index:0;animation:drift 12s ease-in-out infinite alternate}
+.welcome main:before{border-radius:50%;left:-19vw;top:-10vw}
+.welcome main:after{bottom:-23vw;right:-14vw;transform:rotate(28deg)}
+.welcome main>svg{width:clamp(98px,22vh,196px);height:auto;filter:drop-shadow(0 8px 0 #281369);animation:float 3s ease-in-out infinite}
+.welcome h1{color:white;font-size:clamp(43px,10vw,80px);text-shadow:0 5px #201542;line-height:.96;margin:12px 0 34px;letter-spacing:-.065em}
+.welcome h1 span{color:#ffda4d;display:block}
+.welcome section{background:none;box-shadow:none;border:0;margin:0 auto;padding:0;max-width:370px;display:grid;gap:16px}
+.welcome button,.welcome #join{border:3px solid #211641;box-shadow:0 6px #211641;font-weight:900;font-size:clamp(20px,4vw,26px);padding:16px;background:#ffda4d;border-radius:18px;transition:transform .16s}
+.welcome #join{background:white}
+.welcome button:hover{transform:translateY(-3px)}
+.welcome #notice:not(:empty){background:white;padding:10px}
+.welcome #notice:empty{display:none}
+.setup h1{font-size:clamp(25px,6vw,46px)}
+#panel>div,#panel>h2,.welcome button{animation:appear .32s ease-out}
+#answers button{animation:appear .28s ease-out both}
+#answers button:nth-child(2){animation-delay:.04s}
+#answers button:nth-child(3){animation-delay:.08s}
+#answers button:nth-child(4){animation-delay:.12s}
+#rank{background:#362080;color:white;border-radius:14px;padding:7px 12px;font-size:clamp(14px,1.4vw,22px);white-space:nowrap}
+#rank:empty,.watch:empty,#board:empty,.roster:empty{display:none}
+#rank b{color:#ffe373}
+.watch{color:#5025bf;font-weight:900;margin:10px auto 0;font-variant-numeric:tabular-nums}
+#clockTrack{height:8px;background:#eee9fc;overflow:hidden;border-radius:9px;margin:7px 0}
+#bar{height:100%;background:#6743ef;transform-origin:left;transition:transform .15s linear}
+#board{text-align:left;min-width:0}
+#board h3{margin:10px 0;font-size:clamp(17px,1.7vw,32px)}
+.standings{max-height:48svh;overflow:auto;padding:2px 1px}
+.place{display:grid;grid-template-columns:2.5em minmax(0,1fr) auto auto;gap:9px;align-items:center;margin-bottom:6px;padding:10px;background:#f3efff;border-radius:11px;font-size:clamp(15px,1.45vw,26px);animation:rise .55s ease-out both}
+.place strong{overflow-wrap:anywhere}
+.place:first-child{background:#ffeb9b}
+.place.mine{box-shadow:inset 0 0 0 2px #6a3df0}
+.place small{display:inline;font-size:.78em;margin:0;color:#12623f}
+.place .down{color:#ae2454}
+.place b{text-align:right;font-variant-numeric:tabular-nums}
+.place em{font-size:.76em;color:#5731ba;display:block;text-align:right;font-style:normal}
+#result{color:#5122b2;background:#f1ebff;border-radius:14px;padding:12px;margin:10px 0;font-weight:800}
+#result:empty{display:none}
+#panel[data-phase=finished] #headline{margin-bottom:10px}
+#panel[data-phase=finished] .place:first-child{font-size:clamp(20px,2vw,36px)}
+#panel[data-phase=finished] .standings{max-height:59svh}
+#podium{width:90px;animation:float 2s ease-in-out infinite}
+#panel[data-phase=question] .standings{max-height:32svh}
+#panel[data-phase=reveal] #headline{margin:12px auto}
+#panel[data-phase=reveal] #status{margin:4px 0}
+#panel[data-phase=reveal] #board h3{display:none}
+#panel[data-phase=reveal] .place{animation-delay:calc(var(--order) * 35ms)}
+#panel .waiting #answers,#panel .waiting #clue,#panel .waiting #headline{visibility:hidden}
+.waiting .watch{font-size:clamp(30px,5vw,64px)}
+#panel .row{flex-wrap:wrap}
+#panel .row #title{max-width:45%}
+#panel .row #info{font-size:clamp(13px,1.6vw,24px)}
+#panel .row #rank{margin-left:auto}
+@media(min-width:900px){
+ .screen [data-phase=question] .arena{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:3vw;align-items:start}
+ .screen [data-phase=question] .standings{max-height:65vh!important}
+ .screen [data-phase=question] #answers button{font-size:clamp(18px,1.8vw,35px)}
+ .screen [data-phase=question] #headline{font-size:clamp(28px,3vw,60px)}
+ .screen [data-phase=reveal] .arena,.screen [data-phase=finished] .arena{max-width:1000px;margin:auto}
+ .screen #result,.screen .watch{font-size:clamp(20px,2vw,34px)}
+}
+@media(max-width:760px){
+ .live .place{padding:8px;gap:5px}
+ .live #panel .row{gap:6px}
+ .live #rank{padding:6px 9px}
+ .live #panel .row #title{display:none}
+ .live #panel[data-phase=lobby] #title{display:block}
+ .live .watch{margin-top:5px}
+ .live #status{min-height:20px}
+ .live #panel[data-phase=question] #board .place{font-size:14px}
+}
+@keyframes rise{from{opacity:.15;transform:translateY(var(--move,12px))}to{opacity:1;transform:none}}
+@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes float{50%{transform:translateY(-7px) rotate(3deg)}}
+@keyframes drift{to{translate:3vw 2vh}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#panel[data-phase]>.row{position:sticky;top:0;z-index:2;background:#fff;padding-block:4px;border-radius:10px}
+#celebrate{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+#celebrate i{position:absolute;top:-20px;width:9px;height:16px;animation:fall 2.5s ease-in both}
+@keyframes fall{to{transform:translate(6vw,110vh) rotate(690deg)}}
+@media(max-width:480px){.setup h1{font-size:clamp(23px,7.3vw,34px)}}
+@media(min-width:900px) and (max-height:850px){
+ .screen #panel[data-phase=question]{padding:16px}
+ .screen [data-phase=question] #clue{height:24vh}
+ .screen [data-phase=question] #answers button{min-height:64px;padding:10px}
+ .screen [data-phase=question] #headline{font-size:clamp(24px,2.4vw,36px);margin:12px 0}
+}
 </style>
 <div id="notice" role="alert"></div><main>
-<svg width="146" height="116" viewBox="0 0 160 130" aria-hidden="true">
-<g stroke="#211936" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-<path fill="#ffda49" d="M78 5 94 28 124 13 121 45 155 52 129 75 146 104 110 100 98 126 74 105 44 124 41 94 7 94 25 65 4 42 39 39 44 8 63 28Z"/>
-<g transform="rotate(-10 80 65)"><path stroke-width="9" d="M62 49v11m33-11v11"/><path fill="none" d="M54 73Q78 104 102 73"/></g></g></svg>
-<h1>QUICK QUIZ!</h1>
+<svg width="135" height="120" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 146">
+ <g stroke="#201542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#ffad32" d="M48 38H13Q11 86 61 87M112 38h35q2 48-48 49"/>
+  <path fill="#ffcd43" d="M70 89h20v29l22 7v10H48v-10l22-7z"/>
+  <path fill="#ffdb53" d="M34 14l26 18L80 8l20 24 26-18-6 51a40 40 0 0 1-80 0z"/>
+  <path fill="none" stroke="#fff6b5" d="M47 38l4 26q1 11 9 18"/>
+  <path fill="#6741ef" stroke-width="4" d="M86 38 64 66h14l-5 22 24-30H82z"/>
+  <path fill="#9c83ff" d="M42 125h76v13H42z"/>
+ </g>
+</svg>
+<h1>QUIZ <span>MASTER</span></h1>
 <section id="panel"></section>
 </main>
 <script type="application/json" id="pictures">
@@ -12508,7 +12603,19 @@ function selectedQuestions() {
   }
   return selected
 }
-function home(saved) {
+function home() {
+  document.body.className='welcome'
+  delete panel.dataset.phase
+  $('notice').textContent=''
+  panel.innerHTML='<button id="create">Create Game</button><button id="join">Join Game</button>'
+  $('create').onclick=setup
+  $('join').onclick=()=>{
+    if(location.protocol==='file:') $('notice').textContent='Open the hosted game to join a room.'
+    else joinForm('')
+  }
+  scrollTo(0,0)
+}
+function setup(saved) {
   document.body.className='setup'
   scrollTo(0,0)
   $('notice').textContent=''
@@ -12520,7 +12627,7 @@ function home(saved) {
   difficulty=limit=0
   shuffle=true
   repeatImages=false
-  panel.innerHTML=`<div class="top"><h2 id="heading" tabindex="-1">Choose a topic</h2><div id="actions"></div></div>
+  panel.innerHTML=`<div class="top"><h2 id="heading" tabindex="-1">Choose a topic</h2><div id="actions"><button class="link" id="menu">Home</button></div></div>
     <div id="steps"><span aria-current="step">1 · Topics</span><span>2 · Settings</span><span>3 · Play</span></div>
     <div id="pick">
       <div class="tabs" id="tabs"></div>
@@ -12541,6 +12648,9 @@ function home(saved) {
       <label for="difficulty" id="difficultyLabel">Difficulty</label>
       <select id="difficulty"><option value="0">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select>
       <label for="length">Quiz length</label><select id="length"></select>
+      <label for="seconds">Time per question</label>
+      <select id="seconds"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
+      <small>Correct answers earn 500–1,000 points. Faster answers earn more. In solo play the speed bonus expires, but you can keep thinking.</small>
       <label class="switch"><input type="checkbox" id="shuffle"> Shuffle question order</label>
       <label class="switch" id="repeatLabel"><input type="checkbox" id="repeat"> Include follow-ups using the same pictures</label>
       <p id="summary"></p>
@@ -12551,6 +12661,7 @@ function home(saved) {
       <button class="primary" id="play">Play solo</button>
     </div>
     <button class="link" id="previous" hidden></button>`
+  $('menu').onclick=home
   if(location.protocol!=='file:') liveMenu()
   const personal=()=>[...packs.keys()].filter(id=>!presets.has(id)).map(id=>({id,text:id,kind:'My lists',questions:parse(packs.get(id))}))
   const visible=()=> (tab==='My lists'?personal():library).filter(t=>matchesFormat(t)&&t.text.toLowerCase().includes($('search').value.trim().toLowerCase()))
@@ -12575,7 +12686,7 @@ function home(saved) {
     $('length').value=limit
     const format=!pics?'Trivia only':pics===n?'Pictures only':'Trivia and pictures'
     $('summary').textContent=format+' · '+n+' available'
-    $('count').textContent=[(limit||n)+' questions',format,own?'':$('difficulty').selectedOptions[0].text,shuffle?'Shuffled':'In order'].filter(Boolean).join(' · ')
+    $('count').textContent=[(limit||n)+' questions',format,own?'':$('difficulty').selectedOptions[0].text,shuffle?'Shuffled':'In order',$('seconds').value+'s live'].filter(Boolean).join(' · ')
     for(const button of $('topics').children) button.setAttribute('aria-pressed',own?button.topic===current:chosen.has(button.topic))
   }
   function show(index){
@@ -12657,7 +12768,7 @@ function home(saved) {
   $('length').onchange=()=>{limit=Number($('length').value);refresh()}
   $('repeat').onchange=()=>{repeatImages=$('repeat').checked;refresh()}
   $('shuffle').onchange=()=>{shuffle=$('shuffle').checked;refresh()}
-  $('play').onclick=()=>{document.body.className='';round(selectedQuestions(),0,0);scrollTo(0,0)}
+  $('play').onclick=()=>{soloDuration=Number($('seconds').value)*1000;document.body.className='live';round(selectedQuestions(),0,0);scrollTo(0,0)}
   $('add').onclick=()=>editor()
   $('edit').onclick=()=>editor(current)
   render()
@@ -12674,7 +12785,7 @@ function editor(original) {
     <button class="link" id="cancel">Cancel</button>`
   $('name').value=original||''
   $('raw').value=packs.get(original)||''
-  $('cancel').onclick=home
+  $('cancel').onclick=()=>setup(original)
   $('save').onclick=()=>{
     const name=$('name').value.trim(), raw=$('raw').value
     try {
@@ -12683,28 +12794,30 @@ function editor(original) {
     } catch(e) { $('error').textContent=e.message; return }
     if(original) packs.delete(original)
     packs.set(name,raw)
-    home(name)
+    setup(name)
     try { localStorage.setItem(key,JSON.stringify([...packs].filter(([id])=>id!==starter && !presets.has(id)))) }
     catch { panel.append('Storage unavailable. This list will only last until you reload.') }
   }
 }
+let soloDuration=30000
 function round(questions,index,score) {
   scrollTo(0,0)
   const q=questions[index]
   if(!q) {
-    panel.innerHTML=`<h2>Quiz complete!</h2>Score · ${score} / ${questions.length}
+    panel.innerHTML=`<h2>Quiz complete!</h2>${score.toLocaleString()} points · ${questions.length} questions
       <button class="primary" id="again">Play again</button><button class="link" id="home">Choose another list</button>`
     $('again').onclick=()=>round(selectedQuestions(),0,0)
-    $('home').onclick=home
+    $('home').onclick=setup
     return
   }
-  panel.innerHTML=`<div class="row"><span>Question ${index+1} of ${questions.length}</span><span>Score · ${score}</span></div>
+  panel.innerHTML=`<div class="row"><span>Question ${index+1} of ${questions.length}</span><span id="soloScore">${score.toLocaleString()} pts</span></div>
     <progress value="${index+1}" max="${questions.length}"></progress><h2 id="question"></h2>
     <div id="answers"></div><div id="feedback" role="status"></div>
     <button class="primary" id="next" hidden></button><button class="link" id="quit">Quit quiz</button>`
   $('quit').onclick=home
   $('question').textContent=q.prompt
   showPicture(q.picture)
+  const started=performance.now()
   const buttons=q.answers.map((answer,i)=>{
     const button=document.createElement('button')
     button.style.setProperty('--tint',['#ffc1cb','#bde6ff','#ffe492','#d9caff'][i])
@@ -12717,9 +12830,11 @@ function round(questions,index,score) {
     button.onclick=()=>{
       buttons.forEach(b=>b.disabled=true)
       buttons[q.correct].className='right'
-      if(i===q.correct) score++
+      const gained=Math.max(500,Math.round(1000-500*(performance.now()-started)/soloDuration))
+      if(i===q.correct) score+=gained
       else button.className='wrong'
-      $('feedback').textContent=i===q.correct?'Correct! +1 point':'Correct answer: '+q.answers[q.correct]
+      $('soloScore').textContent=score.toLocaleString()+' pts'
+      $('feedback').textContent=i===q.correct?'Correct! +'+gained+' points':'Correct answer: '+q.answers[q.correct]
       showCredit(q.picture)
       $('next').hidden=false
       $('next').textContent=index+1===questions.length?'See results →':'Next question →'

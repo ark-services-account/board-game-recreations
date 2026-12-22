@@ -7,7 +7,7 @@ Three board games and a solo trivia game for phones. You open a link, share a ro
 | Flutter | 2 to 8 | A stock-market dice game. Buy and sell shares in six companies while news cards move the prices. Has a TV screen mode at `/tv/<room code>`. | [`games/slump`](games/slump) |
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
-| Quick Quiz | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quick Quiz](site/quiz.html) |
+| Quiz Master | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quiz Master](site/quiz.html) |
 
 ## Fan-made, not official
 

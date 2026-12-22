@@ -16,7 +16,52 @@ function validText(value, length) {
   return typeof value === 'string' && value.trim() && value.length <= length
 }
 
-export function quiz({ action, code, token, questions, name, index, choice, expected, display }) {
+function standings(room) {
+  const sorted = [...room.players.values()].sort((a,b) => b.score - a.score)
+  let rank = 0
+  return sorted.map((p,i) => {
+    if (!i || sorted[i-1].score !== p.score) rank = i+1
+    return {name:p.name, score:p.score, rank, movement:(p.before ?? rank)-rank, gained:p.gained ?? 0}
+  })
+}
+
+function startQuestion(room,now) {
+  // A shared lead-in gives polling clients time to receive the same start time.
+  room.phase='question'
+  room.starts=now+2000
+  room.until=room.starts+room.duration
+  for (const p of room.players.values()) {
+    p.choice=null
+    p.elapsed=null
+    p.gained=0
+    p.before=undefined
+  }
+}
+
+function reveal(room,now) {
+  const ranks=new Map(standings(room).map(p=>[p.name,p.rank]))
+  for (const p of room.players.values()) {
+    p.before=ranks.get(p.name)
+    p.gained=p.choice===room.questions[room.index].correct
+      ? 500 + Math.round(500*(1-p.elapsed/room.duration)) : 0
+    p.score+=p.gained
+  }
+  room.phase='reveal'
+  room.until=now+8000
+}
+
+function next(room,now) {
+  if (room.index+1===room.questions.length) {
+    room.phase='finished'
+    room.until=null
+  } else {
+    room.index++
+    startQuestion(room,now)
+  }
+}
+
+export function quiz({ action, code, token, questions, name, index, choice, expected, display, seconds=30 }) {
+  const now=Date.now()
   if (action === 'display' || action === 'send') {
     requireValid(typeof display === 'string' && /^[a-f0-9-]{36}$/.test(display))
     const tv = displays.get(display)
@@ -38,6 +83,7 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
         q.answers.length >= 2 && q.answers.length <= 4 && q.answers.every(a => validText(a, 250)) &&
         Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length),
       'Use up to 960 questions, 500 characters per question and 250 per answer.')
+    requireValid([15,30,45,60].includes(seconds))
     do { code = String(randomInt(100000, 1000000)) } while (rooms.has(code))
     const host = randomUUID()
     const players = new Map()
@@ -45,11 +91,13 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
       requireValid(validText(name,24), 'Enter a host nickname of up to 24 characters.')
       players.set(host, {name:name.trim(),score:0,choice:null})
     }
-    rooms.set(code, { host, questions, players, index: 0, phase: 'lobby', expires: Date.now() + lifetime })
+    rooms.set(code, { host, questions, players, duration:seconds*1000, index: 0, phase: 'lobby', expires: Date.now() + lifetime })
     return { code, token: host }
   }
   const room = rooms.get(code)
   requireValid(room && room.expires > Date.now(), 'Room unavailable. Check the code or ask the host.')
+  if (room.phase==='question' && now>=room.until) reveal(room,now)
+  if (room.phase==='reveal' && room.until && now>=room.until) next(room,now)
   const { players, phase } = room
   const host = token === room.host
   const player = players.get(token)
@@ -70,28 +118,30 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
   }
   const q = room.questions[room.index]
   if (action === 'answer') {
-    requireValid(player && phase === 'question' && index === room.index && player.choice === null &&
+    requireValid(player && phase === 'question' && now>=room.starts && index === room.index && player.choice === null &&
       Number.isInteger(choice) && choice >= 0 && choice < q.answers.length, 'Answer already locked or voting closed.')
     player.choice = choice
+    player.elapsed = now-room.starts
+    if ([...players.values()].every(p=>p.choice!==null)) reveal(room,now)
+  } else if (action === 'pause') {
+    requireValid(host && phase==='reveal' && index===room.index && room.until)
+    room.until=null
   } else if (action === 'advance') {
-    requireValid(host && expected === phase && index === room.index && phase !== 'finished' && players.size)
-    if (phase === 'question') {
-      requireValid(!player || player.choice !== null, 'Pick your answer before revealing.')
-      for (const p of players.values()) if (p.choice === q.correct) p.score++
-      room.phase = 'reveal'
-    } else {
-      if (phase === 'reveal') room.index++
-      room.phase = room.index === room.questions.length ? 'finished' : 'question'
-      for (const p of players.values()) p.choice = null
+    requireValid(host && expected===phase && index===room.index && phase!=='finished' && players.size)
+    if (phase==='lobby') startQuestion(room,now)
+    else if (phase==='reveal') next(room,now)
+    else {
+      requireValid(now>=room.starts && (!player || player.choice!==null), 'Pick your answer before revealing.')
+      reveal(room,now)
     }
-    return {}
   } else requireValid(action === 'state')
   requireValid(host || player || !token, 'Session expired.')
   if (host) room.expires = Date.now() + lifetime
   const roster = [...players.values()]
   return {
     phase, index: room.index, total: room.questions.length,
-    players: roster.map(({ name, score }) => ({ name, score })).sort((a,b) => b.score - a.score),
+    serverTime:now, starts:room.starts, until:room.until, duration:room.duration,
+    players: standings(room),
     answered: roster.filter(p => p.choice !== null).length,
     name: player?.name, choice: player?.choice,
     ...(phase === 'question' || phase === 'reveal' ? { prompt: q.prompt, answers: q.answers, picture: q.picture } : {}),
