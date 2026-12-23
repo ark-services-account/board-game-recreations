@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ permissions:
 jobs:
   changes:
     name: Detect changed areas
-    runs-on: [self-hosted, linux, x64, ark-ci-standard]
+    runs-on: [self-hosted, linux, x64, bgr-ops]
     timeout-minutes: 5
     outputs:
       slump: ${{ steps.filter.outputs.slump }}
@@ -72,7 +72,7 @@ jobs:
     name: ${{ matrix.game }}
     needs: changes
     if: needs.changes.outputs.games_matrix != '[]'
-    runs-on: [self-hosted, linux, x64, ark-ci-standard]
+    runs-on: [self-hosted, linux, x64, bgr-ops]
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +139,7 @@ jobs:
     name: docker build (${{ matrix.game }})
     needs: changes
     if: github.event_name != 'push' && needs.changes.outputs.docker_matrix != '[]'
-    runs-on: [self-hosted, linux, x64, ark-ci-standard]
+    runs-on: [self-hosted, linux, x64, bgr-ops]
     strategy:
       fail-fast: false
       matrix:
