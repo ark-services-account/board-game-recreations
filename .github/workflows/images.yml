@@ -15,7 +15,7 @@ permissions:
 jobs:
   image:
     name: ${{ matrix.game }}
-    runs-on: [self-hosted, linux, x64, ark-ci-standard]
+    runs-on: [self-hosted, linux, x64, bgr-ops]
     strategy:
       fail-fast: false
       matrix:
