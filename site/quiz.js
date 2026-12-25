@@ -166,12 +166,17 @@ let generation=0
 
 async function act(action,state,choice) {
   if(busy) return
+  const answers=action==='answer'?$('answers'):null
+  if(answers) showChoice(answers,choice)
   busy=true
   $('notice').textContent=''
   try {
     await request({...session,action,index:state.index,expected:state.phase,choice})
     if(action==='close') return leave()
-  } catch(e) { $('notice').textContent=e.message }
+  } catch(e) {
+    if(answers?.isConnected) showChoice(answers,state.choice)
+    $('notice').textContent=e.message
+  }
   finally { busy=false }
   if(session) poll()
 }
@@ -180,6 +185,14 @@ let tick, offset=0
 function updateCount(s) {
   const hint=s.name?(s.choice===null?'Pick your answer':'Locked in')+' · ':''
   $('status').textContent=hint+s.answered+' / '+s.players.length+' answered'
+}
+
+function showChoice(answers,choice) {
+  answers.classList.toggle('has-choice',choice!==null)
+  Array.from(answers.children).forEach((button,i)=>{
+    button.disabled=choice!==null
+    button.setAttribute('aria-pressed',i===choice?'true':'false')
+  })
 }
 
 function celebrate(){
@@ -330,11 +343,11 @@ function draw(s) {
       const label=document.createElement('span')
       label.textContent=answer
       button.append(badge,label)
-      button.disabled=!me || s.choice!==null
-      if(i===s.choice) button.style.outline='4px solid #653ce7'
+      button.disabled=!me
       button.onclick=()=>act('answer',s,i)
       $('answers').append(button)
     })
+    if(me) showChoice($('answers'),s.choice)
     updateCount(s)
     if(!player) leaderboard(s)
     runClock(s)
