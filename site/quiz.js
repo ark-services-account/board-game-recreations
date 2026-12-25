@@ -290,6 +290,7 @@ function draw(s) {
     ${s.phase==='question'?'<div id="clockTrack"><div id="bar"></div></div>':''}
     <h2 id="headline"></h2>
     ${showQR?'<div id="url"></div><div class="pin">'+code+'</div>':''}
+    ${host && lobby?'<button id="copyInvite" class="link">Copy invite link</button><input id="inviteLink" type="url" aria-label="Invite link" readonly hidden>':''}
     <div id="result" role="status"></div>
     <div id="answers"></div><p id="status" role="status"></p>
     <div class="roster" id="roster"></div>
@@ -313,6 +314,21 @@ function draw(s) {
     $('qr').innerHTML=qr.createSvgTag({scalable:true})
   } else if(lobby) $('headline').textContent='You’re in! Waiting for the host…'
   if(lobby){
+    if(host){
+      const link=$('inviteLink'), status=$('result')
+      link.value=joinURL(code)
+      $('copyInvite').onclick=async()=>{
+        try {
+          await navigator.clipboard.writeText(link.value)
+          status.textContent='Invite link copied.'
+        } catch {
+          link.hidden=false
+          link.focus()
+          link.select()
+          status.textContent='Copy the invite link to share it.'
+        }
+      }
+    }
     $('status').textContent=s.players.length+' joined · '+s.duration/1000+'s per question'
     for(const p of s.players) {
       const chip=document.createElement('span')
