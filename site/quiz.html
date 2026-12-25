@@ -23,6 +23,9 @@ textarea{font:16px/1.5 monospace}
 #answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 #answers button{background:var(--tint);text-align:left;display:flex;align-items:center;gap:12px;min-height:86px}
 #answers b{border:2px solid;border-radius:9px;background:white;padding:5px 10px}
+#answers.has-choice button[aria-pressed=false]{background:#e9e7ed;color:#554e62;border-color:#92899f;box-shadow:0 4px #92899f}
+#answers button[aria-pressed=true]{background:#ffda4d;border-color:#512ac7;box-shadow:0 4px #512ac7,inset 0 0 0 2px #512ac7}
+#answers button[aria-pressed=true] b{background:#512ac7;color:white;border-color:#512ac7}
 #answers .right{background:#83edb3}
 #answers .wrong{background:#ff9996}
 button:disabled{cursor:default;opacity:1}
