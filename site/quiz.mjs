@@ -21,7 +21,8 @@ function standings(room) {
   let rank = 0
   return sorted.map((p,i) => {
     if (!i || sorted[i-1].score !== p.score) rank = i+1
-    return {name:p.name, score:p.score, rank, movement:(p.before ?? rank)-rank, gained:p.gained ?? 0}
+    return {name:p.name, score:p.score, rank, movement:(p.before ?? rank)-rank, gained:p.gained ?? 0,
+      ...(p.previousOrder===undefined ? {} : {previousOrder:p.previousOrder})}
   })
 }
 
@@ -35,13 +36,15 @@ function startQuestion(room,now) {
     p.elapsed=null
     p.gained=0
     p.before=undefined
+    p.previousOrder=undefined
   }
 }
 
 function reveal(room,now) {
-  const ranks=new Map(standings(room).map(p=>[p.name,p.rank]))
+  const previous=new Map(standings(room).map((p,i)=>[p.name,{rank:p.rank,order:i}]))
   for (const p of room.players.values()) {
-    p.before=ranks.get(p.name)
+    p.before=previous.get(p.name).rank
+    p.previousOrder=previous.get(p.name).order
     p.gained=p.choice===room.questions[room.index].correct
       ? 500 + Math.round(500*(1-p.elapsed/room.duration)) : 0
     p.score+=p.gained
