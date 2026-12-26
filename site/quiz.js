@@ -1,5 +1,6 @@
 const params = new URLSearchParams(location.search)
 const joinURL = code => location.origin + '/quiz.html?join=' + code
+const runningGamesMarkup='<div id="runningGames" hidden><h2>Your running games</h2><div></div></div>'
 let session, timer, previous, busy = false
 
 async function request(data) {
@@ -20,6 +21,76 @@ function stored(key) {
 function remember(key,value) {
   try { localStorage.setItem(key,value) } catch {}
 }
+const seatKey=({role,code})=>'quiz-'+role+code
+const seatStores=['localStorage','sessionStorage']
+function savedSeats() {
+  const seats=new Map()
+  for(const storage of seatStores) {
+    try {
+      const store=window[storage]
+      for(const key of Object.keys(store)) {
+        const match=/^quiz-(player|host)(\d{6})$/.exec(key)
+        if(match) seats.set(key,{role:match[1],code:match[2],token:store.getItem(key)})
+      }
+    } catch {}
+  }
+  return seats
+}
+function forgetSeat(room) {
+  const key=seatKey(room)
+  for(const storage of seatStores) {
+    try {
+      const store=window[storage]
+      if(store.getItem(key)===room.token) store.removeItem(key)
+    } catch {}
+  }
+}
+function openSeat(room) {
+  const key=seatKey(room)
+  remember(key,room.token)
+  try { sessionStorage.setItem(key,room.token) } catch {}
+  history.replaceState(null,'','?'+room.role+'='+room.code)
+  connect(room)
+}
+async function showRunningGames(code='') {
+  const list=$('runningGames')
+  if(!list) return
+  const seats=[...savedSeats().values()].reverse().filter(room=>!code || room.code===code)
+  const games=await Promise.all(seats.map(async room=>{
+    try { return {room,state:await request({...room,action:'resume'})} }
+    catch(e) {
+      if(e.status===400) forgetSeat(room)
+      return null
+    }
+  }))
+  if(!list.isConnected) return
+  const buttons=[]
+  for(const game of games) {
+    if(!game || game.state.phase==='finished') continue
+    const {room,state}=game
+    const button=document.createElement('button')
+    const progress=state.phase==='lobby'?'In lobby':'Question '+(state.index+1)+' of '+state.total
+    const seat=state.name || 'Host'
+    button.textContent=(room.role==='host'?'Resume hosting':'Rejoin as '+seat)+' · Room '+room.code+' · '+progress
+    button.onclick=()=>openSeat(room)
+    buttons.push(button)
+  }
+  list.querySelector('div').replaceChildren(...buttons)
+  list.hidden=!buttons.length
+}
+function refreshRunningGames() {
+  showRunningGames($('code')?.defaultValue || '')
+}
+function mountRunningGames() {
+  panel.insertAdjacentHTML('beforeend',runningGamesMarkup)
+  showRunningGames()
+}
+window.addEventListener('online',refreshRunningGames)
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted) return
+  if(session) poll()
+  else refreshRunningGames()
+})
 let target=stored('quick-quiz-target')
 if(/^#pair=[a-f0-9-]{36}$/.test(location.hash)){
   target=location.hash.slice(6)
@@ -84,8 +155,9 @@ function joinForm(code) {
   panel.innerHTML=`<h2>Join Quiz Master</h2><form>
     <label for="code">Room code</label><input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
     <label for="nick">Nickname</label><input id="nick" maxlength="24" autocomplete="nickname" required>
-    <button class="primary">Join game →</button></form><button class="link" id="tv">Screen mode</button><button class="link" id="back">Back</button>`
-  $('code').value=code
+    <button class="primary">Join game →</button></form>${runningGamesMarkup}
+    <button class="link" id="tv">Screen mode</button><button class="link" id="back">Back</button>`
+  $('code').defaultValue=code
   $('back').onclick=leave
   $('tv').onclick=()=>{
     if(/^\d{6}$/.test($('code').value)) location.search='?screen='+$('code').value
@@ -96,17 +168,14 @@ function joinForm(code) {
     enter('player',{action:'join',code:$('code').value,name:$('nick').value})
   }
   $(code?'nick':'code').focus()
+  showRunningGames(code)
 }
 
 async function enter(role,data) {
   if(busy) return
   busy=true
   try {
-    const result=await request(data)
-    const room={...result,role}
-    try { sessionStorage.setItem('quiz-'+role+room.code,room.token) } catch {}
-    history.replaceState(null,'','?'+role+'='+room.code)
-    connect(room)
+    openSeat({...await request(data),role})
   } catch(e) { $('notice').textContent=e.message }
   finally { busy=false }
 }
@@ -153,6 +222,7 @@ async function poll() {
   } catch(e) {
     if(room!==session || serial!==generation) return
     if(e.status===400) {
+      forgetSeat(room)
       leave()
       $('notice').textContent=e.message
       return
@@ -166,19 +236,23 @@ let generation=0
 
 async function act(action,state,choice) {
   if(busy) return
+  const room=session
   const answers=action==='answer'?$('answers'):null
   if(answers) showChoice(answers,choice)
   busy=true
   $('notice').textContent=''
   try {
-    await request({...session,action,index:state.index,expected:state.phase,choice})
-    if(action==='close') return leave()
+    await request({...room,action,index:state.index,expected:state.phase,choice})
+    if(action==='close') {
+      forgetSeat(room)
+      if(room===session) return leave()
+    }
   } catch(e) {
     if(answers?.isConnected) showChoice(answers,state.choice)
-    $('notice').textContent=e.message
+    if(room===session) $('notice').textContent=e.message
   }
   finally { busy=false }
-  if(session) poll()
+  if(room===session) poll()
 }
 
 let tick, offset=0
@@ -300,6 +374,7 @@ function draw(s) {
     ${host && reveal?'<button class="primary" id="advance"></button>'+(s.until?'<button class="link" id="pause">Pause countdown</button>':''):''}
     ${host?'<button id="send" class="link">Send to TV</button><a class="link" target="_blank" rel="noopener" href="?screen='+code+'">Open screen mode ↗</a>':''}
     ${!player && document.fullscreenEnabled?'<button class="link" id="full">Full screen</button>':''}
+    ${host?'<button class="link" id="quizMenu">Back to quiz menu</button>':''}
     <button class="link" id="exit">${host?'End room':'Leave'}</button>`
   tvButton()
   $('title').textContent=s.name||'Quiz Master'
@@ -375,6 +450,7 @@ function draw(s) {
   }
   if($('full')) $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
   if(tvMode) $('exit').hidden=true
+  if(host) $('quizMenu').onclick=leave
   $('exit').onclick=()=>{
     if(!host) leave()
     else if(confirm('Close this room for everyone?')) act('close',s)
@@ -385,10 +461,12 @@ const role=['host','player','screen'].find(r=>params.has(r))
 if(tvMode) standby()
 else if(role) {
   const code=params.get(role)
-  let token
-  try { token=sessionStorage.getItem('quiz-'+role+code) } catch {}
   if(!/^\d{6}$/.test(code)) home()
-  else if(role==='screen'||token) connect({code,role,token})
-  else joinForm(code)
+  else if(role==='screen') connect({code,role})
+  else {
+    const seat=savedSeats().get(seatKey({role,code}))
+    if(seat) openSeat(seat)
+    else joinForm(code)
+  }
 } else if(params.has('join')) joinForm(params.get('join'))
 else home()

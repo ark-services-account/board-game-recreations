@@ -178,6 +178,11 @@ body.welcome{min-height:100svh;display:grid;place-items:center;margin:0;backgrou
 .welcome section{background:none;box-shadow:none;border:0;margin:0 auto;padding:0;max-width:370px;display:grid;gap:16px}
 .welcome button,.welcome #join{border:3px solid #211641;box-shadow:0 6px #211641;font-weight:900;font-size:clamp(20px,4vw,26px);padding:16px;background:#ffda4d;border-radius:18px;transition:transform .16s}
 .welcome #join{background:white}
+.welcome #runningGames h2{color:white}
+#runningGames{margin-top:16px}
+#runningGames h2{font-size:22px;letter-spacing:normal;margin:0 0 10px}
+#runningGames div{display:grid;gap:10px}
+#runningGames button{font-size:16px;padding:10px;background:#f0eaff}
 .welcome button:hover{transform:translateY(-3px)}
 .welcome #notice:not(:empty){background:white;padding:10px}
 .welcome #notice:empty{display:none}
@@ -12616,6 +12621,7 @@ function home() {
     if(location.protocol==='file:') $('notice').textContent='Open the hosted game to join a room.'
     else joinForm('')
   }
+  if(typeof mountRunningGames==='function') mountRunningGames()
   scrollTo(0,0)
 }
 function setup(saved) {

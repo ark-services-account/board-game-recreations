@@ -101,6 +101,10 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
   const { players, phase } = room
   const host = token === room.host
   const player = players.get(token)
+  if (action === 'resume') {
+    requireValid(host || player, 'Session expired.')
+    return {phase, index:room.index, total:room.questions.length, name:player?.name}
+  }
   if (action === 'join') {
     requireValid(phase === 'lobby', 'This quiz has already started.')
     requireValid(players.size < 100, 'Room full.')
