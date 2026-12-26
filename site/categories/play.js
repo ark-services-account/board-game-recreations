@@ -68,33 +68,48 @@ function home(clear = false) {
   document.documentElement.classList.remove('ark-playing')
   const joinCode = clear ? '' : (params.get('join') || '').toUpperCase()
   screen.innerHTML = `
-    <section class="hero">
-      <div><h1>20 Categories <span class="hero-title">(Town, Country)</span></h1>
-      <p>One letter. Twenty categories. Find the words before time runs out.</p></div>
-      <div class="tiles" aria-hidden="true"><span>T</span><span>O</span><span>W</span><span>N</span><span>C</span><span>!</span></div>
-    </section>
-    <div class="columns">
-      <form class="panel stack" id="setup">
-        <h2>Start a game</h2>
-        <label>Display name<input name="name" required minlength="2" maxlength="24" autocomplete="nickname" value="${esc(config.account || '')}"></label>
-        <fieldset><legend>Avatar</legend>${config.avatar ? `<div class="profile-line">${image(config,'large')} <span>Game Room avatar</span></div>` :
-          `<div class="avatars" aria-label="Choose a portrait">${Array.from({length:20},(_,i) =>
-            `<button type="button" data-avatar="${i}" aria-label="Portrait ${i+1}" aria-pressed="${i === avatar}">${image({avatar:{preset:i}})}</button>`).join('')}</div>`}</fieldset>
-        ${settingsForm({ rounds:5, difficulty:'medium', duration:300, hintPenalty:0 })}
-        <div class="actions"><button name="mode" value="group">Create private room</button><button class="quiet" name="mode" value="solo">Solo practice</button></div>
-      </form>
-      <form class="panel stack" id="join">
-        <h2>Join a room</h2>
-        <label>Room code<input name="code" required pattern="[A-Za-z2-9]{7}" maxlength="7" autocapitalize="characters" spellcheck="false" value="${esc(joinCode)}"></label>
-        <label>Display name<input name="name" required minlength="2" maxlength="24" autocomplete="nickname" value="${esc(config.account || '')}"></label>
-        <div><button>Join room</button></div>
-      </form>
+    <div class="welcome">
+      <section class="hero">
+        <h1>20 Categories <span class="hero-title">(Town, Country)</span></h1>
+        <p>One letter, twenty categories. Race the clock to find answers nobody else thinks of.</p>
+        <div class="tiles" aria-hidden="true"><span>T</span><span>O</span><span>W</span><span>N</span></div>
+        <dl class="scoring"><div><dt>Unique</dt><dd>10 pts</dd></div><div><dt>Shared</dt><dd>5 pts</dd></div><div><dt>Blank or rejected</dt><dd>0 pts</dd></div></dl>
+      </section>
+      <section class="panel stack">
+        <div class="modes" role="group" aria-label="Choose how to play">
+          <button aria-controls="setup">Start a game</button>
+          <button aria-controls="join">Join a room</button>
+        </div>
+        <form class="stack" id="setup">
+          <div class="identity">
+            <label>Display name<input name="name" required minlength="2" maxlength="24" autocomplete="nickname" placeholder="Your name" value="${esc(config.account || '')}"></label>
+            ${config.avatar ? image(config,'large') : `<details class="portrait-picker">
+              <summary aria-label="Choose a portrait">${image({avatar:{preset:avatar}})}</summary>
+              <div class="avatars">${Array.from({length:20},(_,i) =>
+                `<button type="button" data-avatar="${i}" aria-label="Portrait ${i+1}" aria-pressed="${i === avatar}">${image({avatar:{preset:i}})}</button>`).join('')}</div>
+            </details>`}
+          </div>
+          ${settingsForm({ rounds:5, difficulty:'medium', duration:300, hintPenalty:0 })}
+          <div class="actions"><button name="mode" value="group">Create private room</button><button class="quiet" name="mode" value="solo">Solo practice</button></div>
+        </form>
+        <form class="stack" id="join">
+          <label>Room code<input name="code" required pattern="[A-Za-z2-9]{7}" maxlength="7" autocapitalize="characters" spellcheck="false" placeholder="7-character code" value="${esc(joinCode)}"></label>
+          <button>Join room</button>
+        </form>
+      </section>
     </div>`
   bindSettings($('#setup'))
-  const forms = [$('#setup'),$('#join')]
-  for (const form of forms) form.elements.name.oninput = () => {
-    for (const other of forms) if (other !== form) other.elements.name.value = form.elements.name.value
+  const modes = screen.querySelectorAll('.modes button')
+  function selectMode(id) {
+    for (const button of modes) {
+      const form = document.getElementById(button.getAttribute('aria-controls'))
+      form.hidden = form.id !== id
+      button.setAttribute('aria-pressed',String(!form.hidden))
+      if (!form.hidden) form.prepend($('.identity'))
+    }
   }
+  for (const button of modes) button.onclick = () => selectMode(button.getAttribute('aria-controls'))
+  selectMode(joinCode ? 'join' : 'setup')
   $('#setup').addEventListener('submit',event => {
     event.preventDefault()
     const form = event.currentTarget
@@ -118,7 +133,7 @@ function settingsForm(settings) {
         `<option value="${seconds}" ${seconds === settings.duration ? 'selected' : ''}>${name}</option>`).join('')}
         <option value="custom" ${custom ? 'selected' : ''}>Custom duration</option></select></label>
       <label data-custom ${custom ? '' : 'hidden'}>Custom seconds<input name="custom" type="number" min="60" max="1200" value="${settings.duration}"></label>
-      <label>Points deducted per hint<input name="hintPenalty" type="number" min="0" max="10" value="${settings.hintPenalty}" required></label>
+      <label>Hint cost (points)<input name="hintPenalty" type="number" min="0" max="10" value="${settings.hintPenalty}" required></label>
     </div>
     <label class="check"><input type="checkbox" name="worldwide" ${settings.worldwide ? 'checked' : ''}> Allow towns and cities worldwide</label>
     <label class="check"><input type="checkbox" name="classic" ${settings.classic ? 'checked' : ''}> Classic mode · first complete valid sheet ends the round</label>`
@@ -270,6 +285,7 @@ function renderRound() {
     <div><p class="metric">Round ${state.round}/${state.settings.rounds}</p><p class="clock" id="countdown" aria-label="Time remaining"></p></div>
     <p class="metric"><strong id="completed"></strong>Completed</p>
     <p class="metric"><strong id="hint-count"></strong>Hints left</p>
+    <progress id="sheet-progress" aria-label="Answers completed" max="${state.categories.length}"></progress>
   </div>
   <div class="columns game-columns">
     <section aria-label="Answers">
@@ -318,6 +334,7 @@ function updateRound() {
   if (!state.letter) return
   const player = state.players.find(p => p.id === state.id)
   const locked = player.locked || remaining() <= 0
+  $('#sheet-progress').value = player.completed
   $('#completed').textContent = `${player.completed}/${state.categories.length}`
   $('#hint-count').textContent = state.hintsLeft + '/2'
   const finish = $('[data-action=finish]')
@@ -467,6 +484,10 @@ screen.addEventListener('click',event => {
   const { action, hint, remove, report, avatar: portrait } = button.dataset
   if (portrait !== undefined) {
     avatar = Number(portrait)
+    const picker = button.closest('details')
+    $('summary',picker).innerHTML = image({avatar:{preset:avatar}})
+    picker.open = false
+    $('summary',picker).focus()
     for (const option of screen.querySelectorAll('[data-avatar]')) option.setAttribute('aria-pressed',String(option === button))
   } else if (action === 'copy') {
     void busyWhile(async () => {
