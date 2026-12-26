@@ -35,7 +35,7 @@ test('speed scoring, shared ranks, movement, automatic progression and pause', t
   assert.throws(()=>answer(guest,0))
   answer(guest,1)
   answer(host,1,1)
-  assert.deepEqual(state().players.map(p=>[p.rank,p.name,p.score,p.movement]),[[1,'Sam',1750,1],[2,'Alex',1000,-1]])
+  assert.deepEqual(state().players.map(p=>[p.rank,p.name,p.score,p.movement,p.previousOrder]),[[1,'Sam',1750,1,1],[2,'Alex',1000,-1,0]])
   quiz({...host,action:'pause',index:1})
   tick(40000)
   assert.equal(state().phase,'reveal')

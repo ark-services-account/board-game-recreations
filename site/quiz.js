@@ -285,38 +285,84 @@ function celebrate(){
   setTimeout(()=>sky.remove(),3600)
 }
 
-function leaderboard(s) {
+function animateStandings(list,rows) {
+  const duration=1100
+  const gap=parseFloat(getComputedStyle(list).rowGap)
+  const top=list.getBoundingClientRect().top
+  const shifts=rows.map(row=>({...row,box:row.line.getBoundingClientRect()}))
+  let previousTop=top+list.clientTop+parseFloat(getComputedStyle(list).paddingTop)
+  for(const {player,line,box} of shifts.sort((a,b)=>a.player.previousOrder-b.player.previousOrder)){
+    const shift=Math.max(-list.clientHeight,Math.min(list.clientHeight,previousTop-box.top))
+    if(shift) line.animate([{transform:'translateY('+shift+'px)'},{transform:'none'}],
+      {duration,easing:'cubic-bezier(.2,.75,.25,1)'})
+    previousTop+=box.height+gap
+  }
+  const gains=rows.filter(({player})=>player.gained)
+  if(!gains.length) return
+  const start=performance.now()
+  function count(now){
+    if(!list.isConnected) return
+    const progress=1-Math.pow(1-Math.min(1,(now-start)/duration),3)
+    for(const {player,total} of gains){
+      total.textContent=(player.score-Math.round(player.gained*(1-progress))).toLocaleString()
+    }
+    if(progress<1) requestAnimationFrame(count)
+  }
+  count(start)
+}
+
+function leaderboard(s,animate=false) {
   const heading=document.createElement('h3')
-  heading.textContent='Leaderboard'
-  const list=document.createElement('div')
+  heading.textContent=s.phase==='finished'?'Final standings':'Leaderboard'
+  const list=document.createElement('ol')
   list.className='standings'
   list.tabIndex=0
-  list.setAttribute('aria-label','Player standings')
-  s.players.forEach((p,i)=>{
-    const line=document.createElement('div')
+  list.setAttribute('aria-label',s.phase==='finished'?'Final standings':'Player standings')
+  const rows=s.players.map(p=>{
+    const line=document.createElement('li')
     line.className='place'+(s.name===p.name?' mine':'')
-    line.style.setProperty('--order',Math.min(i,10))
-    line.style.setProperty('--move',Math.max(-100,Math.min(100,p.movement*45))+'px')
+    if(p.rank===1 && p.score>0) line.classList.add('leading')
     const rank=document.createElement('span')
+    rank.className='place-rank'
     rank.textContent='#'+p.rank
+    const player=document.createElement('div')
     const name=document.createElement('strong')
     name.textContent=p.name
-    const delta=document.createElement('small')
-    if(s.phase!=='question'){
-      delta.textContent=p.movement>0?'▲ '+p.movement:p.movement<0?'▼ '+Math.abs(p.movement):'–'
-      if(p.movement<0) delta.className='down'
+    player.append(name)
+    if(p.movement){
+      const delta=document.createElement('span')
+      delta.className='place-change'+(p.movement<0?' down':'')
+      delta.textContent=p.movement>0?'↑ Up '+p.movement:'↓ Down '+Math.abs(p.movement)
+      player.append(delta)
     }
-    const score=document.createElement('b')
-    score.textContent=p.score.toLocaleString()+' pts'
-    if(s.phase==='reveal' && p.gained){
-      const gain=document.createElement('em')
-      gain.textContent='+'+p.gained
+    const score=document.createElement('div')
+    score.className='place-score'
+    const points=document.createElement('b')
+    const total=document.createElement('span')
+    total.textContent=p.score.toLocaleString()
+    points.append(total,' pts')
+    score.append(points)
+    if(p.gained){
+      const gain=document.createElement('span')
+      gain.className='place-gain'
+      gain.textContent='+'+p.gained.toLocaleString()+' pts'
       score.append(gain)
     }
-    line.append(rank,name,delta,score)
+    line.append(rank,player,score)
     list.append(line)
+    return {player:p,line,total}
   })
-  $('board').append(heading,list)
+  const board=$('board')
+  board.append(heading)
+  if(s.phase==='finished' && s.players.some(p=>p.gained || p.movement)){
+    const caption=document.createElement('p')
+    caption.className='standings-caption'
+    caption.textContent='Changes in the final round'
+    board.append(caption)
+  }
+  board.append(list)
+  if(animate && s.players.every(p=>Number.isInteger(p.previousOrder)) &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches) animateStandings(list,rows)
 }
 
 function runClock(s) {
@@ -419,7 +465,7 @@ function draw(s) {
     $('headline').textContent='Leaderboard'
     const feedback=me?(me.gained?'Correct! +'+me.gained+' pts':me.choice===null?'Time’s up':'Incorrect')+' · ':''
     $('result').textContent=feedback+'Answer: '+s.answers[s.correct]
-    leaderboard(s)
+    leaderboard(s,!old || old.phase!=='reveal' || old.index!==s.index)
     if(s.picture) showCredit(s.picture)
     if($('pause')) $('pause').onclick=()=>act('pause',s)
     runClock(s)
