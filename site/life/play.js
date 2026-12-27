@@ -1,5 +1,5 @@
 import { createScene, face, colours, sectors } from './scene.js'
-import { spinMs, revealMs } from './motion.mjs'
+import { spinMs, revealMs, roadOptions } from './motion.mjs'
 const $ = (s) => document.querySelector(s),
   ui = $('#display'),
   dialog = $('#dialog')
@@ -239,7 +239,7 @@ function card(type, label, detail, action = '') {
     '" ' +
     action +
     '>' +
-    icon(type) +
+    icon(type.split(' ')[0]) +
     '<strong>' +
     esc(label) +
     '</strong><small>' +
@@ -275,7 +275,7 @@ function table() {
       '</section>'
     return
   }
-  const options = g.options,
+  const options = roadOptions(g, board),
     spin = g.spin,
     bet = phase === 'bet'
   let prompt =
@@ -297,8 +297,8 @@ function table() {
   let detail =
     {
       opening: g.notice,
-      start: 'Start working now or study for a degree.',
-      route: 'Choose before spinning.',
+      start: scene ? 'Tap a sign to see what’s ahead.' : 'Start working now or study for a degree.',
+      route: scene ? 'Tap a sign to preview the road.' : 'Choose before spinning.',
       move: g.notice,
       end: g.notice,
       career: 'Your degree unlocks every career.',
@@ -392,7 +392,8 @@ function table() {
         options
           .map((o, i) => {
             const data = 'data-key="' + o.key + '"'
-            if (o.type && o.type !== 'player') return card(o.type, o.label, o.detail, data)
+            if (o.type && o.type !== 'player')
+              return card(o.type + (phase === 'route' && !i ? ' left-road' : ''), o.label, o.detail, data)
             if (o.key === 'spin')
               return (
                 '<button class="primary spin" ' +
@@ -477,7 +478,7 @@ function help() {
     'help',
     'How to play',
     '<h3>Finish with the most cash</h3><p>Play against a bot or host a room for 2–6 drivers. Highest spin starts with £3,000 each. Pick a career or borrow £20,000 for university and choose from three jobs and salaries at graduation.</p>' +
-      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space to read it. Drag to pan, pinch to zoom or use + and −. Board shows the whole route. Tilt changes the viewing angle. Follow car brings you back to the active driver.</p>' +
+      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space or a landmark to read about it. At a junction, tap a sign to preview the next ten spaces before choosing. Drag to pan, pinch to zoom or use + and −. Board shows the whole route. Tilt changes the viewing angle. Follow car brings you back to the active driver.</p>' +
       '<h3>Cards & bank</h3><p>Career owners collect matching bills. Your own bill is free. Tax spins charge the matching career. Buy one policy per turn at the end for £25,000. Sell for £15,000 or collect £50,000 at retirement. Tap the bank for loans, sales and trades.</p>' +
       '<h3>Retirement</h3><p>Collect £25,000 per child. Loans cost £25,000 to repay early or £50,000 at retirement. The bridge pays £50,000 to the poorest driver. First to the Mansion gets £200,000. If you run out after retiring, head to the Cottage. Play the two-number bets until everyone arrives. Only cash counts.</p>' +
       '<details><summary>Edition & table rules</summary><p>Based on the supplied UK 4560GB set. Missing card faces and unclear spaces use reconstructed values. Tied starts spin again and tied winners share victory. Unowned tax colours pay nothing. A missed turn skips salary. The bank lends automatically, up to four cards per driver and twelve total. If credit runs out, pay available cash. Below £20,000 at the Mansion, play a free Cottage bet. At a tied bridge, the crosser takes priority, then seating order.</p></details>' +
@@ -568,8 +569,13 @@ async function send(action, body = {}) {
     const fresh = next.spin && next.spin.id !== lastSpin && !!state
     lastSpin = next.spin?.id || 0
     const keep = modal === 'bank' && action === 'play' && next.phase !== 'trade'
-    if (!keep && (action !== 'poll' || modal === 'trade' || modal === 'bank')) dialog.close()
+    if (!keep && (action !== 'poll' || modal === 'trade' || modal === 'bank' || modal === 'road'))
+      dialog.close()
     if (next.phase !== state?.phase) flags = []
+    const change =
+      fresh && state.players[next.spin.player]
+        ? next.players[next.spin.player].cash - state.players[next.spin.player].cash
+        : 0
     state = next
     localStorage[key + next.code] = next.token
     if (next.phase === 'finished') localStorage.removeItem(key + 'recent')
@@ -583,6 +589,15 @@ async function send(action, body = {}) {
     if (playing()) table()
     else lobby()
     if (keep) bank()
+    if (change && playing() && ui.querySelector('.turn')) {
+      const amount = document.createElement('div')
+      amount.className = 'payout' + (change < 0 ? ' spent' : '')
+      amount.textContent =
+        (next.spin.player === next.me ? '' : next.players[next.spin.player].name + '  ') +
+        (change < 0 ? '−' : '+') +
+        money(Math.abs(change))
+      ui.querySelector('.turn h2').after(amount)
+    }
   } catch (e) {
     if (!interrupted) say(e.message || 'Trying to reconnect…')
     interrupted = action === 'poll'
@@ -617,7 +632,37 @@ function reset() {
   scene?.update(null)
   home()
 }
+function previewRoad(i) {
+  if (!playing() || state.actor !== state.me || !['start', 'route'].includes(state.phase)) return
+  const option = state.options.find((o) => o.key === String(i))
+  const other = state.options.find((o) => o.key !== String(i))
+  if (!option) return
+  let id = board.nodes[me().pos].next[i]
+  const rows = []
+  while (id != null && rows.length < 10) {
+    const n = board.nodes[id]
+    rows.push('<li><strong>' + esc(n.title) + '</strong><span>' + esc(describe(n)) + '</span></li>')
+    if (['degree', 'wedding', 'fork', 'retire', 'bridge', 'mansion', 'cottage'].includes(n.kind)) break
+    id = n.next[0]
+  }
+  openPanel(
+    'road',
+    option.label,
+    '<p>' +
+      esc(option.detail) +
+      '</p><ol class="road-list">' +
+      rows.join('') +
+      '</ol>' +
+      '<button class="primary" data-key="' +
+      i +
+      '">Choose ' +
+      esc(option.label) +
+      '</button>' +
+      (other ? button('road-' + other.key, 'Compare ' + esc(other.label)) : ''),
+  )
+}
 function tap(type, i) {
+  if (type === 'road') return previewRoad(i)
   if (busy && !polling) return
   if (type === 'wheel') {
     if (state?.options.some((o) => o.key === 'spin')) {
@@ -660,6 +705,9 @@ document.addEventListener('click', async (e) => {
   const [cmd, arg] = id.split('-'),
     i = Number(arg)
   switch (cmd) {
+    case 'road':
+      previewRoad(i)
+      break
     case 'profile':
       profile()
       break

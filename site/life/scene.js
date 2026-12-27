@@ -1,5 +1,6 @@
 import { daylight, tabletop } from './table.js'
 import { spinMs, revealMs, duration, advance, progress } from './motion.mjs'
+import { landmarks, signposts, celebration } from './landmarks.js'
 import { countryside } from './countryside.js'
 import { dial, motor } from './pieces.js'
 import * as T from 'three'
@@ -100,6 +101,10 @@ export function createScene(canvas, b, onTap) {
     lowPower,
   )
   const village = countryside(scene, b, rand)
+  const town = landmarks(scene, deckHeight),
+    signs = signposts(scene, b),
+    burst = celebration(scene)
+  let arrival = null
   const { wheel, housing } = dial(scene, texture(face(1024, true)), wx, wz, r, sectors)
   const cars = []
   const routeMarker = new T.Group()
@@ -221,15 +226,20 @@ export function createScene(canvas, b, onTap) {
   function centre(all = false) {
     view(all ? 'board' : 'follow')
     zoom = 1
-    tilt = all ? 1.535 : 1.01
+    tilt = all ? 1.535 : 0.77
     angle = 0
     dirty = 36
   }
   function update(state, animate = false, announce) {
-    const wasHome = home
+    const wasHome = home,
+      previous = g
     g = state
     home = !g || g.phase === 'lobby'
     place()
+    if (home || previous?.turn !== g.turn || animate || ['move', 'start', 'route'].includes(g.phase)) {
+      arrival = null
+      town.display(null)
+    }
     if (home) {
       turnWheel = null
       angle = -0.28
@@ -256,6 +266,7 @@ export function createScene(canvas, b, onTap) {
           resolve,
           announce,
           count: -1,
+          before: previous?.players[spin.player],
         }
         announce(-1)
       })
@@ -283,7 +294,8 @@ export function createScene(canvas, b, onTap) {
     return ray.ray.at(Math.max(0, -ray.ray.origin.y / Math.min(-0.08, ray.ray.direction.y)), new V())
   }
   function carRadius() {
-    return Math.max(10.1, 7.85 / camera.aspect)
+    const fork = ['start', 'route'].includes(g?.phase)
+    return fork ? Math.max(11.7, 7.94 / camera.aspect) : Math.max(10.2, 6.64 / camera.aspect)
   }
   function mapRadius() {
     return fitRadius || Math.max(49, 36.8 / camera.aspect)
@@ -343,6 +355,14 @@ export function createScene(canvas, b, onTap) {
       [wheel, housing, surface, bridge, ...cars.filter((c) => c.group.visible).map((c) => c.group)],
       true,
     )[0]
+    const choice = signs.hit(ray)
+    if (choice >= 0) return onTap('road', choice)
+    const building = town.hit(ray)
+    if (building && (!hit || building.distance < hit.distance)) {
+      if (g?.phase === 'start' && g.me === g.actor && [1, 12].includes(building.id))
+        return onTap('road', building.id === 1 ? 0 : 1)
+      return onTap('tile', building.id)
+    }
     if (!hit) return
     if (hit.object.parent === surface || hit.object === bridge) {
       const id = space(hit.point)
@@ -391,7 +411,7 @@ export function createScene(canvas, b, onTap) {
     requestAnimationFrame(frame)
     if (document.hidden) return
     // Keep the passive scenery from monopolising the GPU on slower browsers.
-    const resting = !move && !turnWheel && dirty <= 0
+    const resting = !move && !turnWheel && dirty <= 0 && (!arrival || t - arrival.time > 1600)
     if (resting && (g?.phase === 'lobby' || document.querySelector('dialog[open]'))) return
     if (resting && (reduced || t - lastFrame < (economy ? 440 : lowPower ? 105 : 64))) return
     if (!economy && lastFrame && dirty > 0 && !reduced) {
@@ -442,6 +462,29 @@ export function createScene(canvas, b, onTap) {
         seatCar(c, path[index] >= 42 && path[index] <= 45)
         c.position.y += 0.43 * lift
         c.rotation.z += Math.sin(2 * Math.PI * u) * 0.1
+        const p = g.players[i],
+          before = move.before
+        const family = (q) => 1 + Number(!!q.married) + q.kids
+        if (before && family(p) > family(before)) {
+          const f = landed === path.length - 1 ? clamp((ms - move.finish + 840) / 610, 0, 1) : 0
+          cars[i].pegs.forEach((parts, j) => {
+            if (j >= family(before) && j < family(p))
+              for (const piece of parts) {
+                piece.visible = f > 0
+                piece.userData.seat ??= piece.position.y
+                piece.position.y = piece.userData.seat + 1.84 * (1 - f) ** 2
+              }
+          })
+        }
+        if (landed === path.length - 1 && !arrival) {
+          const tile = b.nodes[path.at(-1)]
+          arrival = {
+            time: t,
+            change: before ? p.cash - before.cash : 0,
+            special: ['degree', 'wedding', 'baby', 'retire', 'mansion', 'cottage'].includes(tile.kind),
+          }
+          town.display(tile.id)
+        }
         if (landed !== move.count) {
           move.count = landed
           move.announce(landed)
@@ -454,19 +497,38 @@ export function createScene(canvas, b, onTap) {
         dirty = 32
       }
     }
+    const car = home ? null : cars[move?.i ?? g.turn].group.position
+    const showTown = car && follow && !overview && tilt < 1.3
+    const elapsed = arrival && showTown ? t - arrival.time : -1
+    const f = clamp(elapsed / 620, 0, 1)
+    const pop = f === 0 ? 0 : f === 1 ? 1 : 1 + (2.7 * (f - 1) + 1.7) * (f - 1) ** 2
+    const footprint = town.frame(reduced ? 0 : t * 0.001, car, pop, overview)
+    const road = showTown && !move && ['start', 'route'].includes(g.phase)
+    signs.frame(g, road ? targets[g.players[g.turn].pos] : car, road, tilt)
+    burst(car, elapsed, arrival?.change, arrival?.special)
     if (follow) {
       if (home) goal.set(wide ? -2.43 : -0.102, 0.52, wide ? 3.59 : 3.58)
       else if (overview) goal.set(0, 0.1, -1)
       else {
         goal.copy(cars[move?.i ?? g.turn].group.position)
-        if (move) goal.y = 0.16
+        if (road) goal.copy(targets[g.players[g.turn].pos])
+        if (move && !arrival) goal.y = 0.16
+        if (showTown) {
+          goal.y += 0.28 + pop * 0.31
+          goal.z -= pop * 0.44
+        }
       }
     }
     routeMarker.visible = routeMarker.visible && !move
     if (!home) {
       ring.position.copy(cars[move?.i ?? g.turn].group.position)
       ring.position.y += 0.036
-      ring.visible = !move
+      ring.visible = !move || (move.count > 0 && move.spin.path?.length > 1)
+      if (move && ring.visible) {
+        const { u } = progress(move.ms, move.spin.path.length - 1)
+        ring.visible = u === 1
+        ring.scale.setScalar(1.13)
+      } else ring.scale.setScalar(1)
     }
     const aspect = camera.aspect
     // Fit the physical spinner and the front car between the box title and the player slip.
@@ -503,7 +565,7 @@ export function createScene(canvas, b, onTap) {
           ? wide
             ? 0
             : 0.516 - (top + bottom) / 2 / innerHeight
-          : (frameOffset ?? (wide ? 0.04 : 0.087))),
+          : (frameOffset ?? (wide ? 0.04 : road && innerHeight <= 690 ? 0.141 : 0.087))),
       innerWidth,
       innerHeight,
     )
@@ -520,7 +582,7 @@ export function createScene(canvas, b, onTap) {
       scene.fog.far = dist + 16
     }
     active.updateMatrixWorld()
-    if (!reduced && !closeup) village(t * 0.001)
+    if (!closeup) village(reduced ? 0 : t * 0.001, footprint)
     if (
       (move?.spin.path && move.ms > spinMs + revealMs) ||
       (!reduced && t - lastShadow > (turnWheel ? 100 : 650))

@@ -26,3 +26,11 @@ export function progress(ms, steps) {
   const u = Math.min(1, phase / airMs)
   return { index, landed: index + Number(u === 1), u, lift: 4 * u * (1 - u) }
 }
+
+// Sort the exits visually without changing the option keys used by the server.
+export function roadOptions(g, board) {
+  if (!['start', 'route'].includes(g.phase)) return g.options
+  const next = board.nodes[g.players[g.turn].pos].next
+  const x = (o) => board.nodes[next[Number(o.key)]].x
+  return [...g.options].sort((a, b) => x(a) - x(b))
+}

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sites } from './landmarks.js'
 
 // Painted miniatures share geometry, including the jointed parts of the animals and farm machinery.
 export function countryside(scene, board, random) {
@@ -38,7 +39,7 @@ export function countryside(scene, board, random) {
     movers.push(node)
     node.traverse((n) => (n.userData.moving = true))
   }
-  const reserved = []
+  const reserved = sites.map(([, x, z, s]) => ({ x, z, w: 1.2 * s, d: 0.76 * s }))
   function patch(x, z, w, d) {
     reserved.push({ x, z, w: w / 2, d: d / 2 })
     return joint(root, x, 0.008, z)
@@ -109,16 +110,11 @@ export function countryside(scene, board, random) {
       animation.push((t) => (axle.rotation.z = -t * 0.67))
     }
   }
-  cottage(-2.48, 6.38, 0.69, red, 2)
+  cottage(-3.04, 6.57, 0.46, red, 2)
   cottage(3.43, 4.38, 0.73, red, 1)
-  cottage(-5.89, 4.27, 0.83, slate, 1)
-  cottage(-6.65, 5.17, 0.49, red)
-  cottage(5.62, -3.98, 0.81, slate)
+  cottage(5.27, -3.98, 0.65, slate)
   cottage(-1.31, -10.96, 0.64, red)
   cottage(3.76, -11.71, 0.68, slate, 2)
-  cottage(9.29, -5.26, 0.66, red)
-  cottage(-7.13, -7.23, 0.63, red, 1)
-  cottage(5.73, 7.11, 0.58, red)
   cottage(-7.91, 3.24, 0.63, slate)
   cottage(8.93, 9.57, 0.83, red, 2)
   cottage(-8.96, -11.21, 0.71, red)
@@ -294,7 +290,8 @@ export function countryside(scene, board, random) {
   }
   // Batch the scenery by geometry. Only articulated instances need fresh matrices.
   const material = new T.MeshStandardMaterial({ roughness: 0.67 })
-  const dynamic = []
+  const dynamic = [],
+    props = new Map()
   root.updateMatrixWorld(true)
   for (const [geometry, items] of groups) {
     const regions = new Map()
@@ -311,17 +308,44 @@ export function countryside(scene, board, random) {
       batch.forEach(([o, c], i) => {
         mesh.setMatrixAt(i, o.matrixWorld)
         mesh.setColorAt(i, c)
-        if (o.parent.userData.moving) dynamic.push([mesh, i, o])
+        // Keep each tree, building or piece of machinery together when a pop-up needs its space.
+        let owner = o.parent
+        while (owner.parent !== root && !owner.userData.moving) owner = owner.parent
+        if (o.userData.moving) {
+          while (owner.parent.userData.moving) owner = owner.parent
+        }
+        if (!props.has(owner)) props.set(owner, [])
+        const entry = { mesh, i, node: o, owner }
+        props.get(owner).push(entry)
+        if (o.userData.moving) dynamic.push(entry)
       })
       mesh.computeBoundingSphere()
       if (batch.some(([o]) => o.userData.moving)) mesh.boundingSphere.radius += 3
       scene.add(mesh)
     }
   }
-  function update(t) {
+  const tucked = new T.Matrix4().makeTranslation(0, -20, 0)
+  let last = null
+  function update(t, footprint = null) {
     for (const f of animation) f(t)
     for (const o of movers) o.updateMatrixWorld(true)
-    for (const [mesh, i, node] of dynamic) {
+    if (footprint || last) {
+      for (const [owner, entries] of props) {
+        if (footprint === last && !owner.userData.moving) continue
+        const e = owner.matrixWorld.elements
+        const hide =
+          !!footprint && Math.abs(e[12] - footprint.x) < 1.38 && Math.abs(e[14] - footprint.z) < 0.946
+        if (owner.userData.tucked === hide) continue
+        owner.userData.tucked = hide
+        for (const { mesh, i, node } of entries) {
+          mesh.setMatrixAt(i, hide ? tucked : node.matrixWorld)
+          mesh.instanceMatrix.needsUpdate = true
+        }
+      }
+      last = footprint
+    }
+    for (const { mesh, i, node, owner } of dynamic) {
+      if (owner.userData.tucked) continue
       mesh.setMatrixAt(i, node.matrixWorld)
       mesh.instanceMatrix.needsUpdate = true
     }

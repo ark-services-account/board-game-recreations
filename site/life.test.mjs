@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { advance, duration, progress, hopMs, settleMs, readyMs } from './life/motion.mjs'
+import { roadOptions, advance, duration, progress, hopMs, settleMs, readyMs } from './life/motion.mjs'
 import assert from 'node:assert/strict'
 import { begin, bot, choices, driver, play } from './life/game.mjs'
 import { existsSync, readFileSync } from 'node:fs'
@@ -17,6 +17,20 @@ const room = (b) => {
   return g
 }
 const spin = (g, b, n, flags) => play(g, b, { key: 'spin', flags }, () => n)
+test('road previews line up with the board and retain their server keys', () => {
+  const b = { nodes: [{ next: [1, 2] }, { x: 4 }, { x: -3 }] }
+  const g = { phase: 'route', turn: 0, players: [{ pos: 0 }], options: [{ key: '0' }, { key: '1' }] }
+  assert.deepEqual(roadOptions(g, b).map((o) => o.key), ['1', '0'])
+  assert.deepEqual(g.options.map((o) => o.key), ['0', '1'])
+  g.phase = 'start'
+  b.nodes[1].x = -4
+  assert.deepEqual(roadOptions(g, b).map((o) => o.key), ['0', '1'])
+  g.options.shift()
+  assert.deepEqual(roadOptions(g, b), [{ key: '1' }])
+  g.phase = 'move'
+  assert.equal(roadOptions(g, b), g.options)
+})
+
 test('every travelled space gets a peak and a landing even with slow frames', () => {
   const path = Array.from({ length: 9 }, (_, i) => i)
   const total = duration({ path })

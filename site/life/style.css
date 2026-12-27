@@ -664,6 +664,7 @@ body[data-view='board'] [data-ui='map'] {
   background: linear-gradient(145deg, #397568, #0d4539);
 }
 .card.degree,
+.actions button.left-road,
 .actions button.degree {
   background: linear-gradient(145deg, #88383d, #5b1e29);
 }
@@ -914,5 +915,60 @@ body[data-view='board'] [data-ui='map'] {
   }
   .tools {
     gap: 2px;
+  }
+}
+
+.road-list {
+  list-style: none;
+  counter-reset: road;
+  padding: 0 6px;
+  margin: 0;
+  max-height: 39dvh;
+  overflow: auto;
+}
+.road-list li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  align-items: center;
+  padding: 9px 0;
+  text-align: left;
+  border-top: 1px solid #ad845750;
+  counter-increment: road;
+}
+.road-list li:before {
+  content: counter(road);
+  grid-row: span 2;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #1c4353;
+  color: #fff6d8;
+  text-align: center;
+  font: bold 15px/25px Georgia;
+}
+.road-list span {
+  font-size: 14px;
+}
+.payout {
+  margin-top: 3px;
+  color: #10654c;
+  font: bold 20px Georgia;
+}
+.payout.spent {
+  color: #a42e1b;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .payout {
+    animation: collect 0.46s both;
+  }
+  @keyframes collect {
+    0% {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+    100% {
+      transform: none;
+      opacity: 1;
+    }
   }
 }
