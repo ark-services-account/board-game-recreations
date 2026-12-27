@@ -29,3 +29,11 @@ The pack excludes the retail layout and dice rules. Build an original road atlas
 ## Roll-first revision
 
 The additional research archive includes a box photo, an overview, a component checklist and a source index. It has no open board, card faces or printed manual. The photograph informs the red edging, lettering colours, strapline and cab details. Keep the supplied game data, original 3D city and scoring. Split rolling and route choice into separate server actions. Stop on service and charge exactly one pip per square. This supersedes the route-first movement and traffic surcharges above.
+
+## River shift revision
+
+The supplied game data and 3D set remain the basis. Use the box reference, general roll-and-move mechanics and the requested single die. External listings are research only. The original printed manual, road coordinates and card faces are absent. This is a distinct house game.
+
+1. Keep old room protocols. Add two waterfront links, directional streets, signal spaces, shared rank, garages, traffic deck and private three-ticket hands. Adapt the supplied job pairs into direct fares with optional via bonuses.
+2. Filter hands and suggested routes by seat. Check deterministic rolls, stops, fuel, special squares, final returns, ties, bots and reconnects.
+3. Draw continuous roads, signs, arrows, fuel and cards in both renderers. Verify touch, spectators, full games and the public release.

@@ -1,5 +1,16 @@
 import data from './catalogue.js'
 export { data }
+export const shift = data.shiftBoard
+Object.assign(data.squares, shift.extra)
+export const myGoals = (g) => {
+  const hand = g?.shift && g.players[g.me]?.hand
+  return hand ? (hand.length ? hand.map((id) => jobs[id].dropoff) : [shift.home]) : []
+}
+export function stopName(id) {
+  if (id === shift.home) return 'Paddington · Rank'
+  if (shift.garages.includes(id)) return label(id) + ' · Fuel'
+  return label(id)
+}
 export const colours = ['#171a25', '#d93228', '#2964bd', '#a772e3', '#ffb91d', '#90bb36']
 export const paints = ['Black', 'Red', 'Blue', 'Violet', 'Gold', 'Lime']
 export const nodes = Object.fromEntries(data.nodes.map((n) => [n.id, n]))
@@ -39,7 +50,7 @@ const paths = {
 export const icon = (k) =>
   k ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>' : ''
 export function cityText(card, street) {
-  return street && card.effect.startsWith('extra_') ? 'One square per pip. No extra cost.' : card.text
+  return street && card.effect?.startsWith('extra_') ? 'One square per pip. No extra cost.' : card.text
 }
 export function flatMap(g, selected, via = []) {
   const ends = new Set(!g?.paused && g?.me === g?.actor ? g?.plans?.map((o) => o.to) : [])
@@ -47,12 +58,33 @@ export function flatMap(g, selected, via = []) {
     const [x, z] = pos(id)
     return [500 + x * 47, 372 + z * 47]
   }
+  function symbol(e, id, x, y) {
+    if (shift.signals.includes(id))
+      return (
+        '<g pointer-events="none" transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ')"><rect x="-10" y="-20" width="20" height="40" rx="7" fill="#10243a"/><circle cy="-12" r="5" fill="#ff5041"/><circle r="5" fill="#ffdf41"/><circle cy="12" r="5" fill="#53ee90"/></g>'
+      )
+    if (!shift.oneWay.includes(e.id)) return ''
+    const [u, v] = coord(e.ids[e.ids.indexOf(id) + 1])
+    return (
+      '<path pointer-events="none" transform="translate(' +
+      x +
+      ' ' +
+      y +
+      ') rotate(' +
+      (Math.atan2(v - y, u - x) * 180) / Math.PI +
+      ')" d="M-13 0 H12 M2 -10 L12 0 2 10" stroke="#152744" stroke-width="5" fill="none"/>'
+    )
+  }
   const moves = g?.options.filter((o) => o.to) || []
   const route = g?.players[g.me]?.job
   const goal = selected || (route && jobs[route][g.players[g.me].onboard ? 'dropoff' : 'pickup'])
   return (
     '<svg viewBox="0 0 1000 750" aria-label="London street map" role="group"><rect x="2" y="2" width="996" height="746" rx="26" fill="#d9dfbf" stroke="#f1c170" stroke-width="5"/><path d="M0 615Q200 495 500 511T1000 515" stroke="#65b6bd" stroke-width="59" fill="none"/>' +
-    data.streets
+    (g?.shift ? [...data.streets, ...shift.additions] : data.streets)
       .map((e) => {
         const path = e.ids.map((id) => coord(id).join(',')).join(' ')
         return (
@@ -78,7 +110,8 @@ export function flatMap(g, selected, via = []) {
                 (y - 18) +
                 '" width="36" height="36" rx="6" fill="' +
                 (via.includes(id) ? '#fda816' : ends.has(id) ? '#56f5cd' : e.bridge ? '#f5c886' : '#fff8dc') +
-                '"/>'
+                '/>' +
+                (g?.shift ? symbol(e, id, x, y) : '')
               )
             })
             .join('')
@@ -123,11 +156,11 @@ export function flatMap(g, selected, via = []) {
             ? '#ffbe39'
             : ends.has(n.id)
               ? '#56f5cd'
-              : goal === n.id
+              : goal === n.id || myGoals(g).includes(n.id)
                 ? '#f26a43'
                 : '#123e41') +
           '" stroke="#fff" stroke-width="4"/><rect x="-73" y="32" width="146" height="34" rx="9" fill="#fff9e5"/><text y="56">' +
-          n.label +
+          (g?.shift ? (shift.garages.includes(n.id) ? n.label + ' ⛽' : stopName(n.id)) : n.label) +
           '</text>' +
           (move ? '<text y="8">' + move.cost + '</text>' : '') +
           cars

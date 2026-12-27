@@ -1,6 +1,6 @@
 # Destination London
 
-An independent eight-round taxi game for two to six drivers. The title follows the project brief. Rules and content come from the supplied original design. No affiliation with a commercial publisher is implied. The reference materials do not establish rights to the title. See the [project disclaimer](../../DISCLAIMER.md) before distribution.
+An independent 3D taxi game for two to six drivers. River shift is the default. Dispatch remains available for eight-round games. No affiliation with a commercial publisher is implied. The reference materials do not establish rights to the title. See the [project disclaimer](../../DISCLAIMER.md) before distribution.
 
 ## Play locally
 
@@ -16,7 +16,17 @@ Open [Destination London](http://localhost:8080/destination-london/). Pick **Pla
 
 A localhost invitation only works on the same computer. For remote play, all participants must use the same reachable site origin with WebSocket upgrades enabled. On a home network open the host's LAN address before copying an invitation. HTTPS enables installation, the system share sheet and clipboard access where supported.
 
-## At the table
+## River shift
+
+This is an original house variant. The retail layout, manual and card artwork are not included. The base map comes from the supplied original design. Two embankment roads join the 30 existing roads, with six one-way links and 26 signal spaces. The printable board and 3D road centres are independent of real street distances.
+
+- Leave the rank at Paddington in seat order with £300, three private destinations and three fuel vouchers. Each ticket adapts a supplied job. Its destination pays five pounds per credit. Visit its original pickup while holding it for a £25 via tip.
+- Roll one die, choose a highlighted path and confirm Drive. Stop at the first destination, collecting every matching ticket for one fuel voucher. A six or a green wave grants one extra turn. Cabs can share a square. Traffic events use a separate eight-card deck that cycles in shuffled order.
+- Passing through Victoria or Tower Hill tops up to five vouchers for £5 each. Roadside assistance costs £50 when empty at a fare. Balances can go negative. There are no licence, loan or turbo systems.
+- Deal eight tickets per seat including the initial hand, capped at 36. Once the stack and your hand are empty, end a roll exactly on the rank for £250 and close the game. Highest cash wins, with shared ties.
+- The shift flag is stored per room. Old saves keep their original movement and scoring. Hand IDs, active via stamps, distances and suggestions stay private to the owning seat. Paid fares become public.
+
+## Dispatch
 
 - Select a job to read both stops and swipe between offers. Reserving a job replaces it immediately when a card remains. Pass if you prefer to move without one. Initiative rotates each round.
 - Tap the physical die or **Roll die**. The server saves one roll and leaves your cab in place. You can pause or reconnect before deciding. Your first preview favours routes that finish closest to the next required stop.

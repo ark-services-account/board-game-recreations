@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shift } from './common.js'
 import { RoundedBoxGeometry } from './three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { data, pos, colours } from './common.js'
 const dark = '#173537',
@@ -167,14 +168,60 @@ export function taxi(index) {
   lamp.rotation.set(0, Math.PI / 2, 0)
   return group
 }
+// Sweep the kerbs, tarmac and transverse seams in one coloured mesh per
+// road. The spline passes through the same centres used for hit testing.
+function carriageway(parent, road) {
+  const line = new T.CatmullRomCurve3(
+    road.ids.map((id) => {
+      const [x, z] = pos(id)
+      return new T.Vector3(x, 0, z)
+    }),
+  )
+  const n = road.ids.length - 1,
+    vertices = [],
+    colours = []
+  function strip(t, end, left, right, y, colour) {
+    const c = new T.Color(colour)
+    const row = (u) => {
+      const p = line.getPoint(u),
+        d = line.getTangent(u)
+      return [left, right].map((w) => [p.x + w * d.z, y, p.z - w * d.x])
+    }
+    const [a, b] = row(t),
+      [u, v] = row(end)
+    for (const point of [a, u, b, b, u, v]) {
+      vertices.push(...point)
+      colours.push(c.r, c.g, c.b)
+    }
+  }
+  for (let i = 0; i < n * 8; i++) {
+    const a = i / (n * 8),
+      b = (i + 1) / (n * 8)
+    const trim = road.bridge ? '#edbb67' : '#fff3d3'
+    strip(a, b, -0.51, 0.51, 0.191, '#2a3543')
+    strip(a, b, -0.475, 0.475, 0.218, trim)
+    strip(a, b, -0.438, 0.438, 0.239, Math.round(i / 8) % 2 ? '#586879' : '#677889')
+    if (i % 8 === 3) strip(a, b, -0.436, 0.436, 0.243, '#b3c0bf')
+    if (i % 8 === 0 || i % 8 === 7) strip(a, b, -0.03, 0.03, 0.252, '#fffcdf')
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  geo.computeVertexNormals()
+  const lane = mesh(
+    parent,
+    geo,
+    new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+    0,
+    0,
+    0,
+  )
+  lane.castShadow = false
+}
 export function city(group) {
   const { part, box, disc, soft, finish, place } = kit(group)
   let seed = 45
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-  const rail = (x, z, u, v, y, w, h, c) => {
-    const len = Math.hypot(u - x, v - z)
-    box(c, (x + u) / 2, y, (z + v) / 2, w, h, len, Math.atan2(u - x, v - z))
-  }
   for (const [y, h, w, d, c] of [
     [-0.405, 0.32, 21.35, 15.35, '#821d19'],
     [-0.246, 0.06, 21.32, 15.32, '#fff5d5'],
@@ -224,7 +271,7 @@ export function city(group) {
     0,
     (ctx, w, h) => {
       ctx.translate(w / 2, h / 2)
-      ctx.strokeStyle = '#c2ad87'
+      ctx.strokeStyle = '#e5d4ac'
       ctx.lineWidth = 0.022
       for (let row = -11; row <= 11; row++)
         for (let col = -13; col <= 13; col++) {
@@ -233,7 +280,7 @@ export function city(group) {
           ctx.save()
           ctx.translate(x, z)
           ctx.rotate(0.1 * Math.cos(row * 0.3) + 0.14 * Math.cos(col * 0.6))
-          ctx.fillStyle = ['#f4eccd', '#d7bd94', '#e6c69e', '#c0ca88', '#f7edcf'][Math.floor(rand() * 5)]
+          ctx.fillStyle = ['#f4eccd', '#ecdeb9', '#f0e6ca', '#e3e5bd', '#f7edcf'][Math.floor(rand() * 5)]
           ctx.fillRect(-0.36, -0.26, 0.72, 0.52)
           ctx.strokeRect(-0.36, -0.26, 0.72, 0.52)
           ctx.restore()
@@ -248,30 +295,13 @@ export function city(group) {
       soft('#f0deac', x, 0.069, z, 2.18, 0.028, 1.18)
     }
   }
-  for (const road of data.streets) {
-    const pts = road.ids.map(pos)
-    for (let i = 1; i < pts.length; i++) {
-      const [x, z] = pts[i - 1],
-        [u, v] = pts[i]
-      rail(x, z, u, v, 0.142, 0.98, 0.097, road.bridge ? '#a46234' : '#33384a')
-      disc(road.bridge ? '#a46234' : '#33384a', u, 0.139, v, 0.976, 0.098, 0.976)
-    }
-    for (let i = 1; i < pts.length - 1; i++) {
-      const [x, z] = pts[i],
-        [a, b] = pts[i - 1],
-        [u, v] = pts[i + 1]
-      const theta = Math.atan2(u - a, v - b)
-      soft('#252c3b', x, 0.208, z, 0.91, 0.06, 0.95, theta)
-      soft(road.bridge ? '#ffb84d' : i % 2 ? '#fff6d9' : '#ebd6aa', x, 0.25, z, 0.797, 0.055, 0.84, theta)
-      disc(road.bridge ? '#93402c' : '#514739', x, 0.283, z, 0.126, 0.014, 0.126)
-    }
-  }
+  for (const road of data.streets) carriageway(group, road)
   const labels = []
   for (const n of data.nodes) {
     const [x, z] = pos(n.id)
-    soft('#2d2430', x, 0.24, z, 1.235, 0.14, 1.235)
-    soft('#fff8de', x, 0.315, z, 1.123, 0.03, 1.123)
-    soft('#c42f2e', x, 0.333, z, 0.99, 0.016, 0.99)
+    disc('#2d2430', x, 0.24, z, 1.235, 0.14, 1.235)
+    disc('#fff8de', x, 0.315, z, 1.123, 0.03, 1.123)
+    disc('#c42f2e', x, 0.333, z, 0.99, 0.016, 0.99)
     const number = data.nodes.indexOf(n) + 1
     const marker = print(
       group,
@@ -585,6 +615,74 @@ export function city(group) {
   return labels
 }
 
+export function shiftScenery(parent) {
+  const group = new T.Group()
+  parent.add(group)
+  const { box, soft, disc, finish, place } = kit(group)
+  for (const road of shift.additions) carriageway(group, road)
+  for (const road of [...data.streets, ...shift.additions]) {
+    const pts = road.ids.map(pos)
+    for (let i = 1; i < pts.length; i++) {
+      const [x, z] = pts[i - 1],
+        [u, v] = pts[i]
+
+      if (i === pts.length - 1) continue
+      if (shift.signals.includes(road.ids[i])) {
+        disc('#ffcc3e', u, 0.288, v, 0.76, 0.032, 0.76)
+        soft('#162031', u, 0.31, v, 0.34, 0.038, 0.66)
+        for (const [k, c] of ['#ff3838', '#ffd52a', '#34e57c'].entries())
+          disc(c, u, 0.339, v + (k - 1) * 0.202, 0.166, 0.025, 0.166)
+      }
+      if (shift.oneWay.includes(road.id)) {
+        const [a, b] = pts[i + 1],
+          th = Math.atan2(a - x, b - z)
+        box(cream, u, 0.28, v, 0.076, 0.018, 0.52, th)
+        for (const sign of [-1, 1]) {
+          const dx = 0.105 * sign,
+            dz = 0.14
+          box(
+            cream,
+            u + dx * Math.cos(th) + dz * Math.sin(th),
+            0.28,
+            v - dx * Math.sin(th) + dz * Math.cos(th),
+            0.078,
+            0.019,
+            0.33,
+            th - sign * 0.78,
+          )
+        }
+      }
+    }
+  }
+  for (const id of [shift.home, ...shift.garages]) {
+    place(id)
+    const [x, z] = pos(id),
+      rank = id === shift.home
+    const w = rank ? 1.45 : 1.25
+    const c = rank ? '#ffa31e' : '#037782'
+    const px = x + (id === 'tower' ? 1.1 : -1.06),
+      pz = z + (rank ? 0 : id === 'tower' ? 0 : -0.81)
+    // Enamel rank sign and petrol pump totems.
+    soft(c, px, 0.52, pz, 0.49, 0.86, 0.38)
+    box(cream, px, 0.67, pz + 0.202, 0.39, 0.24, 0.026)
+    box(dark, px, 0.7, pz + 0.22, 0.29, 0.08, 0.01)
+    box(dark, px + 0.28, 0.48, pz, 0.06, 0.52, 0.09)
+    box(dark, px + 0.22, 0.75, pz, 0.18, 0.06, 0.09)
+    soft(c, px, 1.02, pz, w, 0.13, 0.5)
+    print(
+      group,
+      w,
+      0.5,
+      px,
+      1.09,
+      pz,
+      (ctx) => lettering(ctx, rank ? 'TAXI RANK' : 'FUEL', w / 2, 0.27, 0.32, rank ? dark : cream, w - 0.07),
+      192,
+    )
+  }
+  finish()
+  return group
+}
 export function dieModel() {
   const die = new T.Group()
   mesh(die, new RoundedBoxGeometry(1, 1, 1, 4, 0.16), '#fff7df', 0, 0, 0)

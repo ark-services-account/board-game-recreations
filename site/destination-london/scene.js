@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { city, taxi, dieModel, mesh, print, lettering } from './models.js'
+import { shift as board, myGoals, stopName } from './common.js'
+import { city, shiftScenery, taxi, dieModel, mesh, print, lettering } from './models.js'
 import { cityText, pos, nodes, data, jobs, label, colours } from './common.js'
 const v = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
@@ -11,9 +12,9 @@ const block = new T.BoxGeometry(),
 const ring = new T.RingGeometry(0.56, 0.647, 48)
 const circle = new T.CircleGeometry(1, 36)
 const basic = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
-function card(id, street) {
+function card(id, street, shift) {
   const j = jobs[id],
-    event = data.conditions.find((c) => c.id === id)
+    event = [...data.conditions, ...board.traffic].find((c) => c.id === id)
   const group = new T.Group()
   group.name = id
   const back = !(j || event)
@@ -34,7 +35,7 @@ function card(id, street) {
       if (back) {
         lettering(ctx, 'DESTINATION', w / 2, 0.49, 0.136, cream)
         lettering(ctx, 'LONDON', w / 2, 0.71, 0.218, gold)
-        lettering(ctx, id === 'pile' ? 'JOBS' : 'CITY', w / 2, 1.26, 0.16, cream)
+        lettering(ctx, id === 'pile' ? 'FARES' : 'CITY', w / 2, 1.26, 0.16, cream)
         for (let i = 0; i < 9; i++) {
           ctx.fillStyle = gold
           ctx.fillRect(0.188 + i * 0.1, 0.96 + (i % 2) * 0.079, 0.08, 0.08)
@@ -43,7 +44,11 @@ function card(id, street) {
         ctx.fillStyle = j ? dark : '#b9442c'
         ctx.fillRect(0.083, 0.083, w - 0.166, 0.3)
         lettering(ctx, j ? 'JOB ' + id : 'CITY ' + id, w / 2, 0.24, 0.124, cream)
-        if (j) {
+        if (j && shift) {
+          lettering(ctx, label(j.dropoff), w / 2, 0.7, 0.22, dark, 1.07)
+          lettering(ctx, 'via ' + label(j.pickup), w / 2, 1, 0.138, dark, 1.05)
+          lettering(ctx, '£' + board.tickets[id].amount, w / 2, 1.36, 0.24, '#bb352b')
+        } else if (j) {
           lettering(ctx, label(j.pickup), w / 2, 0.64, 0.149, dark, 1.04)
           lettering(ctx, '↓', w / 2, 0.86, 0.204, '#c76d28')
           lettering(ctx, label(j.dropoff), w / 2, 1.07, 0.149, dark, 1.04)
@@ -94,6 +99,7 @@ export function build(table, onAction, artwork = false) {
   ground.rotation.x = -Math.PI / 2
   ground.castShadow = false
   const signs = city(surface)
+  const scenery = shiftScenery(surface)
   const markers = surface.children.filter((o) => o.name === 'stop-number')
   const buildings = surface.children.filter((m) => m.userData.places?.some(Boolean))
   const die = dieModel()
@@ -225,13 +231,13 @@ export function build(table, onAction, artwork = false) {
   const cards = new Map()
   function getCard(id) {
     if (!cards.has(id)) {
-      const obj = card(id, g?.street)
+      const obj = card(id, g?.street, g?.shift)
       surface.add(obj)
       cards.set(id, obj)
     }
     return cards.get(id)
   }
-  const chips = Array.from({ length: 4 }, () => mesh(surface, disc, gold, 0, 0, 0, 0.43, 0.109, 0.43))
+  const chips = Array.from({ length: 5 }, () => mesh(surface, disc, gold, 0, 0, 0, 0.43, 0.109, 0.43))
   const stacks = ['pile', 'city', 'done', 'past'].map((name, i) => {
     const group = new T.Group()
     group.name = name
@@ -317,7 +323,7 @@ export function build(table, onAction, artwork = false) {
       } else frame = { x: w * 0.69, y: h * 0.524, w: w * 0.555, h: h * 0.98 }
     } else {
       const top = portrait ? 119 : compact ? 52 : 68
-      const right = compact ? 273 : portrait ? 0 : 61
+      const right = compact ? (g?.shift ? Math.min(310, w * 0.44) + 20 : 273) : portrait ? 0 : 61
       const left = compact ? 52 : 0
       const end = h - (compact ? 0 : bottom)
       const tight = portrait && h < 700
@@ -336,7 +342,7 @@ export function build(table, onAction, artwork = false) {
       h = innerHeight
     const cs = Math.abs(Math.cos(yaw)),
       sn = Math.abs(Math.sin(yaw))
-    const dw = mode === 'home' ? 21.5 : 24.9,
+    const dw = mode === 'home' ? 21.5 : 24.7,
       dh = mode === 'home' ? 15.4 : 18.1
     unit =
       Math.min(frame.w / (cs * dw + sn * dh), frame.h / ((sn * dw + cs * dh) * Math.sin(tilt) + 1.3)) * zoom
@@ -379,6 +385,8 @@ export function build(table, onAction, artwork = false) {
   }
   function refreshPieces(previous) {
     const playing = mode === 'play'
+    scenery.visible = !playing || !!g.shift
+    const goals = myGoals(g)
     const players = playing
       ? g.players
       : colours.map((_, i) => ({
@@ -398,12 +406,25 @@ export function build(table, onAction, artwork = false) {
     for (const [i, s] of stops.entries()) {
       const move = legal.find((o) => o.to === s.id),
         active = current?.node === s.id
-      s.glow.visible = playing && !!(move || active || s.id === target || s.id === selected)
+      s.glow.visible =
+        playing && !!(move || active || s.id === target || goals.includes(s.id) || s.id === selected)
       s.glow.material.color.set(
-        s.id === selected ? '#ffffff' : s.id === target ? '#ff794f' : move ? gold : '#8effd8',
+        s.id === selected
+          ? '#ffffff'
+          : s.id === target || goals.includes(s.id)
+            ? '#ff794f'
+            : move
+              ? gold
+              : '#8effd8',
       )
-      s.tag.textContent = (move ? move.cost + ' · ' : '') + label(s.id)
-      s.tag.className = move ? 'legal' : active ? 'here' : s.id === target ? 'target' : ''
+      s.tag.textContent = (move ? move.cost + ' · ' : '') + (g?.shift ? stopName(s.id) : label(s.id))
+      s.tag.className = move
+        ? 'legal'
+        : active
+          ? 'here'
+          : s.id === target || goals.includes(s.id)
+            ? 'target'
+            : ''
       signs[i].visible = !playing
     }
     tags.hidden = !playing
@@ -482,13 +503,18 @@ export function build(table, onAction, artwork = false) {
       }
       if (g.remaining) place('pile', -8, -8.49, -0.25, null, 'pile')
       if (g.past.length) place(g.past.at(-1), -9.68, -8.49, -0.25, 'take', 'past')
+      const cityLeft = g.shift ? 8 - g.past.length - Number(!!g.condition) : 12 - g.round
       stacks.forEach((obj, i) => {
-        obj.visible = !![g.remaining, 12 - g.round, g.done.length, g.past.length][i]
+        obj.visible = !![g.remaining, cityLeft, g.done.length, g.past.length][i]
         obj.position.set([-8, 7.8, 9.47, -9.68][i], -0.315, -8.49)
-        obj.scale.y = [g.remaining / 14, (12 - g.round) / 6, g.done.length / 14, g.past.length / 6][i]
+        obj.scale.y = [g.remaining / 14, cityLeft / 6, g.done.length / 14, g.past.length / 6][i]
       })
-      place('city', 7.8, -8.49, -0.25, null, 'condition')
-      place(g.condition.id, 6.23, -8.49, -0.22, 'flip', 'condition')
+      if (cityLeft) place('city', 7.8, -8.49, -0.25, null, 'condition')
+      if (g.condition) place(g.condition.id, 6.23, -8.49, -0.22, 'flip', 'condition')
+      if (g.shift)
+        g.players[g.me]?.hand?.forEach((id, i) =>
+          place(id, (i - 1) * 1.62, -8.48, -0.23, 'deal', 'card:' + id),
+        )
       g.market.forEach((id, i) =>
         place(id, (i - (g.market.length - 1) / 2) * 1.59 - 0.66, -8.48, -0.23, 'deal', 'card:' + id),
       )
@@ -509,15 +535,16 @@ export function build(table, onAction, artwork = false) {
         obj.userData.at = false
         transitions.delete(obj)
       }
-    counter.visible = rail.visible = playing
-    if (playing) shift(counter, v(2.99 + (g.round - 1) * 0.6, 0.24, 6.82), previous?.round ? 'take' : null)
+    counter.visible = rail.visible = playing && !g.shift
+    if (rail.visible)
+      shift(counter, v(2.99 + (g.round - 1) * 0.6, 0.24, 6.82), previous?.round ? 'take' : null)
     chips.forEach((chip, i) => {
-      chip.visible = playing && !g.street && g.phase === 'travel'
+      chip.visible = playing && g.phase === 'travel' && (g.shift ? i < current.fuel : !g.street && i < 4)
       if (chip.visible) {
         const p = seats[current.colour].tray.position
         shift(
           chip,
-          v(p.x + (i - 1.5) * 0.48, -0.18, p.z + (i < g.ap ? 1.47 : -1.47)),
+          v(p.x + (i - (g.shift ? 2 : 1.5)) * 0.43, -0.18, p.z + (i < g.ap ? 1.47 : -1.47)),
           previous?.round ? 'take' : null,
         )
       }
@@ -591,7 +618,7 @@ export function build(table, onAction, artwork = false) {
         const p = screen(s.point)
         projected.set(s.id, p)
         const size = clamp(unit * 0.41, unit < 13 ? 10 : 12, 19)
-        const width = unit * 3.07
+        const width = unit * 2.84
         const shrink = Math.min(1, width / (s.tag.textContent.length * size * 0.494 + size * 0.6))
         s.tag.style.cssText =
           '--shrink:' +
@@ -691,6 +718,12 @@ export function build(table, onAction, artwork = false) {
       if (choices[0]?.d < Math.max(12, unit * 0.55)) return 'square:' + choices[0].id
     }
     if (!tag) {
+      if (scenery.visible) {
+        const service = ray
+          .intersectObject(scenery, true)
+          .find((h) => h.object.userData.places?.[h.instanceId])
+        if (service) return 'inspect:' + service.object.userData.places[service.instanceId]
+      }
       const building = ray
         .intersectObjects(buildings, false)
         .find((h) => h.object.userData.places[h.instanceId])

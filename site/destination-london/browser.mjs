@@ -52,6 +52,7 @@ test(
     assert.equal(await a.title(), 'Destination London')
     if (engine === 'chromium') await visible(a.locator('canvas'))
     await ui(a, 'create').tap()
+    await a.locator('[value=dispatch]').check()
     await click(a, 'paint:2')
     await player(a, 'Avery')
     const code = await a.locator('.code').innerText()
@@ -249,3 +250,117 @@ test(
     assert.equal(JSON.parse(db.prepare('SELECT data FROM london_rooms WHERE code=?').get(code).data).rev, 2)
   },
 )
+
+test('River shift · private destinations, roll recovery and finish', { timeout: 150000 }, async (t) => {
+  const { site } = await import('../server.mjs?shift')
+  site.listen(0, '127.0.0.1')
+  await once(site, 'listening')
+  const url =
+    process.env.LONDON_TEST_URL || 'http://127.0.0.1:' + site.address().port + '/destination-london/'
+  const browser = await { chromium, webkit, firefox }[engine].launch(
+    engine === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {},
+  )
+  t.after(async () => {
+    await browser.close()
+    site.close()
+  })
+  const errors = [],
+    states = []
+  const pages = await Promise.all(
+    [0, 1, 2].map(async (i) => {
+      const p = await browser.newPage({
+        viewport: { width: i === 0 ? 390 : 360, height: 800 },
+        hasTouch: true,
+        isMobile: engine !== 'firefox',
+      })
+      p.setDefaultTimeout(8500)
+      p.on('pageerror', (e) => errors.push(e.message))
+      p.on('websocket', (ws) =>
+        ws.on('framereceived', (frame) => {
+          const m = JSON.parse(frame.payload)
+          if (m.state) states[i] = m.state
+          if (m.error) errors.push(m.error)
+        }),
+      )
+      await p.addInitScript(
+        (flat) => {
+          localStorage.setItem('destination-london:motion', '0')
+          if (flat) localStorage.setItem('destination-london:flat', '1')
+        },
+        i !== 0 || engine !== 'chromium',
+      )
+      return p
+    }),
+  )
+  const [a, b, w] = pages
+  await a.goto(url)
+  await ui(a, 'create').tap()
+  await player(a, 'Ellis')
+  const join = url + '?join=' + (await a.locator('.code').innerText())
+  await b.goto(join)
+  await player(b, 'Kim')
+  await click(b, 'ready')
+  await visible(a.locator('.driver').filter({ hasText: 'Ready' }))
+  await w.goto(join)
+  await click(w, 'watch')
+  await visible(w.getByText('Watching the lobby'))
+  await click(a, 'start')
+  await visible(ui(a, 'roll'))
+  await visible(ui(w, 'players').last())
+  await visible(w.locator('.wallet'))
+  assert.equal(await w.locator('.ticket').count(), 0)
+  assert.equal(await a.locator('.hand .ticket').count(), 3)
+  for (const s of states) {
+    assert.ok(s.shift)
+    assert.ok(!s.pile && !s.diceSeed && !s.events)
+    s.players.forEach((p, i) => assert.equal(Boolean(p.hand), i === s.me))
+  }
+  if (engine === 'chromium') await visible(a.locator('canvas'))
+  const capture = async (name) => {
+    if (process.env.LONDON_SHOTS) {
+      await a.waitForTimeout(350)
+      await a.screenshot({ path: process.env.LONDON_SHOTS + '/' + name + '.png' })
+    }
+  }
+  await capture('table')
+  await a.locator('.ticket').first().tap()
+  await click(a, 'next')
+  await visible(a.locator('.postcard'))
+  await capture('card')
+  await click(a, 'close')
+  await ui(a, 'roll').tap()
+  await visible(ui(a, 'drive'))
+  const die = states[0].roll
+  assert.ok(states[0].plans.length)
+  await visible(b.locator('.turn small').filter({ hasText: 'Rolled' }))
+  assert.equal(states[1].plans.length, 0)
+  await a.reload()
+  await visible(ui(a, 'drive'))
+  assert.deepEqual(states[0].roll, die)
+  await capture('roll')
+  await click(a, 'route')
+  await visible(a.locator('.routes button').first())
+  await a.locator('.routes button').first().tap()
+  await a.setViewportSize({ width: 800, height: 390 })
+  await capture('landscape')
+  await a.setViewportSize({ width: 390, height: 800 })
+  if (engine === 'chromium') {
+    await click(a, 'menu')
+    await click(a, 'settings')
+    await click(a, 'set:flat')
+    await click(a, 'close')
+  }
+  let moves = 0
+  for (; moves < 500 && states[0].phase !== 'results'; moves++) {
+    const s = states[0],
+      p = pages[s.actor]
+    const next = s.roll ? 'drive' : 'roll'
+    await ui(p, next).tap()
+    await a.locator('main[data-revision="' + (s.rev + 1) + '"]').waitFor({ state: 'attached' })
+  }
+  for (const p of pages) await visible(p.getByText('Final scores'))
+  assert.ok(states[0].done.length > 0)
+  assert.deepEqual(states[0].winners, states[1].winners)
+  assert.deepEqual(errors, [])
+  console.log(engine, moves, 'actions', states[0].done.length, 'fares')
+})

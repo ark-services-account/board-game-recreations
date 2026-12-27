@@ -1302,3 +1302,128 @@ dialog[data-kind='card'] .fare {
     display: none;
   }
 }
+
+.edition {
+  border: 1px solid #7397ad;
+  border-radius: 14px;
+  padding: 4px 12px 10px;
+  margin: 12px 0;
+}
+.edition label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 15px;
+}
+.edition input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #d53935;
+}
+.dock.shift {
+  width: min(470px, 96vw);
+  min-width: 0;
+  padding: 7px 11px 3px;
+}
+.shiftBody {
+  display: grid;
+  gap: 6px;
+  padding-top: 5px;
+}
+.hand {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.hand .fareSlip {
+  min-width: 0;
+  padding: 7px;
+  box-shadow:
+    inset 0 4px #ce3637,
+    0 2px #c59751;
+  border-radius: 8px;
+}
+.hand .fareSlip span {
+  font-size: clamp(13px, 3.45vw, 16px);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.hand .fareSlip small {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.hand .fareSlip strong {
+  font-size: 14px;
+}
+.postcard {
+  text-align: center;
+  border-top: 9px solid #c93732;
+}
+.postcard strong {
+  font:
+    38px Display,
+    sans-serif;
+  color: #aa3024;
+}
+.wallet button {
+  min-height: 42px;
+  padding: 4px 9px;
+}
+.moves .lastMove {
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 14px;
+}
+.receipt {
+  font-size: 15px;
+  animation: pop 0.3s ease-out;
+}
+.receipt strong {
+  color: #ffd472;
+  font-size: 19px;
+  text-transform: capitalize;
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  .dock.shift {
+    width: min(310px, 44vw);
+    max-height: calc(100dvh - 62px);
+    overflow-y: auto;
+  }
+  .shift .hand .fareSlip span {
+    font-size: 12px;
+  }
+  .shift .hand .fareSlip small {
+    font-size: 0;
+  }
+  .shiftBody {
+    gap: 3px;
+  }
+}
+@media (max-width: 365px) {
+  .hand .fareSlip small {
+    font-size: 0;
+  }
+  .wallet button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand .fareSlip {
+    animation: none;
+  }
+}
+
+.hand .fareSlip.dealt {
+  animation: pop 0.4s ease-out backwards;
+}
+.hand .fareSlip.dealt:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.hand .fareSlip.dealt:nth-child(3) {
+  animation-delay: 0.18s;
+}

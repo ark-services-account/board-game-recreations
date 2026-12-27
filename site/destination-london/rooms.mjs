@@ -1,3 +1,4 @@
+import { handInfo } from './shift.mjs'
 import { itinerary } from './streets.mjs'
 import { WebSocketServer } from 'ws'
 import { randomInt, randomBytes, createHash } from 'node:crypto'
@@ -57,7 +58,10 @@ function save(g, cmd, seat = 'server') {
   g.due =
     g.updated +
     (cmd.action === 'drive'
-      ? 1050 + (g.ride.delivered ? 840 : 0) + g.ride.steps.length * 500 + (g.ride.pickup != null ? 650 : 0)
+      ? 1050 +
+        (g.ride.receipts?.length ? 1450 : g.ride.delivered ? 840 : 0) +
+        g.ride.steps.length * 500 +
+        (g.ride.pickup != null ? 650 : 0)
       : cmd.action === 'move'
         ? 840
         : 1250)
@@ -160,6 +164,8 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
     return {
       phase,
       street: g.street,
+      shift: g.shift,
+      distances: g.shift && round && me >= 0 ? handInfo(g.players[me]) : undefined,
       ride: g.ride,
       roll: g.roll,
       estimates:
@@ -173,7 +179,7 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
               }),
             )
           : undefined,
-      plans: g.street && phase === 'travel' ? streetPlans(g) : [],
+      plans: g.street && phase === 'travel' && (!g.shift || me === actor) ? streetPlans(g) : [],
       rev,
       code,
       round,
@@ -192,7 +198,12 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       log: g.log?.slice(-60),
       rank: rank(g.players),
       remaining: g.pile?.length,
-      players: g.players.map(({ key, account, ...p }, i) => ({ ...p, online: online[i] })),
+      players: g.players.map(({ key, account, hand, stamped, ...p }, i) => ({
+        ...p,
+        online: online[i],
+        handCount: hand?.length,
+        ...(me === i ? { hand, stamped } : {}),
+      })),
       options: me >= 0 && actor === me ? options(g) : [],
       routes: !g.street && phase === 'travel' ? routes(g.players[actor].node, condition) : [],
     }
@@ -219,7 +230,15 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       let code
       do code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
       while (get.get(code, 0))
-      g = { phase: 'lobby', street: input.street === true, code, rev: 0, host: 0, players: [] }
+      g = {
+        phase: 'lobby',
+        shift: input.shift === true,
+        street: input.shift === true || input.street === true,
+        code,
+        rev: 0,
+        host: 0,
+        players: [],
+      }
       issued = add(g, input, user)
       seat = 0
       if (input.solo === true) {

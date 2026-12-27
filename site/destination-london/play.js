@@ -1,3 +1,5 @@
+import { shiftRules, ticket, front, routeHint, shiftPanel } from './shift.js'
+import { shift, stopName } from './common.js'
 import { cityText, colours, paints, nodes, jobs, label, esc, icon, flatMap, data } from './common.js'
 const $ = (s) => document.querySelector(s)
 const main = $('main'),
@@ -50,7 +52,7 @@ async function animateRide(ride) {
   }
   timer.replaceChildren(status)
   show(p.name + ' sets off')
-  if (j) timer.insertAdjacentHTML('beforeend', routeCard(j.id))
+  if (j && !g.shift) timer.insertAdjacentHTML('beforeend', routeCard(j.id))
   try {
     if (!flat()) scene?.travel(ride)
     let delay = 0
@@ -82,7 +84,19 @@ async function animateRide(ride) {
         await until(delay)
       }
     }
-    if (ride.delivered) {
+    if (g.shift && ride.receipts.length) {
+      timer.innerHTML =
+        '<div class="receipt"><strong>' +
+        (ride.event
+          ? 'Traffic light · ' + esc(ride.event.name)
+          : ride.delivered
+            ? 'Fare paid'
+            : 'Taxi rank') +
+        '</strong><div>' +
+        ride.receipts.map(esc).join('<br>') +
+        '</div></div>'
+      delay += 1450
+    } else if (ride.delivered) {
       timer.innerHTML = '<div><strong>Fare complete</strong>' + routeCard(ride.job) + '</div>'
       delay += 840
     } else if (ride.steps.length && nodes[ride.steps.at(-1)]) {
@@ -256,22 +270,41 @@ function connect(input) {
       const p = g.players[prev.actor]
       if (p && p.score > prev.players[prev.actor].score) {
         fx('paid')
-        if (!g.street || !settings.motion)
+        if (!g.shift && (!g.street || !settings.motion))
           notify(p.name + '  +' + (p.score - prev.players[prev.actor].score) + ' points')
       } else fx(p && p.node !== prev.players[prev.actor].node ? 'drive' : 'tap')
       if (prev.phase !== g.phase || prev.actor !== g.actor || g.roll) collapsed = false
       if (
         ['confirm', 'action'].includes(dialog.dataset.kind) ||
         (dialog.dataset.kind === 'card' &&
+          g.shift &&
+          prev.players[g.me]?.hand?.includes(dialog.dataset.id) &&
+          !mine()?.hand.includes(dialog.dataset.id)) ||
+        (dialog.dataset.kind === 'card' &&
+          !g.shift &&
           (dialog.dataset.id !== mine()?.job || prev.players[prev.me]?.onboard !== mine()?.onboard))
       )
         dialog.close()
     }
+    if (
+      g.shift &&
+      prev &&
+      ride &&
+      ride.number !== prev.ride?.number &&
+      !settings.motion &&
+      ride.receipts.length
+    )
+      notify(g.players[ride.seat].name + ' ' + ride.receipts.join(' · '))
     if (pending && pending.socket !== socket) {
       pending.socket = socket
       socket.send(JSON.stringify(pending.cmd))
     }
     render()
+    if (g.shift && settings.motion && mine()?.hand) {
+      for (const el of main.querySelectorAll('.hand .ticket')) {
+        if (!prev?.players[g.me]?.hand?.includes(el.dataset.ui.slice(5))) el.classList.add('dealt')
+      }
+    }
     if (g.phase === 'results' && prev?.phase !== 'results') results()
     else if (dialog.open && dialog.dataset.kind === 'players') players()
   }
@@ -315,7 +348,7 @@ function home() {
   main.innerHTML = `<section class="hero">
  <div class="crest"><i></i><img src="/destination-london/cab.svg" alt=""><i></i></div>
  <h1>Destination <span>London</span></h1><div class="strap">Where to Guv?</div>
- <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} 25–45 min</div>
+ <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} River shift</div>
  <div class="stack">${code ? btn('resume', 'Resume ' + esc(code), 'play', 'gold') : ''}
  ${btn('create', 'Create room', 'plus', code ? 'glass' : 'gold')}
  <div class="split">${btn('join', 'Join room', 'key', 'glass')}${btn('solo', 'Play solo', 'person', 'glass')}</div>
@@ -332,7 +365,7 @@ function setup(mode, code = '') {
  ${join ? '<label>Room code<input name="code" value="' + esc(code || '') + '" required minlength="6" maxlength="6" placeholder="ABC123" autocapitalize="characters"></label>' : ''}
  <label>Driver name<div class="row">${window.arkUser ? '<img alt="" class="avatar" src="/avatars/' + window.arkAvatar?.id + '">' : '<button type="button" data-ui="avatar" class="portrait" aria-label="Change avatar"><img class="avatar" alt="" src="/avatars/' + avatar + '"></button>'}<input name="driver" placeholder="Your name" maxlength="20" value="${esc(name)}" ${window.arkUser ? 'readonly' : ''} required></div></label>
  <label>Choose your taxi</label><div class="paints">${swatches(colour)}</div>
- ${mode === 'solo' ? '<p>Play eight rounds against a computer driver.</p>' : ''}
+ ${join ? '' : '<fieldset class="edition"><legend>Game</legend><label><input type="radio" name="gameMode" value="shift" checked> River shift · Private destinations</label><label><input type="radio" name="gameMode" value="dispatch"> Dispatch · Eight rounds</label></fieldset>'}
  <button type="submit" class="gold wide">${join ? 'Join as driver' : mode === 'solo' ? 'Start game' : 'Create room'} ${icon('right')}</button>
  ${join ? '<button type="button" data-ui="watch" class="plain wide">Watch as spectator</button>' : ''}</form>`,
   )
@@ -358,6 +391,7 @@ dialog.onsubmit = (e) => {
   connect({
     action: mode === 'join' ? 'join' : 'create',
     street: true,
+    shift: form.elements.gameMode?.value === 'shift',
     code,
     name,
     colour,
@@ -370,7 +404,7 @@ function roster(lobby = false) {
   return g.players
     .map(
       (p, i) =>
-        `<div class="driver ${g.actor === i ? 'active' : ''}">${face(p)}<div class="grow"><b>${esc(p.name)}${i === g.me ? ' · You' : ''}</b><small>${p.bot ? 'Bot · ' : !p.online ? 'Offline · ' : ''}${lobby ? (g.host === i ? 'Host' : p.ready ? 'Ready' : 'Choosing a taxi') : label(p.node) + ' · ' + p.credits + ' credits · ' + p.completed + ' jobs'}</small></div>${lobby ? (host() && i !== g.me ? tool('remove:' + i, 'Remove ' + esc(p.name), 'close') : '') : btn('locate:' + i, p.score + ' pts', 'focus', 'plain')}</div>`,
+        `<div class="driver ${g.actor === i ? 'active' : ''}">${face(p)}<div class="grow"><b>${esc(p.name)}${i === g.me ? ' · You' : ''}</b><small>${p.bot ? 'Bot · ' : !p.online ? 'Offline · ' : ''}${lobby ? (g.host === i ? 'Host' : p.ready ? 'Ready' : 'Choosing a taxi') : g.shift ? stopName(p.node) + ' · ' + p.fuel + ' fuel · ' + p.handCount + ' left' : label(p.node) + ' · ' + p.credits + ' credits · ' + p.completed + ' jobs'}</small></div>${lobby ? (host() && i !== g.me ? tool('remove:' + i, 'Remove ' + esc(p.name), 'close') : '') : btn('locate:' + i, g.shift ? '£' + p.score : p.score + ' pts', 'focus', 'plain')}</div>`,
     )
     .join('')
 }
@@ -382,10 +416,18 @@ function lobby() {
  ${btn('account', 'Game Room friends', 'people', 'plain wide')}</div>`
 }
 function routeCard(id) {
+  if (g.shift) return ticket(g, id)
   const j = jobs[id]
   return `<button class="ticket" data-ui="card:${id}"><small>${mine()?.job === id ? 'MY FARE' : g.estimates?.[id] ? (g.estimates[id].pickup === 0 ? 'PICK UP HERE' : g.estimates[id].pickup + ' PIPS AWAY') : 'FARE ' + id.slice(1)} <strong>+${j.credits} cr</strong></small><span>${label(j.pickup)}</span><span>${icon('right')}${label(j.dropoff)}</span></button>`
 }
 function inspect(id) {
+  if (g.shift) {
+    selected = jobs[id].dropoff
+    scene?.select(selected)
+    modal('card', 'Destination card', front(g, id, btn, tool))
+    dialog.dataset.id = id
+    return
+  }
   const j = jobs[id],
     index = g.market.indexOf(id)
   if (!j) return
@@ -407,14 +449,16 @@ dialog.onpointerup = (e) => {
   if (dialog.dataset.kind === 'card' && Math.abs(e.clientX - swipe) > 50) browse(e.clientX < swipe ? 1 : -1)
 }
 function browse(step) {
-  const i = g.market.indexOf(dialog.dataset.id)
-  if (i >= 0) inspect(g.market[(i + step + g.market.length) % g.market.length])
+  const cards = g.shift ? mine()?.hand || [] : g.market
+  const i = cards.indexOf(dialog.dataset.id)
+  if (i >= 0) inspect(cards[(i + step + cards.length) % cards.length])
 }
 function routeName(route) {
   const legs = route.directions.map(label).join(' → ')
   return (nodes[route.to] ? 'To ' : 'Towards ') + legs
 }
 function routeDetail(route) {
+  if (g.shift) return routeHint(route)
   const count = route.via.length
   const driver = g.players[g.actor],
     job = jobs[driver.job]
@@ -454,6 +498,22 @@ function streetControls(p, chosen) {
   )
 }
 function gameplay() {
+  if (g.shift) {
+    const [head, body] = shiftPanel(g, {
+      btn,
+      tool,
+      face,
+      title,
+      chosen: plan(),
+      turn: turn(),
+      host: host(),
+      collapsed,
+      controls: streetControls,
+    })
+    header.innerHTML = head
+    main.innerHTML = body
+    return
+  }
   const p = g.players[g.actor],
     dispatch = g.phase === 'dispatch',
     job = jobs[p?.job]
@@ -581,12 +641,14 @@ function results() {
        '<div class="grow"><b>' +
        esc(p.name) +
        '</b><small>' +
-       p.credits +
-       ' credits + ' +
-       p.completed +
-       ' × 3</small></div><strong>' +
-       p.score +
-       ' pts</strong></div>'
+       (g.shift
+         ? p.completed + ' fares</small></div><strong>£' + p.score + '</strong></div>'
+         : p.credits +
+           ' credits + ' +
+           p.completed +
+           ' × 3</small></div><strong>' +
+           p.score +
+           ' pts</strong></div>')
      )
    })
    .join('')}
@@ -601,10 +663,14 @@ function showStop(id, inspectOnly = false) {
     selected = id
     scene?.select(id)
     if (streetPlan) scene?.showRoute(streetPlan.via)
-    const links = data.edges.filter((e) => e.a === id || e.b === id).map((e) => label(e.a === id ? e.b : e.a))
+    const links = (g.shift ? [...data.edges, ...shift.additions] : data.edges)
+      .filter((e) => e.a === id || (e.b === id && (!g.shift || !shift.oneWay.includes(e.id))))
+      .map((e) => label(e.a === id ? e.b : e.a))
     const cards = [
       ...new Set(
-        [mine()?.job, ...g.market].filter((k) => k && [jobs[k].pickup, jobs[k].dropoff].includes(id)),
+        (g.shift ? mine()?.hand || [] : [mine()?.job, ...g.market]).filter(
+          (k) => k && [jobs[k].pickup, jobs[k].dropoff].includes(id),
+        ),
       ),
     ]
     const at = g.players.filter((p) => p.node === id).map((p) => esc(p.name))
@@ -615,6 +681,11 @@ function showStop(id, inspectOnly = false) {
         (data.nodes.indexOf(nodes[id]) + 1) +
         ' · ' +
         data.landmarks[id].name +
+        (g.shift && id === shift.home
+          ? ' · Taxi rank'
+          : g.shift && shift.garages.includes(id)
+            ? ' · Garage £5 per fuel voucher'
+            : '') +
         '</small><p>' +
         (at.length ? at.join(' · ') + ' here. ' : '') +
         'Roads to ' +
@@ -676,6 +747,7 @@ function showStop(id, inspectOnly = false) {
   )
 }
 function rules() {
+  if (!g || g.shift) return modal('rules', 'How to play', shiftRules)
   modal(
     'rules',
     'How to play',
@@ -816,6 +888,24 @@ function handle(action, arg) {
       )
     case 'dashboard': {
       const p = mine()
+      if (g.shift)
+        return modal(
+          'dashboard',
+          'Your taxi',
+          rosterEntry(p) +
+            '<h3>£' +
+            p.score +
+            ' · ' +
+            p.fuel +
+            '/5 fuel</h3><p>Refill at Victoria or Tower Hill for £5 per voucher. Roadside fuel costs £50.</p><div class="hand">' +
+            p.hand.map(routeCard).join('') +
+            '</div><p>' +
+            p.completed +
+            ' completed fares</p><div class="offers">' +
+            p.delivered.map(routeCard).join('') +
+            '</div>' +
+            btn('locate:' + g.me, 'Find my taxi', 'focus', 'wide'),
+        )
       return modal(
         'dashboard',
         'Your taxi',
@@ -849,7 +939,10 @@ function handle(action, arg) {
       return modal(
         'action',
         'Rolled ' + g.roll.die + ' · Choose a route',
-        '<p>Preview a route, then tap Drive. Your taxi stops at pickup or drop-off.</p>' + routeList(g.plans),
+        (g.shift
+          ? '<p>Choose a route, then Drive. You stop at your first matching destination.</p>'
+          : '<p>Preview a route, then tap Drive. Your taxi stops at pickup or drop-off.</p>') +
+          routeList(g.plans),
       )
     case 'square': {
       if (!turn() || !plan() || travelling) return
@@ -869,6 +962,16 @@ function handle(action, arg) {
       if (!turn() || !plan() || pending || travelling) return
       return send('drive', { id: plan().id })
     case 'condition':
+      if (g.shift)
+        return modal(
+          'condition',
+          'Traffic lights',
+          '<p>Finish on a signal to draw a traffic card.</p>' +
+            (g.condition
+              ? '<article class="fare"><h3>' + g.condition.name + '</h3>' + g.condition.text + '</article>'
+              : '') +
+            btn('log', 'Turn log', 'book', 'wide'),
+        )
       return modal(
         'condition',
         g.condition.name,
@@ -880,6 +983,19 @@ function handle(action, arg) {
           btn('close', 'Back to board', '', 'wide'),
       )
     case 'pile':
+      if (g.shift)
+        return modal(
+          'pile',
+          'Destination deck',
+          '<p>' +
+            g.remaining +
+            ' left · ' +
+            g.done.length +
+            ' paid</p><div class="hand">' +
+            (mine()?.hand || []).map(routeCard).join('') +
+            '</div>' +
+            btn('done', 'Paid fares', 'card', 'wide'),
+        )
       return modal(
         'pile',
         'Dispatch deck',
@@ -892,6 +1008,7 @@ function handle(action, arg) {
           '</div>',
       )
     case 'past':
+      if (g.shift) return handle('log')
       return modal(
         'past',
         'Past conditions',
@@ -937,7 +1054,7 @@ function handle(action, arg) {
     case 'locate':
     case 'focus': {
       const id = action === 'focus' ? arg : g.players[arg].node
-      if (flat()) return showStop(id, true)
+      if (flat()) return nodes[id] ? showStop(id, true) : notify(label(id))
       dialog.close()
       scene?.control('focus', id)
       return

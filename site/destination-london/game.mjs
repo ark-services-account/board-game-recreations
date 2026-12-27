@@ -4,6 +4,7 @@ import jobs from './jobs.json' with { type: 'json' }
 import conditions from './city_conditions.json' with { type: 'json' }
 
 import { squares, streets, itinerary, drives } from './streets.mjs'
+import { shiftBoard, startShift, plans, driveShift, advanceShift } from './shift.mjs'
 const landmarks = {
   paddington: { name: 'Paddington terraces', at: [-7.32, -4.23] },
   marylebone: { name: 'Marylebone mews', at: [-6.35, -4.23] },
@@ -26,7 +27,7 @@ const landmarks = {
   bermondsey: { name: 'Riverside shops', at: [6.58, 4.64] },
   chelsea: { name: 'Chelsea shops', at: [-9.55, 1.91] },
 }
-export const catalogue = { ...board, jobs, conditions, squares, streets, landmarks }
+export const catalogue = { ...board, jobs, conditions, squares, streets, landmarks, shiftBoard }
 export const stops = Object.fromEntries(board.nodes.map((n) => [n.id, n.label]))
 export const fares = Object.fromEntries(jobs.map((j) => [j.id, j]))
 export function check(ok, message = 'That action is unavailable.') {
@@ -59,6 +60,7 @@ export function begin(g, seed) {
     seed,
     'jobs',
   )
+  if (g.shift) return startShift(g, pile, shuffle(shiftBoard.traffic, seed, 'signals'))
   Object.assign(g, {
     pile,
     events: shuffle(conditions, seed, 'city'),
@@ -180,7 +182,7 @@ export function play(g, seat, input) {
       )
       return roll(g, note)
     case 'drive':
-      return drive(g, p, cmd.id, note)
+      return g.shift ? driveShift(g, p, cmd.id, note) : drive(g, p, cmd.id, note)
     case 'move':
       p.node = cmd.to
       note('drove to ' + stops[p.node] + ' · ' + cmd.cost + ' AP')
@@ -212,6 +214,7 @@ function deliver(g, p, note) {
 
 // Rolls and drives are separate commits. A seat can rejoin between them.
 export function streetPlans(g) {
+  if (g.shift) return plans(g)
   if (!g.roll) return []
   const p = g.players[g.actor],
     job = fares[p.job]
@@ -248,6 +251,7 @@ function drive(g, p, id, note) {
 export function skipOffline(g) {
   check(!g.paused && ['dispatch', 'travel'].includes(g.phase), 'Cannot skip this turn.')
   g.log.push(g.players[g.actor].name + ' missed the turn while offline')
+  if (g.shift) return advanceShift(g)
   advance(g)
 }
 
