@@ -225,7 +225,9 @@ export function createScene(canvas, b, onTap) {
     follow = mode !== 'free'
     overview = mode === 'board'
   }
+  let transitionStart = 0
   function centre(all = false) {
+    transitionStart = performance.now()
     view(all ? 'board' : 'follow')
     zoom = 1
     tilt = all ? 1.524 : 0.856
@@ -574,8 +576,11 @@ export function createScene(canvas, b, onTap) {
             : carRadius()),
     )
     const yaw = angle
+    const ease = T.MathUtils.smoothstep(t - transitionStart, 0, 385)
     const k =
-      first || reduced ? 1 : 1 - Math.exp(-(move?.spin.path?.length > 1 ? 0.009 : 0.0052) * clamp(dt, 8, 155))
+      first || reduced
+        ? 1
+        : 1 - Math.exp(-(move?.spin.path?.length > 1 ? 0.009 : 0.0052) * clamp(dt, 8, 155) * ease)
     focus.lerp(goal, k)
     eye
       .set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt))
@@ -587,6 +592,9 @@ export function createScene(canvas, b, onTap) {
       (camera.position.distanceToSquared(eye) > 0.0001 || focus.distanceToSquared(goal) > 0.0001)
     )
       dirty = Math.max(2, dirty)
+    // Keep useful depth precision when the entire table is in view. The printed
+    // sheet and the red binding are only a fraction of a centimetre apart.
+    camera.near = Math.max(0.15, (camera.position.y - 3.2) * 0.59)
     camera.lookAt(focus)
     camera.setViewOffset(
       innerWidth,
@@ -601,14 +609,16 @@ export function createScene(canvas, b, onTap) {
       innerWidth,
       innerHeight,
     )
-    scene.fog.near = radius + 8
-    scene.fog.far = radius + (home ? 19 : 27)
+    const distance = camera.position.distanceTo(focus)
+    scene.fog.near = distance + 8
+    scene.fog.far = distance + (home ? 19 : 27)
     const active = mix ? spinCamera : camera
     if (mix) {
       const dist = Math.max(10.1, 9.7 / aspect)
       spinCamera.copy(camera)
       const target = focus.clone().lerp(new V(wx, 0.58, wz), mix)
       spinCamera.position.lerp(new V(wx, 0.58 + dist * 0.91, wz + dist * 0.415), mix)
+      spinCamera.near = Math.max(0.15, (spinCamera.position.y - 3.2) * 0.59)
       spinCamera.lookAt(target)
       spinCamera.view.offsetX *= 1 - mix
       spinCamera.view.offsetY *= 1 - mix
@@ -639,6 +649,7 @@ export function createScene(canvas, b, onTap) {
     centre,
     magnify,
     tilt() {
+      transitionStart = performance.now()
       tilt = tilt > 1.3 ? 0.77 : tilt < 0.9 ? 1.05 : 1.535
       dirty = 25
     },
