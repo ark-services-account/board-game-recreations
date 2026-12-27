@@ -578,6 +578,26 @@ small {
 #tools button {
   box-shadow: 0 2px 5px #031c2445;
 }
+#tools [data-do='camera'] {
+  display: none;
+}
+@media (max-width: 959px), (max-height: 569px) {
+  #tools [data-do='camera'] {
+    display: grid;
+    place-items: center;
+  }
+  #tools:not(.expanded) [data-do^='view:']:not([data-do='view:reset']) {
+    display: none;
+  }
+  .playing #tools:not(.expanded) {
+    display: flex;
+    flex-direction: row;
+    bottom: 6px;
+    top: auto;
+    right: var(--right);
+    transform: none;
+  }
+}
 .playing #dock {
   position: relative;
   grid-template-columns: minmax(0, 1fr);

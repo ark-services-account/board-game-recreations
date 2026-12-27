@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { point, regionAt } from './course.mjs'
 
 export const tau = Math.PI * 2
 const cream = '#fff1cb',
@@ -218,45 +219,252 @@ export function miniature(parent, h, index, number) {
   }
 }
 
-export function point(board, progress, d = 0) {
-  const t = (tau * progress) / board.sectors,
-    { radius_x: a, radius_z: b } = board.track
-  const x = Math.cos(t),
-    z = Math.sin(t),
-    len = Math.hypot(b * x, a * z)
-  const exact = board.waypoints[progress]
-  return [
-    (exact?.x ?? a * x) + (d * b * x) / len,
-    (exact?.z ?? b * z) + (d * a * z) / len,
-    Math.atan2(-b * x, -a * z),
-  ]
-}
-function oval(parent, board, d, height, y, mat) {
-  const { radius_x: a, radius_z: b } = board.track
-  const o = mesh(parent, new T.CylinderGeometry(1, 1, height, 144), mat, 0, y, 0)
-  o.scale.set(a + d, 1, b + d)
-  o.receiveShadow = true
-  return o
-}
 const enamel = (color, metalness = 0) => new T.MeshStandardMaterial({ color, metalness, roughness: 0.53 })
-function grain(wood) {
+const inks = ['#efb65b', '#88d2ba', '#a9caf0']
+const width = 20,
+  depth = 12.7
+
+function printFace(board, portrait = false) {
+  const { sectors, track, regions } = board
+  const half = track.width / 2
+  return ink(2048, 1300, (c, w, h) => {
+    c.translate(w / 2, h / 2)
+    c.scale(w / width, h / depth)
+    c.lineJoin = 'round'
+    const path = (offset, begin = 0, end = sectors) => {
+      for (let j = 0; j <= Math.abs(end - begin) * 16; j++) {
+        const [x, z] = point(board, begin + (Math.sign(end - begin) * j) / 16, offset)
+        c.lineTo(x, z)
+      }
+    }
+    const stroke = (color, line) => {
+      c.strokeStyle = color
+      c.lineWidth = line
+      c.stroke()
+    }
+    const line = (a, b, color, size) => {
+      c.beginPath()
+      c.moveTo(...a)
+      c.lineTo(...b)
+      stroke(color, size)
+    }
+    function text(s, x, z, font, col = cream) {
+      c.save()
+      c.translate(x, z)
+      c.scale(0.01, 0.01)
+      c.fillStyle = col
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = font
+      c.fillText(s, 0, 0)
+      c.restore()
+    }
+    const ground = c.createRadialGradient(0, 0, 1, 0, 0, 12)
+    ground.addColorStop(0, '#1b5649')
+    ground.addColorStop(1, '#052f2f')
+    c.fillStyle = ground
+    c.fillRect(-10, -6.35, 20, 12.7)
+    for (const [inset, thick] of [
+      [0.11, 0.038],
+      [0.18, 0.012],
+      [0.31, 0.018],
+    ]) {
+      c.beginPath()
+      c.rect(-10 + inset, -6.35 + inset, 20 - 2 * inset, 12.7 - 2 * inset)
+      stroke('#dfbc73', thick)
+    }
+    // Gold edging, with the entire course ruled from the same waypoints the
+    // pieces follow. Dividers fall halfway between adjacent numbered spaces.
+    function loop(d, color, size) {
+      c.beginPath()
+      path(d)
+      c.closePath()
+      stroke(color, size)
+    }
+    loop(0, '#e8c282', track.width + 0.45)
+    loop(0, '#113328', track.width + 0.37)
+    loop(0, cream, track.width + 0.18)
+    for (let i = 0; i < sectors; i++) {
+      c.beginPath()
+      path(-half, i - 0.5, i + 0.5)
+      path(half, i + 0.5, i - 0.5)
+      c.closePath()
+      c.fillStyle = i % 2 ? '#57924e' : '#629d55'
+      c.fill()
+      line(
+        point(board, i + 0.5, -half).slice(0, 2),
+        point(board, i + 0.5, half).slice(0, 2),
+        '#f2ebbb',
+        0.027,
+      )
+      const [x, z, heading] = point(board, i + 0.5, 0.79)
+      c.save()
+      c.translate(x, z)
+      c.rotate(-heading)
+      c.beginPath()
+      c.moveTo(-0.12, -0.12)
+      c.lineTo(0.06, 0)
+      c.lineTo(-0.12, 0.12)
+      stroke(cream, 0.045)
+      c.restore()
+    }
+    loop(-half - 0.35, '#dcbd79', 0.022)
+    loop(-half - 0.43, '#bba168', 0.012)
+    regions.forEach(({ start, end }, i) => {
+      c.beginPath()
+      path(half + 0.13, start - 0.48, end + 0.48)
+      stroke(inks[i], 0.105)
+    })
+    // A printed infield with space for the physical hand, stock and discards.
+    c.save()
+    if (portrait) {
+      c.rotate(Math.PI / 2)
+      c.scale(0.94, 1.22)
+    }
+    text('Really Nasty', 0, -0.19, 'italic bold 57px Georgia', '#ffcf79')
+    text('HORSE RACING GAME', 0, 0.295, 'bold 38px Georgia')
+    for (const sign of [-1, 1]) {
+      line([2.03 * sign, -0.2], [3.25 * sign, -0.2], gold, 0.022)
+      line([2.15 * sign, -0.14], [3.1 * sign, -0.14], gold, 0.012)
+      const x = sign * (portrait ? 2.33 : 3.12)
+      c.beginPath()
+      c.rect(x - 0.46, 0.47, 0.92, 1.25)
+      stroke('#dac38c', 0.018)
+      text(sign === 1 ? 'DISCARD' : 'TACTICS', x, 1.9, 'bold 17px Georgia', '#f1d295')
+    }
+    for (let i = 0; i < 5; i++) {
+      c.beginPath()
+      c.arc(-0.75 + i * 0.375, 1.956, 0.168, 0, tau)
+      stroke('#c4a969', 0.018)
+    }
+    regions.forEach(({ name, start, end }, j) => {
+      const x = (j - 1) * 1.92
+      text(name.toUpperCase(), x, 2.425, 'bold 21px Georgia', inks[j])
+      text(start + ' – ' + end, x, 2.67, 'bold 19px Arial', cream)
+    })
+    c.restore()
+    // Printed guides sit outside the running surface. They never add stops.
+    for (const s of [-1, 1]) {
+      const x = 8.14 * s
+      const title = s < 0 ? 'PACE' : 'PLACING'
+      const rows =
+        s < 0
+          ? ['HOLD       1', 'CRUISE    2', 'SURGE     4']
+          : ['1st      8 PTS', '2nd     5 PTS', '3rd      3 PTS']
+      for (const [inset, lineWidth] of [
+        [0, 0.026],
+        [0.068, 0.01],
+      ]) {
+        c.beginPath()
+        c.rect(x - 1.24 + inset, 4.08 + inset, 2.48 - 2 * inset, 1.76 - 2 * inset)
+        stroke('#d9b56f', lineWidth)
+      }
+      c.save()
+      if (portrait) {
+        c.translate(x, 4.96)
+        c.rotate(Math.PI / 2)
+        c.scale(0.81, 1.15)
+        c.translate(-x, -4.96)
+      }
+      text(title, x, 4.44, 'bold 31px Georgia', '#ffd488')
+      line([x - 0.86, 4.68], [x + 0.86, 4.68], gold, 0.016)
+      rows.forEach((r, i) => text(r, x, 4.925 + i * 0.298, 'bold 22px Georgia'))
+      c.restore()
+    }
+    // Fine, repeatable paper grain and a subtle central fold.
+    const image = c.getImageData(0, 0, w, h),
+      data = image.data
+    let seed = 41
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const tone = (seed >>> 28) - 7
+      data[i] += tone
+      data[i + 1] += tone
+      data[i + 2] += tone
+    }
+    c.putImageData(image, 0, 0)
+    line([0, -6.35], [0, 6.35], '#080d1648', 0.028)
+    line([0.019, -6.35], [0.019, 6.35], '#fff6df48', 0.009)
+  })
+}
+function clubhouse(scene, side) {
+  const building = group(scene, side * 8.12, 0, -4.91)
+  const stable = side === -1
+  building.userData.hit = { place: stable ? 'stables' : 'stewards' }
+  const p = parts(building)
+  const roof = stable ? '#b04e30' : '#264961'
+  p.box('#b69260', 0, 0.045, 0, 2.9, 0.09, 1.59)
+  p.box('#d9c191', 0, 0.104, 0, 2.81, 0.038, 1.46)
+  p.box(stable ? '#9b5436' : '#f2ddaa', 0, 0.48, 0, 2.52, 0.76, 1.03)
+  for (const z of [-1, 1]) {
+    p.box(roof, 0, 1, z * 0.32, 2.82, 0.089, 0.783, 0, 0)
+    for (let j = 0; j < 18; j++) {
+      const x = -1.345 + 0.157 * j
+      p.rod(roof, 0.041, x, 1.23, 0, x, 0.989, 0.674 * z)
+    }
+  }
+  for (let j = 0; j < 9; j++) {
+    p.box(roof, 0, 1.21 - j * 0.029, 0, 2.78, 0.051, 0.157 * (j + 1))
+  }
+  p.box(cream, 0, 0.926, 0, 2.79, 0.089, 1.38)
+  p.rod(gold, 0.04, -1.41, 1.27, 0, 1.41, 1.27, 0)
+  for (const x of [-1.16, -0.58, 0, 0.58, 1.16]) {
+    p.cyl(cream, x, 0.524, 0.605, 0.037, 0.8)
+    p.box(pine, x, 0.17, 0.605, 0.105, 0.12, 0.105)
+  }
+  for (let j = 0; j < 4; j++) {
+    const x = (j - 1.5) * 0.58
+    p.box('#1c3b37', x, 0.442, 0.521, 0.46, 0.619, 0.027)
+    if (stable) {
+      p.box('#6c3524', x, 0.29, 0.55, 0.452, 0.32, 0.043)
+      for (const sign of [-1, 1]) p.box(cream, x, 0.29, 0.577, 0.498, 0.029, 0.01, sign * 0.57)
+      p.ball(j % 2 ? '#bc7950' : '#4c3229', x, 0.593, 0.596, 0.123, 0.153, 0.111)
+      p.ball('#362824', x, 0.51, 0.693, 0.096, 0.077, 0.082)
+      for (const a of [-1, 1]) p.cone('#523022', x + a * 0.065, 0.76, 0.579, 0.043, 0.14)
+    } else {
+      p.box(cream, x, 0.47, 0.544, 0.025, 0.585, 0.019)
+      p.box(cream, x, 0.485, 0.544, 0.45, 0.027, 0.019)
+    }
+  }
+  if (!stable) {
+    p.cyl(cream, 0, 1.46, 0, 0.32, 0.59)
+    p.cyl(pine, 0, 1.51, 0, 0.33, 0.25)
+    p.cone(roof, 0, 1.894, 0, 0.459, 0.411)
+    p.ball(gold, 0, 2.113, 0, 0.08, 0.08, 0.08)
+  }
+  const sign = ink(512, 96, (c, w, h) => {
+    c.fillStyle = pine
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = gold
+    c.lineWidth = 5
+    c.strokeRect(5, 5, w - 10, h - 10)
+    c.font = 'bold 62px Georgia'
+    c.textAlign = 'center'
+    c.fillStyle = cream
+    c.fillText(stable ? 'STABLES' : 'STEWARDS', w / 2, 69)
+  })
+
+  panel(building, sign, 0, 0.13, 0.984, 2.3, 0.428, true)
+  p.finish()
+  return building
+}
+function grain() {
   const map = ink(512, 512, (c, w, h) => {
     const img = c.createImageData(w, h)
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = 4 * (y * w + x),
           wave = y + 0.9 * Math.sin(x * 0.024 + y * 0.09) + 2 * Math.sin(x * 0.011 + y * 0.04)
-        const light = wood
-          ? 0.88 + 0.06 * Math.cos(wave * 1.9) + 0.044 * Math.sin(wave * 0.41) + 0.13 * Math.random()
-          : 0.8 + 0.25 * Math.random() + 0.09 * (Math.floor(x / 64) % 2)
-        const rgb = wood ? [83, 51, 38] : [108, 157, 72]
+        const light =
+          0.88 + 0.06 * Math.cos(wave * 1.9) + 0.044 * Math.sin(wave * 0.41) + 0.13 * Math.random()
+        const rgb = [83, 51, 38]
         rgb.forEach((v, k) => (img.data[i + k] = light * v))
         img.data[i + 3] = 255
       }
     c.putImageData(img, 0, 0)
   })
   map.wrapS = map.wrapT = T.RepeatWrapping
-  map.repeat.set(wood ? 6 : 2, wood ? 9 : 1)
+  map.repeat.set(6, 9)
   return map
 }
 export function course(parent, board) {
@@ -264,7 +472,7 @@ export function course(parent, board) {
   const wood = mesh(
     scene,
     new T.PlaneGeometry(100, 100),
-    new T.MeshStandardMaterial({ map: grain(true) }),
+    new T.MeshStandardMaterial({ map: grain() }),
     0,
     -0.55,
     0,
@@ -272,41 +480,99 @@ export function course(parent, board) {
   wood.rotation.x = -Math.PI / 2
   wood.receiveShadow = true
   shadow(scene, 0, -0.545, 0, 26, 17)
-  oval(scene, board, 1.51, 0.46, -0.31, enamel('#492a20'))
-  oval(scene, board, 1.525, 0.044, -0.37, enamel('#ca8644', 0.42))
-  oval(scene, board, 1.54, 0.079, -0.098, enamel('#ebb967', 0.45))
-  oval(scene, board, 1.46, 0.058, -0.029, new T.MeshStandardMaterial({ map: grain(false) }))
-  oval(scene, board, -1.16, 0.015, 0, enamel('#367b4c'))
+  for (const [y, h, color] of [
+    [-0.29, 0.5, '#472d22'],
+    [-0.35, 0.036, '#c79756'],
+    [-0.06, 0.072, '#dca255'],
+  ]) {
+    mesh(scene, new T.BoxGeometry(width + 0.055, h, depth + 0.055), enamel(color), 0, y, 0)
+  }
+  const face = mesh(
+    scene,
+    new T.BoxGeometry(width, 0.035, depth),
+    new T.MeshStandardMaterial({ map: printFace(board), roughness: 0.79 }),
+    0,
+    -0.0175,
+    0,
+  )
+  face.receiveShadow = true
+  let vertical = false
+  function alignPrint(portrait) {
+    if (portrait === vertical) return
+    vertical = portrait
+    face.material.map.dispose()
+    face.material.map = printFace(board, portrait)
+  }
+  const stables = clubhouse(scene, -1),
+    stewards = clubhouse(scene, 1)
   let p = parts(scene)
   const numbers = []
   // Continuous twin rails and individual cream posts.
-  for (const d of [-1.105, 1.1]) {
-    for (let i = 0; i < 144; i++) {
+  const front = group(scene)
+  const frontRail = parts(front)
+  for (const d of [-board.track.width / 2, board.track.width / 2]) {
+    for (let i = 0; i < board.sectors * 8; i++) {
       const [x, z] = point(board, i / 8, d),
         [X, Z] = point(board, (i + 1) / 8, d)
-      if (!(d > 0 && i >= 22 && i < 50)) {
-        if (i % 2 === 0) p.cyl(cream, x, 0.116, z, 0.025, 0.234)
-        p.rod(cream, 0.031, x, 0.23, z, X, 0.23, Z)
-        p.rod('#dfd3ae', 0.016, x, 0.101, z, X, 0.101, Z)
-      }
+      const rail = d > 0 && i >= 22 && i < 50 ? frontRail : p
+      if (i % 2 === 0) rail.cyl(cream, x, 0.116, z, 0.025, 0.234)
+      rail.rod(cream, 0.031, x, 0.23, z, X, 0.23, Z)
+      rail.rod('#dfd3ae', 0.016, x, 0.101, z, X, 0.101, Z)
       p.rod('#e2cb8b', 0.023, x, 0.012, z, X, 0.012, Z)
     }
   }
-  for (let i = 0; i < 18; i++) {
-    const [x, z] = point(board, i, -1.53),
-      col = ['#f7b953', '#8cdebc', '#abcbff'][Math.floor(i / 6)]
-    p.cyl('#153e35', x, 0.044, z, 0.323, 0.078)
-    p.cyl(col, x, 0.09, z, 0.296, 0.029)
-    const num = ink(128, 128, (c) => {
+  frontRail.finish()
+  const stops = []
+  for (let i = 0; i < board.sectors; i++) {
+    const [x, z] = point(board, i)
+    const col = inks[board.regions.indexOf(regionAt(board, i))]
+    const num = ink(192, 192, (c) => {
+      for (const [r, color] of [
+        [95, '#12392e'],
+        [87, cream],
+        [81, col],
+      ]) {
+        c.beginPath()
+        c.arc(96, 96, r, 0, tau)
+        c.fillStyle = color
+        c.fill()
+      }
       c.fillStyle = '#102e27'
-      c.font = 'bold 87px Arial'
+      c.font = 'bold 105px Arial'
       c.textAlign = 'center'
-      c.fillText(i, 64, 95)
+      c.fillText(i, 96, 132)
     })
-    numbers.push(panel(scene, num, x, 0.11, z, 0.51, 0.51, true))
-    const [a, b] = point(board, i, -1.08),
-      [A, B] = point(board, i, 1.08)
-    p.rod('#e6dfaa', 0.012, a, 0.002, b, A, 0.002, B)
+    numbers.push(panel(scene, num, x, 0.029, z, 0.986, 0.986, true))
+    const ring = mesh(
+      scene,
+      new T.RingGeometry(0.51, 0.62, 48),
+      new T.MeshBasicMaterial({ color: cream }),
+      x,
+      0.033,
+      z,
+    )
+    ring.rotation.x = -Math.PI / 2
+    ring.visible = false
+    // Let a tap anywhere between the neighbouring dividers select this space.
+    const positions = []
+    for (let j = 0; j < 8; j++) {
+      for (const [k, side] of [
+        [0, -1],
+        [1, -1],
+        [1, 1],
+        [0, -1],
+        [1, 1],
+        [0, 1],
+      ]) {
+        const [a, b] = point(board, i - 0.5 + (j + k) / 8, (side * board.track.width) / 2)
+        positions.push(a, 0.016, b)
+      }
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    const target = mesh(scene, geo, new T.MeshBasicMaterial({ side: T.DoubleSide, visible: false }))
+    target.userData.hit = { sector: i }
+    stops.push({ ring, target })
     if (i === 0)
       for (let j = 0; j < 16; j++)
         for (let k = 0; k < 2; k++)
@@ -417,5 +683,7 @@ export function course(parent, board) {
     }
   }
   p.finish()
-  return { stand, gantry, numbers }
+  stand.userData.hit = { place: 'grandstand' }
+  gantry.userData.hit = { sector: 0 }
+  return { stand, gantry, numbers, stops, front, stables, stewards, alignPrint }
 }

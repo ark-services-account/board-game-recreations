@@ -69,7 +69,7 @@ for(const [family,face] of [['dm-serif-display','400-italic'],['barlow-condensed
   assets.set(raceAssets+name,readFileSync(new URL('./node_modules/@fontsource/'+family+'/files/'+name,import.meta.url)))
   assets.set(raceAssets+family+'-license.txt',readFileSync(new URL('./node_modules/@fontsource/'+family+'/LICENSE',import.meta.url)))
 }
-for(const file of ['index.html','play.js','table.js','models.js','style.css','cover.jpg','horses.json','board.json','tactics.json','config.json']){
+for(const file of ['index.html','play.js','table.js','models.js','course.mjs','style.css','cover.jpg','horses.json','board.json','tactics.json','config.json']){
   const bytes=readFileSync(new URL('./racing/'+file,import.meta.url))
   if(file==='index.html') assets.set('/racing/index.html',Buffer.from(bytes.toString().replaceAll('/racing/assets/',raceAssets)))
   else assets.set(raceAssets+file,bytes)

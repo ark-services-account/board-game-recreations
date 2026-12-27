@@ -14,7 +14,9 @@ Visit [the racecourse](http://localhost:8080/racing/). Start solo practice to tr
 
 Choose a horse from your two private options. Secretly predict any winner, including a filler. Choose a pace every round and optionally tap one card. Swipe a card to see the next. For a rival card, pick an unfinished opponent or drag the 3D card to their horse. **Lock in** commits the choice. Long press a horse for details. Tap the three leaders for the full race order, previous plays and settled heats.
 
-Drag the table to pan. Pinch and rotate with two fingers. Slide two fingers vertically to tilt. Shift-drag and the mouse wheel also work. Use the frame icon to reset. Settings offers follow mode, reduced motion, haptics, sound, low graphics and an accessible 2D race with the same decisions. The app uses the existing online service worker. Installation requires a secure context.
+Tap a numbered space to see its occupants and distance to the finish. Rings show where your available paces would take you with your horse bonus and selected card. Pick a pace from the space and confirm with **Lock in**. Hidden rival tactics can still change where you land. The stables show horse details, the grandstand opens results and the stewards explain scoring. Hold a building to view it up close.
+
+Drag the table to pan. Pinch and rotate with two fingers. Slide two fingers vertically to tilt. Shift-drag and the mouse wheel also work. On small screens the camera icon opens more controls. Use the frame icon to reset. Settings offers follow mode, reduced motion, haptics, sound, low graphics and an accessible 2D race with the same decisions. The app uses the existing online service worker. Installation requires a secure context.
 
 ## Race operations
 

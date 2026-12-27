@@ -2,6 +2,52 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { transition, project, card, champions, botPace } from './racing/game.mjs'
 import { start, simulate } from './racing/simulate.mjs'
+import { point, destinations, regionAt } from './racing/course.mjs'
+import config from './racing/config.json' with { type: 'json' }
+import board from './racing/board.json' with { type: 'json' }
+import horses from './racing/horses.json' with { type: 'json' }
+
+test('race path hits all supplied stops, including the return to the line', () => {
+  for (const { sector, x, z } of board.waypoints) {
+    const [a, b, angle] = point(board, sector)
+    assert.ok(Math.hypot(a - x, b - z) < 1e-8)
+    for (const delta of [-0.00001, 0.00001]) {
+      const [u, v, heading] = point(board, sector + delta)
+      assert.ok(Math.hypot(a - u, b - v) < 0.0001)
+      assert.ok(Math.cos(angle - heading) > 0.99999)
+    }
+    if (sector < board.sectors) assert.equal(regionAt(board, sector), board.regions[Math.floor(sector / 6)])
+  }
+  const edited = structuredClone(board)
+  edited.waypoints[3].x += 1
+  assert.ok(point(edited, 2.5)[0] > point(board, 2.5)[0])
+})
+test('track suggestions include bonuses, pace restrictions and all moves across the finish', () => {
+  const h = horses.find((h) => h.opening_bonus)
+  const preview = (pos, stamina, effect, used = false) =>
+    destinations(board, config, h, { pos, stamina, used }, effect)
+  assert.deepEqual(
+    preview(0, 1, 'hold_advance').map((m) => m.sector),
+    [3, 3],
+  )
+  assert.deepEqual(
+    preview(0, 2, 'advance_1', true).map((m) => m.sector),
+    [2, 3, 5],
+  )
+  assert.deepEqual(
+    preview(11, 2, 'late_advance').map((m) => m.sector),
+    [12, 13, 15],
+  )
+  assert.deepEqual(
+    preview(12, 2, 'late_advance').map((m) => m.sector),
+    [15, 16, 0],
+  )
+  assert.deepEqual(
+    preview(17, 2).map((m) => m.sector),
+    [0, 0, 0],
+  )
+  assert.deepEqual(preview(18, 5), [])
+})
 const act = (g, i, type, args = {}) => transition(g, { i, type, now: 1, ...args })
 const tick = (g) => transition(g, { type: 'tick', now: g.deadline })
 const lock = (g, i, pace = 'cruise', tacticId, target) =>

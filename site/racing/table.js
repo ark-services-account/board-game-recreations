@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { miniature, point, course, group, mesh, panel, ink, tau } from './models.js'
+import { point } from './course.mjs'
+import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 function dispose(group) {
@@ -54,7 +55,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   const rim = new T.DirectionalLight('#ffe2a4', 1.25)
   rim.position.set(1, 4, -7)
   scene.add(sun, rim, new T.HemisphereLight('#fffdf1', '#dfad85', 1.45))
-  const { stand, gantry, numbers } = course(scene, board)
+  const { stand, gantry, numbers, stops, front, stables, stewards, alignPrint } = course(scene, board)
   const targets = [],
     pieces = [],
     counter = [],
@@ -72,6 +73,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     deck,
     hand = [],
     stock,
+    tray,
     activeMove = '',
     motion = 0,
     dealt = 0,
@@ -90,7 +92,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     last = 0
   const reset = () => {
     if (state?.phase === 'HORSE_SELECTION' && state.own)
-      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 12.7 : 20.8) / 6.55 })
+      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 13.45 : 20.8) / 6.55 })
     else
       Object.assign(goal, {
         x: 0,
@@ -184,6 +186,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     counter.length = spent.length = 0
     if (!g || g.phase === 'LOBBY') return intro()
     const draft = g.phase === 'HORSE_SELECTION'
+    if (!draft) targets.push(stand, stables, stewards, gantry, ...stops.map((s) => s.target))
     const field = draft ? (g.own?.candidates || []).map((id) => ({ id })) : g.runners
     field.forEach(({ id }, i) => {
       const m = pawn(
@@ -216,7 +219,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         targets.push(m.badge)
       }
     })
-    stock = group(deck, -3.12, 0.03, 1.07)
+    tray = group(deck)
+    stock = group(tray, -3.12, 0.03, 1.07)
     for (let i = 0; i < 24 - g.players.length * 3; i++) {
       const o = makeCard(stock, null, 0, 0, i * 0.027)
       o.rotation.y = Math.sin(i) * 0.045
@@ -224,7 +228,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     stock.userData.hit = { pile: true }
     targets.push(stock)
     for (let j = 0; j < g.discard.length; j++) {
-      const o = makeCard(deck, cards[g.discard[j]], 3.12, 1.07, 0.04 + j * 0.027)
+      const o = makeCard(tray, cards[g.discard[j]], 3.12, 1.07, 0.04 + j * 0.027)
       o.rotation.y = Math.sin(j) * 0.19
       o.userData.hit = { discard: g.discard[j] }
       targets.push(o)
@@ -232,14 +236,14 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
     if (!draft && g.own) {
       for (const [i, id] of g.own.hand.entries()) {
-        const o = makeCard(deck, cards[id], 0, 1.116, 0.065)
+        const o = makeCard(tray, cards[id], 0, 1.116, 0.065)
         o.userData.hit = { card: i }
         targets.push(o)
         hand.push(o)
       }
       for (let i = 0; i < 5; i++) {
         const chip = mesh(
-          deck,
+          tray,
           new T.CylinderGeometry(0.145, 0.145, 0.078, 24),
           new T.MeshStandardMaterial({ color: '#ffbc48', metalness: 0.35 }),
           -0.75 + 0.375 * i,
@@ -268,6 +272,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const old = state
     state = g
     selected = sel
+    stops.forEach(({ ring }, i) => {
+      const choices = sel?.moves?.filter((m) => m.sector === i) || []
+      ring.visible = !!choices.length
+      ring.material.color.set(choices.some((m) => m.pace === sel.pace) ? '#ffac16' : '#faffd3')
+    })
     const draft = g?.phase === 'HORSE_SELECTION'
     const id =
       g && g.phase !== 'LOBBY'
@@ -277,7 +286,10 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     // When only bots remain, each reveal goes straight to the next reveal.
     // A snapshot after a gap must snap to the saved positions instead.
     const start =
-      key && key !== activeMove && old?.heat === g.heat && old.match === g.match &&
+      key &&
+      key !== activeMove &&
+      old?.heat === g.heat &&
+      old.match === g.match &&
       ((old.phase === 'ROUND_COMMIT' && old.round === g.round) ||
         (old.phase === 'ROUND_RESOLVE' && old.round + 1 === g.round))
     if (id !== identity) {
@@ -319,7 +331,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       let o = hit.object
       if (!o.visible) continue
       while (o && !o.userData.hit) o = o.parent
-      if (o) return o.userData.hit
+      if (o?.visible) return o.userData.hit
     }
   }
   const pointers = new Map()
@@ -384,6 +396,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
+  // A touch can open a dialog beneath the finger on pointerup. Suppress the
+  // follow-up compatibility click so it cannot activate a newly revealed button.
+  canvas.addEventListener('touchend', (event) => event.preventDefault(), { passive: false })
   canvas.onpointerup = (e) => {
     clearTimeout(hold)
     if (tap?.object) {
@@ -421,6 +436,17 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       locked = false
       focus(state.me < 0 ? 0 : state.me)
     }
+    if (action === 'stables' || action === 'stewards' || action === 'grandstand') {
+      const center = action === 'grandstand'
+      const vertical = center && aspect < 0.84
+      Object.assign(goal, {
+        x: vertical ? 2.55 : center ? 0 : action === 'stables' ? -8.12 : 8.12,
+        z: vertical ? 0 : center ? -1.7 : -4.9,
+        zoom: clamp(Math.min(20.8, 13.5 * aspect) / (center ? 6.4 : 4.4), 1.9, 5),
+        angle: 0.51,
+        yaw: vertical ? -Math.PI / 2 : 0,
+      })
+    }
     if (action === 'quality') resize()
     if (typeof action === 'number') focus(action)
   }
@@ -440,7 +466,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const reduced = settings.reduced,
       intro = !state || state.phase === 'LOBBY'
     dirty = false
+    front.visible = !intro
+    numbers.forEach((n) => (n.visible = !intro && !!state.runners.length))
     if (intro) {
+      stand.position.set(0, 0, 0)
+      stand.rotation.y = 0
+      alignPrint(false)
       gantry.visible = true
       stand.scale.setScalar(1)
       const portrait = aspect < 0.94
@@ -457,13 +488,24 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const { x, z, yaw, angle, zoom } = look
     gantry.visible = angle < 1.14 && Math.abs(Math.cos(yaw)) > 0.38
     const racing = state.runners.length > 0
-    stand.scale.setScalar(racing ? 0.71 : 1)
-    stand.scale.y *= racing ? clamp(Math.tan(angle) * 0.62, 0.18, 1) : 1
+    const vertical = racing && aspect < 0.84
+    alignPrint(vertical)
+    stand.scale.setScalar(vertical ? 0.49 : racing ? 0.71 : 1)
+    stand.position.set(vertical ? 1.51 : 0, 0, vertical ? 0 : racing ? -0.69 : 0)
+    stand.rotation.y = vertical ? -Math.PI / 2 : 0
+    const pileX = vertical ? 2.19 : 3.12
+    if (racing) {
+      tray.rotation.y = stand.rotation.y
+      tray.position.x = vertical ? -0.23 : 0
+      stock.position.x = -pileX
+    }
     numbers.forEach((n) => (n.rotation.z = yaw))
     const wide = aspect >= 0.84
     const h =
-      Math.max((wide ? 12 : 20.8) * Math.sin(angle) + 2.4 * Math.cos(angle), (wide ? 20.8 : 12.7) / aspect) /
-      zoom
+      Math.max(
+        (wide ? 13.3 : 20.8) * Math.sin(angle) + 2.95 * Math.cos(angle),
+        (wide ? 20.8 : 13.45) / aspect,
+      ) / zoom
     panScale = h / height
     Object.assign(camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 })
     camera.updateProjectionMatrix()
@@ -505,7 +547,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const t = reduced || !dealt ? 1 : clamp((now - dealt - 125 * i) / 510, 0, 1)
       if (t < 1) dirty = true
       o.position.set(
-        -3.12 * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
+        -pileX * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
         0.061 + (selected?.card === i ? 0.21 : 0) + Math.sin(t * Math.PI) * 0.85,
         1.11,
       )
@@ -523,7 +565,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const latest = state.last.filter((m) => m.tacticId)
       const play = latest[i - spent.length + latest.length]
       const t = play && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
-      o.position.x = 3.12 * t + (play?.i === state.me ? 0 : -3.12) * (1 - t)
+      o.position.x = pileX * t + (play?.i === state.me ? 0 : -pileX) * (1 - t)
       o.position.y = 0.04 + i * 0.027 + Math.sin(t * Math.PI) * 1.4
       o.rotation.z = (1 - t) * Math.PI
     })

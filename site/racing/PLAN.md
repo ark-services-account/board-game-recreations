@@ -20,6 +20,9 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 
 ## Gaps and decisions
 
+- The supplied overhead plan and coordinates describe a single 18-space circuit. The pack omits the commercial board and its movement rules. Keep that distinction explicit until an overhead board photo and matching rules are available. The new stables, stewards and grandstand provide access to existing information. They create no extra movement spaces.
+- Use the supplied waypoints as the common source for the track, numbered stops, touch areas and movement. A lap ends at the starting line. In portrait, turn the infield display towards the player while keeping all track positions fixed.
+
 - The race rules specify a deadline only for pace. Horse choice and forecasts wait for explicit input. Heat advancement belongs to the host. Allow voluntary host handover and a connected player to claim an absent host after a grace period. Never silently choose a horse or forecast.
 - The rulebook spends conditional cards even on a miss. Warn before lock, reject illegal targets and apply Traffic only against Surge. Steady Hands reduces Surge cost to one, with the original entry requirement.
 - Solo practice is separate from the two-human minimum for private matches. It uses three non-scoring fillers. No change to competitive scores.
