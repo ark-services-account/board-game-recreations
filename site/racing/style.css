@@ -305,7 +305,6 @@ dialog[open] {
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
 }
 .sheetHead,
