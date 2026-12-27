@@ -311,7 +311,8 @@ function help() {
     `<div class="rules">
     <h3>1 · Pick your horse</h3><p>Choose one of two horses in secret each heat. Your horse moves one extra sector the first time it starts a round in its favourite stretch. Opening covers 0–5, Middle 6–11 and Closing 12–17.</p>
     <h3>2 · Predict the winner</h3><p>Tap any runner, even a rival or automated horse, then lock your forecast. It stays private until the heat ends. A correct pick earns 5 points.</p>
-    <h3>3 · Set your pace</h3><p>Everyone chooses together. Hold moves 1 and restores 1 stamina, up to 5. Cruise moves 2. Surge moves 4 and needs 2 stamina. A missed 35-second deadline means Cruise without a card.</p>
+    <h3>3 · Set your pace</h3><p>Follow your numbered lane clockwise. Every lane has 18 spaces from start to finish. Horses jump hedges automatically.</p>
+    <p>Everyone chooses together. Hold moves 1 and restores 1 stamina, up to 5. Cruise moves 2. Surge moves 4 and needs 2 stamina. A missed 35-second deadline means Cruise without a card.</p>
     <h3>4 · Play dirty</h3><p>Tap a card to read it. Swipe to see the next one. You may play one each round. Choose a rival on the track or in the list. Confirm with Lock in. Cards are spent even if the condition misses. Clear Run blocks the first eligible attack in seat order.</p>
     <h3>5 · Take the finish</h3><p>Reach 18. Ties in a round go to the greatest distance past the line, then stamina, then a pre-drawn order. The same ranking applies after round 25. Finishers stop playing.</p>
     <p>Each heat pays 8, 5, 3, then 1 point per remaining human by position. Automated horses take places but score nothing. Forecast cards score separately. Most points wins, then correct forecasts, then heat wins, then a shared victory.</p>
@@ -441,7 +442,7 @@ function inspectRunner(i) {
   show(
     horse[r.id].name,
     `<p>${silk(r.id, i)} ${esc(g.players[i]?.name || 'Automated runner')} · ${finishText(i)}</p>
-    <p>${r.stamina} of 5 stamina · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
+    <p>Lane ${i + 1} · ${r.stamina} of 5 stamina · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
     ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? 'Choose for forecast' : 'Target runner', 'primary') : ''}
     ${!settings.flat ? btn('focus:' + i, 'View close up') : ''}${btn('standings', 'All runners')}`,
     'runner',
@@ -503,10 +504,10 @@ function previews() {
   return destinations(board, config, horse[runner.id], runner, tactic()?.effect)
 }
 function inspectSpace(sector) {
-  const zone = regionAt(board, sector)
+  const zone = regionAt(board, Math.min(sector, board.sectors - 1))
   const runners = g.runners
     .map((r, i) =>
-      r.pos % board.sectors === sector
+      r.pos === sector
         ? btn('runner:' + i, silk(r.id, i) + horse[r.id].name + ' · ' + finishText(i), 'field')
         : '',
     )
@@ -522,7 +523,7 @@ function inspectSpace(sector) {
     )
     .join('')
   show(
-    sector === 0 ? 'Start / Finish' : 'Sector ' + sector,
+    sector === 0 ? 'Start' : sector === board.sectors ? 'Finish' : 'Sector ' + sector,
     '<p>' +
       zone.name +
       ' · ' +
@@ -530,7 +531,7 @@ function inspectSpace(sector) {
       '–' +
       zone.end +
       ' · ' +
-      (sector === 0 ? 'One clockwise lap' : board.sectors - sector + ' to the line') +
+      (sector === board.sectors ? 'Finish line' : board.sectors - sector + ' to the line') +
       '</p>' +
       (runners || '<p>No runners here.</p>') +
       (moves.length
@@ -578,6 +579,7 @@ function choose(hit, long = false) {
   if (!g || g.paused) return
   tap()
   if (hit.sector != null) return inspectSpace(hit.sector)
+  if (hit.results) return standings()
   if (hit.place) return long ? table.view(hit.place) : visit(hit.place)
   if (hit.pile)
     return show(

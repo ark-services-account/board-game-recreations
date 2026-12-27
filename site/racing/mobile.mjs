@@ -38,15 +38,21 @@ test(
       const box = await p.locator('#table').boundingBox()
       const hit = (x, y) => p.touchscreen.tap(box.x + box.width * x, box.y + box.height * y)
       for (const [x, y, key] of [
-        [0.16, 0.85, 'stables'],
-        [0.16, 0.125, 'stewards'],
+        [0.414, 0.704, 'stables'],
+        [0.414, 0.286, 'stewards'],
         [0.5, 0.4, 'grandstand'],
       ]) {
         await hit(x, y)
         await p.locator('[data-do="visit:' + key + '"]').waitFor()
         await tap('close')
       }
-      await hit(0.697, 0.224)
+      await hit(0.546, 0.705)
+      await p.locator('[data-do="focus:0"]').waitFor()
+      await tap('close')
+      await hit(0.546, 0.285)
+      await p.locator('#sheet [data-do="runner:0"]').waitFor()
+      await tap('close')
+      await hit(0.81, 0.67)
       await p.locator('#sheetTitle').waitFor()
       assert.equal(await p.locator('#sheetTitle').textContent(), 'Sector 2')
       const choice = p.locator('[data-do^="route:"]').first()

@@ -1,26 +1,36 @@
-// Positions are indexed by game progress, not by distance or polar angle.
-// Each knot is a physical space. The final progress value returns to the line.
+// A rounded rectangle with one interval between the finish and start.
+// All lanes use the same sector boundaries. Offset changes distance on the
+// curves but never the number of moves awarded by the rules.
 export function point(board, progress, offset = 0) {
-  const { sectors: n, waypoints: p } = board
-  const i = Math.floor(progress),
-    t = progress - i
-  const at = (j) => p[((j % n) + n) % n]
-  const a = at(i - 1),
-    b = at(i),
-    c = at(i + 1),
-    d = at(i + 2)
-  function axis(k) {
-    const v = (c[k] - a[k]) / 2,
-      w = (d[k] - b[k]) / 2
-    const h = c[k] - b[k],
-      u = 3 * h - 2 * v - w,
-      q = v + w - 2 * h
-    return [b[k] + t * (v + t * (u + t * q)), v + t * (2 * u + 3 * t * q)]
+  const { halfLength, halfDepth, radius, startX } = board.track
+  const a = halfLength - radius,
+    b = halfDepth - radius
+  const arc = (Math.PI * radius) / 2
+  const perimeter = 4 * (a + b + arc)
+  const distance = a - startX + (progress * perimeter) / (board.sectors + 1)
+  let d = ((distance % perimeter) + perimeter) % perimeter
+  const r = radius + offset
+  for (let side = 0; side < 4; side++) {
+    const h = side % 2 ? b : a
+    const theta = (side * Math.PI) / 2
+    const sin = Math.sin(theta),
+      cos = Math.cos(theta)
+    const cx = -a * (cos + sin),
+      cz = b * (cos - sin)
+    if (d <= 2 * h)
+      return [cx + (2 * h - d) * cos - r * sin, cz + (2 * h - d) * sin + r * cos, Math.PI - theta]
+    d -= 2 * h
+    if (d < arc || side === 3) {
+      const t = theta + d / radius
+      return [cx - r * Math.sin(t), cz + r * Math.cos(t), Math.PI - t]
+    }
+    d -= arc
   }
-  const [x, dx] = axis('x'),
-    [z, dz] = axis('z')
-  const len = Math.hypot(dx, dz)
-  return [x + (offset * dz) / len, z - (offset * dx) / len, Math.atan2(-dz, dx)]
+}
+export const laneOffset = (board, seat) => board.track.width * ((seat + 0.5) / board.track.lanes - 0.5)
+export function jumpHeight(board, pos) {
+  const distance = Math.min(...board.hurdles.map((h) => Math.abs(pos - h)))
+  return 0.47 * Math.max(0, 1 - (distance / 0.47) ** 2)
 }
 
 export function regionAt(board, pos) {
@@ -48,6 +58,6 @@ export function destinations(board, config, horse, runner, effect) {
     if (runner.stamina < (base.required || 0)) return []
     const { move, bonus } = advance(board, horse, runner, base, pace, effect)
     const end = runner.pos + move
-    return [{ pace, move, bonus, end, sector: end >= board.sectors ? 0 : end }]
+    return [{ pace, move, bonus, end, sector: Math.min(end, board.sectors) }]
   })
 }

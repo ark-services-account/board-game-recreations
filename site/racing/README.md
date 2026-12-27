@@ -4,6 +4,8 @@ A fan-made game for two to six players using the supplied original race design, 
 
 ## Play
 
+The six-lane course uses the original 18-space pace and forecast rules. Follow the arrows clockwise from the start to the chequered line. Every horse stays in its numbered lane and clears the four hedges automatically. Tap a silk to select or inspect a runner. The places board fills with the first three finishers. Tap it for the full results.
+
 From the repository root, use Node 24.15 or later. This one-line setup works in a POSIX shell or PowerShell 7.
 
 ```sh
