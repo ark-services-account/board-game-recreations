@@ -148,6 +148,7 @@ function fx(event) {
   oscillator.stop(now + 0.15)
 }
 function modal(name, heading, body) {
+  pressedBackdrop = false
   dialog.dataset.kind = name
   dialog.innerHTML =
     '<div class="modalhead"><h2>' + heading + '</h2>' + tool('close', 'Close', 'close') + '</div>' + body
@@ -161,8 +162,12 @@ dialog.addEventListener('close', () => {
   if (plan() && !travelling) scene?.showRoute(plan().via)
   if (flat()) drawMap()
 })
+let pressedBackdrop = false
+dialog.addEventListener('pointerdown', (e) => {
+  pressedBackdrop = e.target === dialog
+})
 dialog.addEventListener('click', (e) => {
-  if (e.target === dialog) {
+  if (pressedBackdrop && e.target === dialog) {
     const r = dialog.getBoundingClientRect()
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
   }
