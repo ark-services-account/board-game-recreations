@@ -1,0 +1,17 @@
+services:
+  game-room:
+    build:
+      context: ../..
+      dockerfile: site/Dockerfile
+      args:
+        BUILD_ID: ${BUILD_ID:-local}
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the public HTTPS origin}
+      DATABASE_PATH: /data/ark.sqlite
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - game-data:/data
+    restart: unless-stopped
+volumes:
+  game-data:

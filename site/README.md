@@ -4,6 +4,7 @@ Run from the repository root with Node 24.15+.
 
 ```sh
 npm ci --prefix games/risk
+npm ci --prefix site
 node --test site/*.test.mjs games/risk/*.test.mjs
 node site/server.mjs
 ```
@@ -41,3 +42,7 @@ Lists stay in the creator's browser until hosted. Enter one question per line, e
 Choose one topic, or enable **Mix topics** on **All** to combine written and picture rounds. **Pictures** and **Trivia** remove selections of the other format. Use **Next · Quiz settings** to choose difficulty, length and shuffle, then review the selected topics before hosting or playing solo. The 960-question family bank has 291 easy, 429 medium and 240 hard questions. All levels uses each of the 60 pictures once by default. Include follow-ups to use all 120 picture prompts. Personal lists use all levels. The host shuffles once before creating a room so every player sees the same order. Short shuffled games include both formats when available.
 
 For a separate display, bookmark `/tv` in the TV browser. Scan its pairing QR with the host phone, then create a room in that browser and press **Send to TV**. The paired page must be open. The TV returns to standby when the host ends the room. Use **Reset pairing** on the TV to forget previous hosts.
+
+## Destination London
+
+Open [Destination London](/destination-london/) or read the [game setup](destination-london/README.md). The site serves the game, install metadata and WebSocket endpoint. The account database holds the rooms and move log. Allow same-origin upgrades to /destination-london/ws.

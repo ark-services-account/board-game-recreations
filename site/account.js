@@ -1,6 +1,7 @@
 ;(() => {
   const titles = {
     risk: 'Risk',
+    'destination-london': 'Destination London',
     life: 'The Game of Life',
     categories: '20 Categories',
     slump: 'Flutter',
@@ -32,7 +33,7 @@
     `<button data-action="${key}" data-target="${esc(target)}">${label}</button>`
   function link({ game, code }, text) {
     const base =
-      game === 'slump' ? '/flutter/?room=' : game === 'life' ? '/life/?join=' : game === 'risk' ? '/risk/?room=' : game === 'categories' ? '/categories/?join=' : '/' + game + '/lobby?code='
+      game === 'slump' ? '/flutter/?room=' : game === 'destination-london' ? '/destination-london/?join=' : game === 'life' ? '/life/?join=' : game === 'risk' ? '/risk/?room=' : game === 'categories' ? '/categories/?join=' : '/' + game + '/lobby?code='
     return `<a class="go" href="${base}${encodeURIComponent(code)}">${text}</a>`
   }
   const picture = (avatar) => avatar

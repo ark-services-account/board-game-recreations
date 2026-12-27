@@ -1,5 +1,7 @@
 import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
 import { board, lifeRequest } from './life/api.mjs'
+import { attachLondon } from './destination-london/rooms.mjs'
+import { catalogue } from './destination-london/game.mjs'
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -69,6 +71,24 @@ for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js'
   assets.set(lifeAssets + file, assets.get('/life/' + file))
 }
 
+const london = '/destination-london/'
+const release = london + 'assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
+for (const name of readdirSync(new URL('./destination-london/', import.meta.url))) {
+  if (!/\.(?:css|js|woff2|svg|png|jpg|webmanifest|html|txt)$/.test(name)) continue
+  const bytes = readFileSync(new URL('./destination-london/' + name, import.meta.url))
+  if (!name.endsWith('.html')) assets.set(release + name, bytes)
+  assets.set(london + name, bytes)
+}
+for (const [key, bytes] of assets) {
+  if (key.startsWith('/life/three/')) assets.set(release + key.slice('/life/'.length), bytes)
+}
+assets.set(release + 'catalogue.js', Buffer.from('export default ' + JSON.stringify(catalogue)))
+assets.set(release + 'account.js', assets.get('/account.js'))
+for (const page of ['/index.html', london + 'index.html']) {
+  const html = assets.get(page).toString().replaceAll(london + 'assets/', release)
+  assets.set(page, Buffer.from(html.replace('src="/account.js"', 'src="' + release + 'account.js"')))
+}
+
 function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(data))
@@ -87,6 +107,7 @@ export const site = createServer(async (req, res) => {
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
     if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024)))
     const user = identify(req)
+    if (path === london+'healthz') return json(res,200,{ok:true,name:'Destination London',stops:catalogue.nodes.length,version:process.env.BUILD_SHA||'local'})
     if (path === '/life/healthz') return json(res,board ? 200 : 503,{ok:!!board,edition:board?.version,spaces:board?.nodes.length,version:process.env.BUILD_SHA||'local'})
     if (path === '/life/board') return json(res,board ? 200 : 503,board || {error:'Edition unavailable.'})
     if (path === '/api/life') return json(res,200,await lifeRequest(req,user))
@@ -98,6 +119,7 @@ export const site = createServer(async (req, res) => {
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
     const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
+      : path === '/destination-london' || path === london ? london+'index.html'
       : path === '/life' || path === '/life/' ? '/life/index.html'
       : path === '/categories' || path === '/categories/' ? '/categories/index.html'
       : path === '/categories/admin' ? '/categories/admin.html' : path
@@ -114,6 +136,8 @@ export const site = createServer(async (req, res) => {
     json(res, error.status || 500, { error: error.status ? error.message : 'Game Room is unavailable.' })
   }
 })
+
+attachLondon(site)
 
 // This listener is for game containers on a private network only. Never proxy this port.
 export const reports = createServer(async (req, res) => {
