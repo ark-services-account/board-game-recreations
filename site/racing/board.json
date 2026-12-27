@@ -1,0 +1,130 @@
+{
+  "units": "world meters",
+  "sectors": 18,
+  "track": {
+    "radius_x": 8,
+    "radius_z": 4.5,
+    "width": 2.2
+  },
+  "direction": "increasing angle (clockwise on top view)",
+  "start_finish": {
+    "sector": 0,
+    "x": 8.0,
+    "z": 0.0
+  },
+  "waypoints": [
+    {
+      "sector": 0,
+      "x": 8.0,
+      "z": 0.0
+    },
+    {
+      "sector": 1,
+      "x": 7.5175,
+      "z": 1.5391
+    },
+    {
+      "sector": 2,
+      "x": 6.1284,
+      "z": 2.8925
+    },
+    {
+      "sector": 3,
+      "x": 4.0,
+      "z": 3.8971
+    },
+    {
+      "sector": 4,
+      "x": 1.3892,
+      "z": 4.4316
+    },
+    {
+      "sector": 5,
+      "x": -1.3892,
+      "z": 4.4316
+    },
+    {
+      "sector": 6,
+      "x": -4.0,
+      "z": 3.8971
+    },
+    {
+      "sector": 7,
+      "x": -6.1284,
+      "z": 2.8925
+    },
+    {
+      "sector": 8,
+      "x": -7.5175,
+      "z": 1.5391
+    },
+    {
+      "sector": 9,
+      "x": -8.0,
+      "z": 0.0
+    },
+    {
+      "sector": 10,
+      "x": -7.5175,
+      "z": -1.5391
+    },
+    {
+      "sector": 11,
+      "x": -6.1284,
+      "z": -2.8925
+    },
+    {
+      "sector": 12,
+      "x": -4.0,
+      "z": -3.8971
+    },
+    {
+      "sector": 13,
+      "x": -1.3892,
+      "z": -4.4316
+    },
+    {
+      "sector": 14,
+      "x": 1.3892,
+      "z": -4.4316
+    },
+    {
+      "sector": 15,
+      "x": 4.0,
+      "z": -3.8971
+    },
+    {
+      "sector": 16,
+      "x": 6.1284,
+      "z": -2.8925
+    },
+    {
+      "sector": 17,
+      "x": 7.5175,
+      "z": -1.5391
+    },
+    {
+      "sector": 18,
+      "x": 8.0,
+      "z": -0.0
+    }
+  ],
+  "regions": [
+    {
+      "name": "Opening",
+      "start": 0,
+      "end": 5
+    },
+    {
+      "name": "Middle",
+      "start": 6,
+      "end": 11
+    },
+    {
+      "name": "Closing",
+      "start": 12,
+      "end": 17
+    }
+  ],
+  "runner_visual_offset": "rank within coincident sector, visual only; evenly spaced across width"
+}

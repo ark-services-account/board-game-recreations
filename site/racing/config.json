@@ -1,0 +1,39 @@
+{
+  "players": {
+    "min": 2,
+    "max": 6
+  },
+  "heats": 4,
+  "quick_heats": 2,
+  "minimum_runners": 4,
+  "stamina_max": 5,
+  "round_seconds": 35,
+  "round_limit": 25,
+  "hand_size": 3,
+  "scoring": {
+    "finish": [
+      8,
+      5,
+      3,
+      1,
+      1,
+      1
+    ],
+    "correct_forecast": 5
+  },
+  "pace": {
+    "hold": {
+      "move": 1,
+      "stamina_delta": 1
+    },
+    "cruise": {
+      "move": 2,
+      "stamina_delta": 0
+    },
+    "surge": {
+      "move": 4,
+      "stamina_delta": -2,
+      "required": 2
+    }
+  }
+}

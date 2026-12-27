@@ -250,9 +250,10 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
     broadcast(g)
   }
   server.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/destination-london/ws') return
     const origin = process.env.PUBLIC_ORIGIN || 'http://' + req.headers.host
     const ip = (process.env.TRUST_CLOUDFLARE === '1' && req.headers['cf-connecting-ip']) || socket.remoteAddress
-    if (req.url !== '/destination-london/ws' || req.headers.origin !== origin || !rate(ip + 'open', 120))
+    if (req.headers.origin !== origin || !rate(ip + 'open', 120))
       return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.req = req

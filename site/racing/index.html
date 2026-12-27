@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB" class="ark-playing">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#082c26" />
+    <meta name="apple-mobile-web-app-title" content="Really Nasty Horse Racing Game" />
+    <title>Really Nasty Horse Racing Game</title>
+    <link rel="manifest" href="/racing/app.webmanifest" />
+    <link rel="icon" href="/racing/icon-192.png" />
+    <link rel="apple-touch-icon" href="/racing/icon-192.png" />
+    <link rel="stylesheet" href="/racing/assets/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/life/three/build/three.module.js" } }
+    </script>
+    <script defer src="/account.js"></script>
+    <script type="module" src="/racing/assets/play.js"></script>
+  </head>
+  <body class="home">
+    <div id="ark-account"></div>
+    <main>
+      <div id="surface">
+        <canvas
+          id="table"
+          aria-label="Three-dimensional racecourse. Drag to pan, pinch and twist to zoom and rotate."
+        ></canvas>
+        <div id="flat" hidden></div>
+        <div id="tools"></div>
+      </div>
+      <div id="shade"></div>
+      <header id="bar"></header>
+      <section id="menu">
+        <h1><em>Really Nasty</em><strong>Horse Racing</strong><span>Game</span></h1>
+        <div class="meta">2–6 players <i></i> 30–45 min</div>
+        <div class="menuButtons">
+          <button data-do="host" class="primary">Create a room</button>
+          <button data-do="join">Join a room</button>
+          <button data-do="solo" class="link">Solo practice</button>
+        </div>
+        <div id="recent"></div>
+      </section>
+      <section id="dock" aria-label="Race controls"></section>
+      <div id="toast" role="status"></div>
+      <div id="connection" role="alert" hidden></div>
+    </main>
+    <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  </body>
+</html>

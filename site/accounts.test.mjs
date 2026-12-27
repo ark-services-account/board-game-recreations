@@ -160,10 +160,13 @@ test('Life cover, style, modules and artwork share a release-specific cache key'
   assert.equal((await fetch(base + path + 'board')).status, 404)
 })
 
-test('Game Room offers seven games and a standalone app with working icons', async () => {
+test('Game Room offers eight games and a standalone app with working icons', async () => {
   const base = address(site)
   const html = await (await fetch(base)).text()
-  assert.equal(html.match(/class="card"/g).length, 7)
+  assert.equal(html.match(/class="card"/g).length, 8)
+  assert.match(html, /href="\/racing\/"[^]*?Play Really Nasty Horse Racing Game/)
+  assert.equal((await fetch(base + '/racing/healthz')).status,200)
+  assert.equal((await fetch(base + '/racing/rooms.mjs')).status,404)
   assert.doesNotMatch(html, /<link[^>]*rel="stylesheet"[^>]*https?:|fonts\.googleapis\.com/)
   const fonts = [...html.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)]
   assert.equal(fonts.length, 2)

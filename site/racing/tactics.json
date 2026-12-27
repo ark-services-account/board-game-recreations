@@ -1,0 +1,98 @@
+[
+  {
+    "id": "tactic_01",
+    "name": "Inside Tip",
+    "type": "forecast",
+    "description": "Gain 1 point if your forecast horse finishes in the top two.",
+    "effect": "forecast_bonus",
+    "copies": 2
+  },
+  {
+    "id": "tactic_02",
+    "name": "Second Wind",
+    "type": "self",
+    "description": "Recover 2 stamina, capped at 5.",
+    "effect": "recover_2",
+    "copies": 2
+  },
+  {
+    "id": "tactic_03",
+    "name": "Overtake",
+    "type": "self",
+    "description": "Advance 1 extra sector this round.",
+    "effect": "advance_1",
+    "copies": 2
+  },
+  {
+    "id": "tactic_04",
+    "name": "Headwind",
+    "type": "rival",
+    "description": "Target rival loses 1 sector of movement this round.",
+    "effect": "slow_1",
+    "copies": 2
+  },
+  {
+    "id": "tactic_05",
+    "name": "Clear Run",
+    "type": "self",
+    "description": "Cancel the first incoming Headwind or Traffic tactic this round.",
+    "effect": "shield",
+    "copies": 2
+  },
+  {
+    "id": "tactic_06",
+    "name": "Traffic",
+    "type": "rival",
+    "description": "Target rival loses 1 sector if they selected Surge this round.",
+    "effect": "surge_slow",
+    "copies": 2
+  },
+  {
+    "id": "tactic_07",
+    "name": "Quiet Confidence",
+    "type": "forecast",
+    "description": "Gain 2 points if your forecast horse wins and you chose Hold this round.",
+    "effect": "hold_bonus",
+    "copies": 2
+  },
+  {
+    "id": "tactic_08",
+    "name": "Fresh Legs",
+    "type": "self",
+    "description": "Recover 1 stamina and advance 1 extra sector this round.",
+    "effect": "recover_1_advance_1",
+    "copies": 2
+  },
+  {
+    "id": "tactic_09",
+    "name": "Photo Finish",
+    "type": "forecast",
+    "description": "Gain 1 point if your forecast horse finishes second.",
+    "effect": "second_bonus",
+    "copies": 2
+  },
+  {
+    "id": "tactic_10",
+    "name": "Change of Pace",
+    "type": "self",
+    "description": "When you choose Hold, advance one additional sector.",
+    "effect": "hold_advance",
+    "copies": 2
+  },
+  {
+    "id": "tactic_11",
+    "name": "Steady Hands",
+    "type": "self",
+    "description": "Cancel a stamina cost of 1 this round.",
+    "effect": "save_1",
+    "copies": 2
+  },
+  {
+    "id": "tactic_12",
+    "name": "Late Charge",
+    "type": "self",
+    "description": "Advance 2 extra sectors only if you begin the round in sector 12 or later.",
+    "effect": "late_advance",
+    "copies": 2
+  }
+]

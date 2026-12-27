@@ -19,6 +19,10 @@ Sign in before joining a game. Accounts use local usernames and passwords with 3
 
 See [Risk setup](../games/risk/README.md) for the required external assets.
 
+## Really Nasty Horse Racing Game
+
+Open [the race guide](racing/README.md) for `/racing/`. The room socket at `/racing/ws` needs WebSocket upgrades. The race uses the existing account database, shared avatars and match history. No separate edition mount is needed.
+
 ## 20 Categories
 
 Open `/categories/` for private rooms and solo practice. The word game uses the existing Game Room account, avatar and invite APIs. Its local answer bank defaults to `categories.sqlite` beside `DATABASE_PATH`. Include it in the database backups and verify `/categories/healthz` after an image update. See the [game and deployment notes](categories/README.md) for admin configuration, data sources, updates and tests.

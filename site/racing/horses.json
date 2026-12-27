@@ -1,0 +1,98 @@
+[
+  {
+    "id": "copper",
+    "name": "Copper Comet",
+    "color": "#DA8055",
+    "opening_bonus": 1,
+    "middle_bonus": 0,
+    "closing_bonus": 0
+  },
+  {
+    "id": "fern",
+    "name": "Fern Flash",
+    "color": "#72A88A",
+    "opening_bonus": 0,
+    "middle_bonus": 1,
+    "closing_bonus": 0
+  },
+  {
+    "id": "midnight",
+    "name": "Midnight Vale",
+    "color": "#6983C8",
+    "opening_bonus": 0,
+    "middle_bonus": 0,
+    "closing_bonus": 1
+  },
+  {
+    "id": "ivory",
+    "name": "Ivory Gale",
+    "color": "#F1E3BE",
+    "opening_bonus": 1,
+    "middle_bonus": 0,
+    "closing_bonus": 0
+  },
+  {
+    "id": "bramble",
+    "name": "Bramble Bolt",
+    "color": "#B48DD1",
+    "opening_bonus": 0,
+    "middle_bonus": 1,
+    "closing_bonus": 0
+  },
+  {
+    "id": "harbour",
+    "name": "Harbour Mist",
+    "color": "#56B8C9",
+    "opening_bonus": 0,
+    "middle_bonus": 0,
+    "closing_bonus": 1
+  },
+  {
+    "id": "saffron",
+    "name": "Saffron Star",
+    "color": "#EDC66A",
+    "opening_bonus": 1,
+    "middle_bonus": 0,
+    "closing_bonus": 0
+  },
+  {
+    "id": "juniper",
+    "name": "Juniper Jet",
+    "color": "#8DBA67",
+    "opening_bonus": 0,
+    "middle_bonus": 1,
+    "closing_bonus": 0
+  },
+  {
+    "id": "slate",
+    "name": "Slate Echo",
+    "color": "#A8B0BD",
+    "opening_bonus": 0,
+    "middle_bonus": 0,
+    "closing_bonus": 1
+  },
+  {
+    "id": "coral",
+    "name": "Coral Crown",
+    "color": "#E78491",
+    "opening_bonus": 1,
+    "middle_bonus": 0,
+    "closing_bonus": 0
+  },
+  {
+    "id": "orchard",
+    "name": "Orchard Drift",
+    "color": "#B9B56E",
+    "opening_bonus": 0,
+    "middle_bonus": 1,
+    "closing_bonus": 0
+  },
+  {
+    "id": "silver",
+    "name": "Silver Lark",
+    "color": "#C3D6E5",
+    "opening_bonus": 0,
+    "middle_bonus": 0,
+    "closing_bonus": 1
+  }
+]
