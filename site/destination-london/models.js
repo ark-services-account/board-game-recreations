@@ -36,13 +36,14 @@ export function mesh(parent, geom, c, x, y, z, w = 1, h = 1, d = 1) {
 // A colour attribute per instance keeps the hundreds of windows and street details in a handful of draws.
 function kit(group) {
   const batches = new Map()
+  let owner = null
   function part(geo, c, x, y, z, w, h, d, ry = 0, rz = 0, rx = 0) {
     if (!batches.has(geo)) batches.set(geo, [])
     tmp.position.set(x, y, z)
     tmp.scale.set(w, h, d)
     tmp.rotation.set(rx, ry, rz)
     tmp.updateMatrix()
-    batches.get(geo).push([tmp.matrix.clone(), c])
+    batches.get(geo).push([tmp.matrix.clone(), c, owner])
   }
   function finish() {
     for (const [geo, items] of batches) {
@@ -52,6 +53,7 @@ function kit(group) {
         batch.setMatrixAt(i, matrix)
         batch.setColorAt(i, new T.Color(c))
       })
+      batch.userData.places = items.map((row) => row[2])
       group.add(batch)
     }
   }
@@ -60,6 +62,9 @@ function kit(group) {
     disc: (...a) => part(cylinder, ...a),
     soft: (...a) => part(round, ...a),
     part,
+    place: (id) => {
+      owner = id
+    },
     finish,
   }
 }
@@ -135,7 +140,7 @@ export function taxi(index) {
   return group
 }
 export function city(group) {
-  const { part, box, disc, soft, finish } = kit(group)
+  const { part, box, disc, soft, finish, place } = kit(group)
   let seed = 45
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const rail = (x, z, u, v, y, w, h, c) => {
@@ -146,7 +151,7 @@ export function city(group) {
     [-0.405, 0.32, 21, 15, '#593823'],
     [-0.246, 0.06, 20.96, 14.96, '#e4a544'],
     [-0.155, 0.14, 20.95, 14.95, dark],
-    [-0.075, 0.143, 20.66, 14.66, '#b5c996'],
+    [-0.075, 0.143, 20.66, 14.66, '#ebdbae'],
   ]) {
     mesh(group, new RoundedBoxGeometry(w, h, d, 2, 0.12), c, 0, y, 0)
   }
@@ -156,7 +161,7 @@ export function city(group) {
     for (const t of [-1, 1]) disc(gold, 10.18 * s, 0.025, 7.17 * t, 0.16, 0.05, 0.16)
   }
   function river(x) {
-    return 3.25 + 0.24 * Math.sin(1.07 * x) + 1.65 * Math.exp(-((x + 8.7) ** 2) / 4)
+    return 3.14 + 0.52 * Math.sin(0.83 * x) + 2.16 * Math.exp(-((x + 8.7) ** 2) / 4)
   }
   function ribbon(width, y, c) {
     const path = new T.PlaneGeometry(20.48, width, 112, 1).rotateX(-Math.PI / 2)
@@ -166,7 +171,7 @@ export function city(group) {
     layer.castShadow = false
   }
   ribbon(1.84, 0.039, '#f1db9e')
-  ribbon(1.58, 0.054, '#3badaa')
+  ribbon(1.58, 0.054, '#4296bb')
   for (let i = 0; i < 83; i++) {
     const x = -10.16 + i * 0.247
     const z = river(x)
@@ -181,51 +186,76 @@ export function city(group) {
         0.024,
       )
   }
-  // Printed park paths, pavement and garden beds sit below the route network.
+  // Engraved street map under the raised enamel playing track.
+  print(
+    group,
+    20.25,
+    14.29,
+    0,
+    0.012,
+    0,
+    (ctx, w, h) => {
+      ctx.translate(w / 2, h / 2)
+      ctx.strokeStyle = '#c2ad87'
+      ctx.lineWidth = 0.022
+      for (let row = -11; row <= 11; row++)
+        for (let col = -13; col <= 13; col++) {
+          const x = col * 0.83 + Math.sin(row * 0.32) * 0.47,
+            z = row * 0.65 + Math.sin(col * 0.57) * 0.21
+          ctx.save()
+          ctx.translate(x, z)
+          ctx.rotate(0.1 * Math.cos(row * 0.3) + 0.14 * Math.cos(col * 0.6))
+          ctx.fillStyle = ['#f4eccd', '#d7bd94', '#e6c69e', '#c0ca88', '#f7edcf'][Math.floor(rand() * 5)]
+          ctx.fillRect(-0.36, -0.26, 0.72, 0.52)
+          ctx.strokeRect(-0.36, -0.26, 0.72, 0.52)
+          ctx.restore()
+        }
+    },
+    1536,
+  )
   for (const x of [-6.6, -3.3, 0, 3.3, 6.6]) {
-    for (const z of [-4.13, -0.82, 1.8, 4.74]) {
-      if (z === 1.8 && x === -6.6) continue
-      box('#92b77b', x, 0.01, z, 2.58, 0.033, z > 1 ? 1.06 : 2.32)
-      if (z < 0) box('#e9d9ae', x, 0.036, z, 2.44, 0.04, 2.18)
+    for (const z of [-4.13, -0.82]) {
+      if (z > -1 && x === 6.6) continue
+      soft('#9eb669', x, 0.035, z, 2.42, 0.05, 1.97)
+      soft('#f0deac', x, 0.069, z, 2.18, 0.028, 1.18)
     }
   }
-  for (const e of data.edges) {
-    const [x, z] = pos(e.a),
-      [u, v] = pos(e.b)
-    const route = (y, w, h, c) => rail(x, z, u, v, y, w, h, c)
-    route(0.083, 0.62, 0.09, e.bridge ? '#97673c' : '#65816a')
-    route(0.139, 0.505, 0.04, cream)
-    if (e.bridge) {
-      route(0.162, 0.115, 0.015, '#da8d29')
-      const theta = Math.atan2(u - x, v - z)
-      for (const s of [-1, 1]) {
-        const off = 0.295 * s,
-          dx = Math.cos(theta) * off,
-          dz = -Math.sin(theta) * off
-        rail(x + dx, z + dz, u + dx, v + dz, 0.189, 0.048, 0.12, gold)
-      }
-    } else {
-      const n = Math.round(Math.hypot(u - x, v - z) / 0.45)
-      for (let i = 1; i < n; i++)
-        box(
-          '#b99c74',
-          x + ((u - x) * i) / n,
-          0.163,
-          z + ((v - z) * i) / n,
-          0.038,
-          0.01,
-          0.22,
-          Math.atan2(u - x, v - z),
-        )
+  for (const road of data.streets) {
+    const pts = road.ids.map(pos)
+    for (let i = 1; i < pts.length; i++) {
+      const [x, z] = pts[i - 1],
+        [u, v] = pts[i]
+      rail(x, z, u, v, 0.142, 0.98, 0.097, road.bridge ? '#a46234' : '#33384a')
+      disc(road.bridge ? '#a46234' : '#33384a', u, 0.139, v, 0.976, 0.098, 0.976)
+    }
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x, z] = pts[i],
+        [a, b] = pts[i - 1],
+        [u, v] = pts[i + 1]
+      const theta = Math.atan2(u - a, v - b)
+      soft('#252c3b', x, 0.208, z, 0.91, 0.06, 0.95, theta)
+      soft(road.bridge ? '#ffb84d' : i % 2 ? '#fff6d9' : '#ebd6aa', x, 0.25, z, 0.797, 0.055, 0.84, theta)
+      disc(road.bridge ? '#93402c' : '#514739', x, 0.283, z, 0.126, 0.014, 0.126)
     }
   }
   const labels = []
   for (const n of data.nodes) {
     const [x, z] = pos(n.id)
-    disc('#8f5d28', x, 0.181, z, 1.09, 0.13, 1.09)
-    disc('#ffd26a', x, 0.256, z, 1.025, 0.058, 1.025)
-    disc('#145657', x, 0.293, z, 0.844, 0.028, 0.844)
-    disc('#faf3c5', x, 0.312, z, 0.202, 0.021, 0.202)
+    soft('#2d2430', x, 0.24, z, 1.235, 0.14, 1.235)
+    soft('#fff8de', x, 0.315, z, 1.123, 0.03, 1.123)
+    soft('#c42f2e', x, 0.333, z, 0.99, 0.016, 0.99)
+    const number = data.nodes.indexOf(n) + 1
+    const marker = print(
+      group,
+      0.88,
+      0.76,
+      x,
+      0.35,
+      z,
+      (ctx) => lettering(ctx, String(number), 0.44, 0.412, 0.52, cream),
+      96,
+    )
+    marker.name = 'stop-number'
     const plate = print(group, 2.48, 0.48, x, 0.34, z + 0.72, (ctx, w, d) => {
       ctx.fillStyle = '#143e3c'
       ctx.beginPath()
@@ -262,10 +292,19 @@ export function city(group) {
     [0, -4.23],
     [-6.6, -0.88],
     [0, -0.88],
-    [6.6, -4.23],
   ]) {
     for (let i = -1; i <= 1; i++) {
+      place(
+        (z < -2
+          ? {
+              '-6.6': ['paddington', 'marylebone', 'marylebone'],
+              '-3.3': ['marylebone', 'euston', 'euston'],
+              0: ['euston', 'kingscross', 'kingscross'],
+            }
+          : { '-6.6': ['nottinghill', 'kensington', 'mayfair'], 0: ['soho', 'soho', 'holborn'] })[x][i + 1],
+      )
       house(x + i * 0.715, z - 0.17, 0.692, 0.67 + rand() * 0.57, fronts[Math.floor(rand() * fronts.length)])
+      place(null)
       tree(x + i * 0.88, z + 0.69, 0.48 + rand() * 0.34)
     }
   }
@@ -295,6 +334,7 @@ export function city(group) {
       }
     for (const i of [0.15, 0.55, 0.91, 1]) box(gold, x, h * i, z, w + 0.1, 0.084, w + 0.1)
   }
+  place('westminster')
   tower(-2.62, -0.48, 2.27, 0.59)
   box(stone, -2.62, 2.64, -0.48, 0.718, 0.75, 0.718)
   for (let i = 0; i < 4; i++) {
@@ -337,6 +377,7 @@ export function city(group) {
   house(-3.65, -0.85, 1.35, 0.83, stone, '#326862')
   for (let i = 0; i < 5; i++) tower(-4.27 + i * 0.28, -0.47, i === 0 ? 1.57 : 1.09, 0.197)
   // St Paul's drum, colonnade and lantern
+  place('stpauls')
   const sx = 3.28,
     sz = -3.97
   house(sx, sz, 2.03, 0.77, '#f5ddae')
@@ -351,19 +392,20 @@ export function city(group) {
   part(cap, '#417573', sx, 1.67, sz, 1.2, 1.57, 1.2)
   disc(gold, sx, 2.51, sz, 0.214, 0.35, 0.214)
   part(ball, gold, sx, 2.75, sz, 0.14, 0.16, 0.14)
+  place('tower')
   // Twin stone bridge towers and blue suspension stays straddle the eastern link.
   for (const z of [2.31, 4.17]) {
-    for (const x of [7.73, 8.77]) {
+    for (const x of [7.47, 9.03]) {
       box('#ecd6ac', x, 1.03, z, 0.39, 1.98, 0.51)
       for (const y of [0.46, 1.49, 2]) box(cream, x, y, z, 0.48, 0.1, 0.62)
       for (const y of [0.95, 1.76]) box(glass, x, y, z + 0.264, 0.12, 0.28, 0.027)
       part(spire, '#276979', x, 2.38, z, 0.56, 0.69, 0.64)
       box(gold, x, 2.7, z, 0.04, 0.25, 0.04)
     }
-    box(stone, 8.25, 1.73, z, 0.91, 0.44, 0.4)
+    box(stone, 8.25, 1.73, z, 1.35, 0.44, 0.4)
     part(spire, slate, 8.25, 2.07, z, 0.71, 0.41, 0.54)
   }
-  for (const x of [7.83, 8.67]) {
+  for (const x of [7.56, 8.94]) {
     box('#4389a2', x, 1.64, 3.24, 0.21, 0.15, 2.05)
     for (const s of [-1, 1]) {
       part(cube, '#4389a2', x, 0.94, 3.24 + s * 1.72, 0.091, 0.1, 2.03, 0, 0, s * 0.78)
@@ -371,6 +413,7 @@ export function city(group) {
         box(cream, x, 0.23 + i * 0.138, 3.24 + s * (2.43 - i * 0.29), 0.04, i * 0.278, 0.04)
     }
   }
+  place('southbank')
   // London Eye
   const wx = 0.07,
     wz = 2.18
@@ -382,13 +425,15 @@ export function city(group) {
   }
   for (const s of [-1, 1]) part(cube, cream, wx + s * 0.25, 0.793, wz + 0.065, 0.08, 1.52, 0.09, 0, s * 0.354)
   part(ball, red, wx, 1.46, wz + 0.06, 0.21, 0.21, 0.21)
+  place('tower')
   // White Tower, modern financial district, Battersea chimneys and station canopy
-  house(6.61, -0.83, 1.18, 0.95, '#e9cb98')
-  for (const x of [6, 7.22])
-    for (const z of [-1.23, -0.42]) {
+  house(9.16, -4.69, 1.18, 0.95, '#e9cb98')
+  for (const x of [8.66, 9.66])
+    for (const z of [-5.08, -4.29]) {
       tower(x, z, 1.14, 0.32)
       part(spire, slate, x, 1.41, z, 0.4, 0.47, 0.4)
     }
+  place('bank')
   for (const [x, z, h] of [
     [2.76, -1.12, 1.18],
     [3.43, -1.31, 1.69],
@@ -397,18 +442,81 @@ export function city(group) {
     soft('#599495', x, h * 0.5, z, 0.54, h, 0.53)
     for (let i = 0.26; i < h; i += 0.257) box('#cfe1cc', x, i, z, 0.569, 0.052, 0.56)
   }
+  place('battersea')
   house(-7.4, 5.99, 1.75, 0.68, '#bb6744')
   for (const x of [-8.12, -6.68])
     for (const z of [5.72, 6.24]) {
       box('#b35b3b', x, 0.47, z, 0.31, 0.87, 0.31)
       disc(cream, x, 1.32, z, 0.157, 0.95, 0.157)
     }
+  place('kingscross')
   for (let i = 0; i < 3; i++) {
     const x = 2.79 + i * 0.57
     box('#b5684f', x, 0.403, -5.91, 0.56, 0.8, 0.92)
     part(cap, '#4b736a', x, 0.8, -5.91, 0.56, 0.65, 1)
     box(glass, x, 0.472, -5.44, 0.39, 0.53, 0.05)
   }
+  place(null)
+  // Station arches, markets and riverfront terraces.
+  for (const [x, z, id] of [
+    [-9.55, 1.91, 'chelsea'],
+    [-4.08, 1.85, 'victoria'],
+    [-0.08, 4.5, 'waterloo'],
+    [3.32, 4.23, 'borough'],
+    [6.58, 4.64, 'bermondsey'],
+  ]) {
+    place(id)
+    const width = id === 'chelsea' ? 0.43 : 0.72
+    for (const side of [-1, 1]) {
+      house(
+        x + (side * width) / 2,
+        z,
+        width,
+        0.62 + rand() * 0.39,
+        fronts[Math.floor(rand() * fronts.length)],
+      )
+      for (let k = -2; k <= 2; k++)
+        box(
+          k % 2 ? red : cream,
+          x + (side * width) / 2 + (k * width) / 5,
+          0.47,
+          z + 0.38,
+          width / 5,
+          0.085,
+          0.23,
+        )
+    }
+  }
+  place(null)
+  // Riverside gardens and the eastern commercial quarter.
+  place('bank')
+  for (let i = 0; i < 3; i++) {
+    const x = 6.42 + i * 0.6,
+      z = 0.58 - i * 0.42
+    house(x, z, 0.52, 0.61 + i * 0.21, fronts[i + 1])
+    box(cream, x, 0.27, z + 0.31, 0.32, 0.14, 0.04)
+  }
+  place(null)
+  for (const [x, z] of [
+    [7.92, -1.14],
+    [6.04, 1.31],
+    [7.48, 1.21],
+    [6.88, 1.35],
+    [-7.4, 2.15],
+    [-6.92, 2.08],
+    [-7.84, 2.55],
+    [-9.58, -0.31],
+    [4.31, 1.38],
+    [2.47, 1.37],
+    [3.92, 1.69],
+    [-3.17, 1.95],
+  ]) {
+    tree(x, z, 0.47 + rand() * 0.29)
+  }
+  // Green baize and brass dice tray.
+  soft('#754225', 6.61, 0.13, -4.79, 3.07, 0.23, 2.85)
+  soft('#f2b64d', 6.61, 0.247, -4.79, 2.95, 0.067, 2.74)
+  soft('#0a4949', 6.61, 0.283, -4.79, 2.81, 0.053, 2.59)
   function bus(x, z) {
     soft(red, x, 0.356, z, 1.08, 0.59, 0.397)
     for (const y of [0.31, 0.535]) {
@@ -423,9 +531,9 @@ export function city(group) {
   bus(3.32, 1.72)
   bus(-6.72, 0.29)
   for (const [x, z] of [
-    [-6.67, 3.53],
-    [2.89, 3.24],
-    [6.54, 3.34],
+    [-6.67, river(-6.67)],
+    [2.89, river(2.89)],
+    [6.54, river(6.54)],
   ]) {
     soft(cream, x, 0.154, z, 1.08, 0.172, 0.357)
     box('#b94237', x, 0.262, z, 0.67, 0.098, 0.321)
@@ -447,4 +555,40 @@ export function city(group) {
   }
   finish()
   return labels
+}
+
+export function dieModel() {
+  const die = new T.Group()
+  mesh(die, new RoundedBoxGeometry(1, 1, 1, 4, 0.16), '#fff7df', 0, 0, 0)
+  const { part, finish } = kit(die)
+  const pip = new T.SphereGeometry(0.079, 12, 8)
+  for (const [number, face] of [
+    [1, (a, b) => [a, 0.497, b]],
+    [6, (a, b) => [a, -0.497, b]],
+    [2, (a, b) => [a, b, 0.497]],
+    [5, (a, b) => [a, b, -0.497]],
+    [3, (a, b) => [0.497, b, a]],
+    [4, (a, b) => [-0.497, b, a]],
+  ]) {
+    const dots =
+      number === 6
+        ? [
+            [-1, 0],
+            [1, 0],
+          ]
+        : number % 2
+          ? [[0, 0]]
+          : []
+    if (number >= 2) dots.push([-1, -1], [1, 1])
+    if (number >= 4) dots.push([-1, 1], [1, -1])
+    for (const [a, b] of dots)
+      part(
+        pip,
+        number === 1 ? red : '#182337',
+        ...face(a * 0.245, b * 0.245),
+        ...face(1, 1).map((k) => (Math.abs(k) === 0.497 ? 0.16 : 1)),
+      )
+  }
+  finish()
+  return die
 }

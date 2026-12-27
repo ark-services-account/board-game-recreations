@@ -21,3 +21,7 @@ The archive supplies a complete original game definition. Only the working title
 
 ## Gaps
 The pack gives no seed algorithm, turn timeout length or session lifetime. Use a server seed, retain inactive matches for 30 days, and allow skipping only disconnected turns after a grace period. Never time out a connected player. The example names a job by route, not ID. Use the actual job data. Rating is constant with no specified scoring effect. Treat it as metadata. Bots use normal moves. Duration and balance have not been measured with people.
+
+## Street board revision
+
+The pack excludes the retail layout and dice rules. Build an original road atlas using the supplied stops, fares, bridges and city effects. New games roll a six-sided die. Preview the route before rolling, count one square per pip, stop to collect and deliver, and show the held card and completed journeys. Keep old saved turns intact. Use a shared road graph for the server, 3D tiles and accessible map. Test deterministic rolls, intermediate positions, city costs, replay, reconnection, touch gestures and multiplayer results before release.

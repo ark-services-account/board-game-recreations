@@ -1,10 +1,11 @@
+import { itinerary } from './streets.mjs'
 import { WebSocketServer } from 'ws'
 import { randomInt, randomBytes, createHash } from 'node:crypto'
 import { db, record } from '../records.mjs'
 import { identify } from '../accounts.mjs'
 import { profile } from '../avatars.mjs'
 import portraits from '../portraits.json' with { type: 'json' }
-import { begin, bot, check, driver, options, play, rank, routes } from './game.mjs'
+import { begin, bot, check, driver, options, play, rank, routes, streetPlans, fares } from './game.mjs'
 
 const game = 'destination-london',
   ttl = 30 * 86400000
@@ -41,7 +42,13 @@ function load(code) {
 function save(g, cmd, seat = 'server') {
   g.rev++
   g.updated = Date.now()
-  g.due = g.updated + (cmd.action === 'move' ? 840 : 1250)
+  g.due =
+    g.updated +
+    (cmd.action === 'roll'
+      ? 2100 + (g.ride.delivered ? 840 : 0) + g.ride.steps.length * 500 + (g.ride.pickup != null ? 650 : 0)
+      : cmd.action === 'move'
+        ? 840
+        : 1250)
   db.exec('BEGIN IMMEDIATE')
   try {
     put.run(g.code, g.updated, JSON.stringify(g))
@@ -118,14 +125,42 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
   }
   function snapshot(g, ws, online) {
     const me = g.players.findIndex((p) => p.key === ws.key)
-    const { phase, rev, code, round, market, condition, ap, order, actor, host, paused, winners, past, done } =
-      g
+    const {
+      phase,
+      rev,
+      code,
+      round,
+      market,
+      condition,
+      ap,
+      order,
+      actor,
+      host,
+      paused,
+      winners,
+      past,
+      done,
+    } = g
     const skip =
       actor >= 0 &&
       !online[actor] &&
       Date.now() - Math.max(g.updated, live.get(code).away.get(g.players[actor].key) || 0) >= 60000
     return {
       phase,
+      street: g.street,
+      ride: g.ride,
+      estimates:
+        g.street && phase === 'dispatch' && me >= 0
+          ? Object.fromEntries(
+              market.map((id) => {
+                const job = fares[id]
+                const pickup = itinerary(g.players[me].node, job.pickup, condition.effect).cost
+                const trip = itinerary(job.pickup, job.dropoff, condition.effect).cost
+                return [id, { pickup, trip }]
+              }),
+            )
+          : undefined,
+      plans: g.street && phase === 'travel' ? streetPlans(g) : [],
       rev,
       code,
       round,
@@ -171,7 +206,7 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       let code
       do code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
       while (get.get(code, 0))
-      g = { phase: 'lobby', code, rev: 0, host: 0, players: [] }
+      g = { phase: 'lobby', street: input.street === true, code, rev: 0, host: 0, players: [] }
       issued = add(g, input, user)
       seat = 0
       if (input.solo === true) {
@@ -221,7 +256,10 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       if (action === 'ready') g.players[me].ready = !g.players[me].ready
       else if (action === 'colour') {
         check(
-          Number.isInteger(colour) && colour >= 0 && colour < 6 && !g.players.some((p) => p.colour === colour),
+          Number.isInteger(colour) &&
+            colour >= 0 &&
+            colour < 6 &&
+            !g.players.some((p) => p.colour === colour),
           'That taxi is taken.',
         )
         g.players[me].colour = colour
@@ -252,9 +290,9 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/destination-london/ws') return
     const origin = process.env.PUBLIC_ORIGIN || 'http://' + req.headers.host
-    const ip = (process.env.TRUST_CLOUDFLARE === '1' && req.headers['cf-connecting-ip']) || socket.remoteAddress
-    if (req.headers.origin !== origin || !rate(ip + 'open', 120))
-      return socket.destroy()
+    const ip =
+      (process.env.TRUST_CLOUDFLARE === '1' && req.headers['cf-connecting-ip']) || socket.remoteAddress
+    if (req.headers.origin !== origin || !rate(ip + 'open', 120)) return socket.destroy()
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.req = req
       ws.opened = Date.now()
@@ -263,7 +301,10 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       ws.on('pong', () => (ws.alive = true))
       ws.on('message', (buffer) => {
         try {
-          check(rate(ip + (ws.code ? 'move' : 'join'), ws.code ? 1200 : 90), 'Slow down and try again shortly.')
+          check(
+            rate(ip + (ws.code ? 'move' : 'join'), ws.code ? 1200 : 90),
+            'Slow down and try again shortly.',
+          )
           const input = JSON.parse(buffer.toString())
           check(input && typeof input.action === 'string' && input.action.length < 32)
           if (!ws.code) enter(ws, input)

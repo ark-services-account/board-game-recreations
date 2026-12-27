@@ -1111,7 +1111,7 @@ dialog .error {
     display: grid;
     text-align: left;
     font-size: 15px;
-    line-height: .99;
+    line-height: 0.99;
   }
   .playing header .brand {
     width: auto;
@@ -1126,5 +1126,108 @@ dialog .error {
   }
   .playing .round {
     padding: 5px 7px;
+  }
+}
+
+.journey {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: #072e32f7;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 800;
+  color: #ffdc82;
+  font-size: clamp(16px, 4vw, 22px);
+  padding: 12px;
+}
+.dice span {
+  font: 30px/1 system-ui;
+}
+.moves.street {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.street button {
+  min-height: 46px;
+  flex: 1;
+  white-space: nowrap;
+}
+.routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+  gap: 6px;
+}
+.routes button {
+  font-size: 14px;
+}
+.dock .controls > .ticket {
+  background: #fff3ca;
+  box-shadow:
+    inset 4px 0 #ef6035,
+    0 2px #c7914e;
+  animation: pop 0.46s ease-out;
+}
+dialog[data-kind='card'] .fare {
+  animation: pop 0.34s ease-out;
+}
+@keyframes pop {
+  from {
+    transform: perspective(600px) translateY(28px) rotateX(40deg) scale(0.8);
+    opacity: 0.15;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock .controls > .ticket,
+  dialog[data-kind='card'] .fare {
+    animation: none;
+  }
+}
+
+.journey .ticket {
+  margin: 6px auto 0;
+  animation: pop 0.36s ease-out;
+}
+.journey .ticket small {
+  color: #794328;
+}
+#tags span {
+  font-family: system-ui, sans-serif;
+  font-weight: 750;
+  font-size-adjust: 0.48;
+}
+
+.journey {
+  align-content: center;
+  gap: 5px;
+}
+.journey .ticket {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.journey .ticket small {
+  font-size: 0;
+}
+.journey .ticket span {
+  font-size: 14px;
+}
+.dock:has(.journey) {
+  min-height: 115px;
+}
+@media (orientation: portrait) {
+  .journey {
+    padding: 6px;
   }
 }
