@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { miniature, point, course, group, mesh, panel, ink, tau } from './models.js'
+import { paperLetters } from './lettering.js'
+import { point, laneOffset, jumpHeight } from './course.mjs'
+import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 function dispose(group) {
@@ -15,7 +17,7 @@ function dispose(group) {
 }
 function paper(card) {
   return ink(256, 356, (c, w, h) => {
-    c.fillStyle = card ? '#fff0ca' : '#12463e'
+    c.fillStyle = card ? '#fff0ca' : '#842c1e'
     c.fillRect(0, 0, w, h)
     c.strokeStyle = '#d9a45c'
     c.lineWidth = 6
@@ -29,7 +31,12 @@ function paper(card) {
     c.font = 'bold 86px Georgia'
     c.fillText(card?.symbol || '♞', 128, 180)
     c.font = 'bold 28px Georgia'
-    ;(card?.name || 'Race Club').split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
+    if (card) card.name.split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
+    else {
+      paperLetters(c, 128, 223, 196)
+      c.fillText('Horse Racing', 128, 272)
+      c.fillText('Game', 128, 304)
+    }
   })
 }
 export function makeTable(canvas, board, horses, cards, choose, settings) {
@@ -54,7 +61,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   const rim = new T.DirectionalLight('#ffe2a4', 1.25)
   rim.position.set(1, 4, -7)
   scene.add(sun, rim, new T.HemisphereLight('#fffdf1', '#dfad85', 1.45))
-  const { stand, gantry, numbers } = course(scene, board)
+  const { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles } = course(
+    scene,
+    board,
+  )
+  const [finishX, finishZ] = point(board, board.sectors)
   const targets = [],
     pieces = [],
     counter = [],
@@ -72,6 +83,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     deck,
     hand = [],
     stock,
+    tray,
+    display,
     activeMove = '',
     motion = 0,
     dealt = 0,
@@ -90,13 +103,13 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     last = 0
   const reset = () => {
     if (state?.phase === 'HORSE_SELECTION' && state.own)
-      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 12.7 : 20.8) / 6.55 })
+      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 13.45 : 20.8) / 6.55 })
     else
       Object.assign(goal, {
         x: 0,
         z: 0,
         yaw: aspect < 0.84 ? -Math.PI / 2 : 0,
-        angle: aspect < 0.84 ? 1.22 : 0.89,
+        angle: aspect < 0.84 ? 1.22 : 1.04,
         zoom: 1,
       })
     dirty = true
@@ -156,10 +169,100 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     })
   }
   function locate(runners, i) {
-    const r = runners[i],
-      same = runners.filter((a) => a.pos === r.pos)
-    const d = (same.indexOf(r) - (same.length - 1) / 2) * Math.min(0.52, 2.04 / same.length)
-    return { pos: r.pos, d }
+    return { pos: runners[i].pos, d: laneOffset(board, i) }
+  }
+  // Painted silk tiles and the places board are live shortcuts. No private
+  // forecast or hidden choice is used in either display.
+  function infield(g) {
+    const silkRack = group(deck, -4.75, 0.018, 0.86)
+    const placings = group(deck, 4.75, 0.018, 0.86)
+    for (const [base, title] of [
+      [silkRack, 'SILKS'],
+      [placings, 'PLACES'],
+    ]) {
+      mesh(base, new T.BoxGeometry(1.96, 0.046, 2.22), new T.MeshStandardMaterial({ color: '#b68f50' }))
+      const art = ink(256, 290, (c, w, h) => {
+        c.fillStyle = '#16352b'
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = '#f2d399'
+        c.font = 'bold 35px Georgia'
+        c.textAlign = 'center'
+        c.fillText(title, 128, 38)
+      })
+      panel(base, art, 0, 0.025, 0, 1.88, 2.14, true)
+    }
+    g.runners.forEach(({ id }, i) => {
+      const color = horses.find((h) => h.id === id).color
+      const tile = group(silkRack, ((i % 2) - 0.5) * 0.887, 0.047, -0.382 + Math.floor(i / 2) * 0.563)
+      mesh(tile, new T.BoxGeometry(0.815, 0.038, 0.5), new T.MeshStandardMaterial({ color: '#f9dfae' }))
+      const art = ink(192, 116, (c, w, h) => {
+        c.fillStyle = '#f5e8bf'
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = color
+        c.strokeStyle = '#19312c'
+        c.lineWidth = 4
+        c.beginPath()
+        for (const [x, y] of [
+          [63, 10],
+          [79, 10],
+          [86, 20],
+          [107, 20],
+          [114, 10],
+          [129, 10],
+          [176, 55],
+          [154, 82],
+          [131, 65],
+          [131, 108],
+          [61, 108],
+          [61, 65],
+          [38, 82],
+          [16, 55],
+        ])
+          c.lineTo(x, y)
+        c.closePath()
+        c.fill()
+        c.stroke()
+        c.textAlign = 'center'
+        c.font = 'bold 75px Arial'
+        c.fillStyle = '#132e28'
+        c.fillText(i + 1, 96, 93)
+      })
+      panel(tile, art, 0, 0.021, 0, 0.8, 0.48, true)
+      tile.userData.hit = { i }
+      targets.push(tile)
+    })
+    placings.userData.hit = { results: true }
+    targets.push(placings)
+    for (let i = 0; i < 3; i++) {
+      const art = ink(320, 96, (c, w, h) => {
+        c.fillStyle = ['#e5be67', '#e5dfd1', '#cd9468'][i]
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = '#322617'
+        c.font = 'bold 48px Georgia'
+        c.fillText(['1st', '2nd', '3rd'][i], 18, 65)
+        c.fillStyle = '#563328'
+        c.fillRect(135, 7, 178, 82)
+      })
+      panel(placings, art, 0, 0.036, -0.38 + i * 0.56, 1.68, 0.5, true)
+    }
+    return { silkRack, placings, placed: 0 }
+  }
+  function updatePlaces(g) {
+    if (!display) return
+    for (let i = display.placed; i < Math.min(g.finish.length, 3); i++) {
+      const seat = g.finish[i]
+      const coin = group(display.placings, 0.32, 0.082, -0.38 + i * 0.56)
+      const color = horses.find((h) => h.id === g.runners[seat].id).color
+      mesh(coin, new T.CylinderGeometry(0.235, 0.235, 0.074, 24), new T.MeshStandardMaterial({ color }))
+      const label = ink(96, 96, (c) => {
+        c.fillStyle = '#142e26'
+        c.textAlign = 'center'
+        c.font = 'bold 72px Arial'
+        c.fillText(seat + 1, 48, 73)
+      })
+      panel(coin, label, 0, 0.039, 0, 0.42, 0.42, true)
+      display.placed++
+    }
   }
   function makeCard(parent, c, x, z, y) {
     const o = group(parent, x, y, z)
@@ -180,17 +283,20 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     while (pieces.length) dispose(pieces.pop().root)
     if (deck) dispose(deck)
     deck = group(scene)
+    display = null
     hand = []
     counter.length = spent.length = 0
     if (!g || g.phase === 'LOBBY') return intro()
     const draft = g.phase === 'HORSE_SELECTION'
+    if (!draft) targets.push(stand, stables, stewards, gantry, ...numbers, ...stops.map((s) => s.target))
+    if (!draft) display = infield(g)
     const field = draft ? (g.own?.candidates || []).map((id) => ({ id })) : g.runners
     field.forEach(({ id }, i) => {
       const m = pawn(
         horses.find((h) => h.id === id),
         i,
       )
-      m.root.scale.setScalar(draft ? 1.4 : 0.75)
+      m.root.scale.setScalar(draft ? 1.4 : 0.615)
       if (draft) {
         m.root.position.set(i ? 1.5 : -1.5, 0, 1.42)
         m.root.rotation.y = i ? Math.PI - 0.24 : 0.24
@@ -216,7 +322,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         targets.push(m.badge)
       }
     })
-    stock = group(deck, -3.12, 0.03, 1.07)
+    tray = group(deck)
+    stock = group(tray, -3.12, 0.03, 1.07)
     for (let i = 0; i < 24 - g.players.length * 3; i++) {
       const o = makeCard(stock, null, 0, 0, i * 0.027)
       o.rotation.y = Math.sin(i) * 0.045
@@ -224,7 +331,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     stock.userData.hit = { pile: true }
     targets.push(stock)
     for (let j = 0; j < g.discard.length; j++) {
-      const o = makeCard(deck, cards[g.discard[j]], 3.12, 1.07, 0.04 + j * 0.027)
+      const o = makeCard(tray, cards[g.discard[j]], 3.12, 1.07, 0.04 + j * 0.027)
       o.rotation.y = Math.sin(j) * 0.19
       o.userData.hit = { discard: g.discard[j] }
       targets.push(o)
@@ -232,14 +339,14 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
     if (!draft && g.own) {
       for (const [i, id] of g.own.hand.entries()) {
-        const o = makeCard(deck, cards[id], 0, 1.116, 0.065)
+        const o = makeCard(tray, cards[id], 0, 1.116, 0.065)
         o.userData.hit = { card: i }
         targets.push(o)
         hand.push(o)
       }
       for (let i = 0; i < 5; i++) {
         const chip = mesh(
-          deck,
+          tray,
           new T.CylinderGeometry(0.145, 0.145, 0.078, 24),
           new T.MeshStandardMaterial({ color: '#ffbc48', metalness: 0.35 }),
           -0.75 + 0.375 * i,
@@ -268,6 +375,14 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const old = state
     state = g
     selected = sel
+    stops.forEach(({ ring }, i) => {
+      const choices = sel?.moves?.filter((m) => m.sector === i) || []
+      const [x, z, a] = point(board, i, laneOffset(board, Math.max(0, g?.me ?? 0)))
+      ring.position.set(x, 0.04, z)
+      ring.rotation.set(-Math.PI / 2, a, 0, 'YXZ')
+      ring.visible = !!choices.length
+      ring.material.color.set(choices.some((m) => m.pace === sel.pace) ? '#ffac16' : '#faffd3')
+    })
     const draft = g?.phase === 'HORSE_SELECTION'
     const id =
       g && g.phase !== 'LOBBY'
@@ -277,7 +392,10 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     // When only bots remain, each reveal goes straight to the next reveal.
     // A snapshot after a gap must snap to the saved positions instead.
     const start =
-      key && key !== activeMove && old?.heat === g.heat && old.match === g.match &&
+      key &&
+      key !== activeMove &&
+      old?.heat === g.heat &&
+      old.match === g.match &&
       ((old.phase === 'ROUND_COMMIT' && old.round === g.round) ||
         (old.phase === 'ROUND_RESOLVE' && old.round + 1 === g.round))
     if (id !== identity) {
@@ -304,6 +422,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         m.to = locate(g.runners, i)
         if (!start && (!key || key !== activeMove)) m.from = m.to
       })
+      if (g.phase !== 'ROUND_RESOLVE') updatePlaces(g)
       if (start && settings.follow && !locked) focus(g.me < 0 ? 0 : g.me)
     }
     dirty = true
@@ -319,7 +438,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       let o = hit.object
       if (!o.visible) continue
       while (o && !o.userData.hit) o = o.parent
-      if (o) return o.userData.hit
+      if (o?.visible) return o.userData.hit
     }
   }
   const pointers = new Map()
@@ -384,6 +503,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
+  // A touch can open a dialog beneath the finger on pointerup. Suppress the
+  // follow-up compatibility click so it cannot activate a newly revealed button.
+  canvas.addEventListener('touchend', (event) => event.preventDefault(), { passive: false })
   canvas.onpointerup = (e) => {
     clearTimeout(hold)
     if (tap?.object) {
@@ -421,6 +543,17 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       locked = false
       focus(state.me < 0 ? 0 : state.me)
     }
+    if (action === 'stables' || action === 'stewards' || action === 'grandstand') {
+      const center = action === 'grandstand'
+      const vertical = center && aspect < 0.84
+      Object.assign(goal, {
+        x: vertical ? 2.55 : center ? 0 : action === 'stables' ? -4.56 : 4.56,
+        z: vertical ? 0 : center ? -1.7 : -1.29,
+        zoom: clamp(Math.min(20.8, 13.5 * aspect) / (center ? 6.4 : 4.4), 1.9, 5),
+        angle: 0.51,
+        yaw: vertical ? -Math.PI / 2 : 0,
+      })
+    }
     if (action === 'quality') resize()
     if (typeof action === 'number') focus(action)
   }
@@ -440,8 +573,14 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const reduced = settings.reduced,
       intro = !state || state.phase === 'LOBBY'
     dirty = false
+    front.visible = !intro
+    obstacles.visible = !intro && !!state.runners.length
+    numbers.forEach((n) => (n.visible = !intro && !!state.runners.length))
     if (intro) {
-      gantry.visible = true
+      stand.position.set(0, 0, 0)
+      stand.rotation.y = 0
+      alignPrint(false)
+      gantry.visible = false
       stand.scale.setScalar(1)
       const portrait = aspect < 0.94
       hero.position.set(portrait ? 2.05 : 2.57, portrait ? 2.6 : 2.06, portrait ? 11.95 : 10.35)
@@ -455,17 +594,38 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       if (Math.abs(diff) > 0.001) dirty = true
     }
     const { x, z, yaw, angle, zoom } = look
-    gantry.visible = angle < 1.14 && Math.abs(Math.cos(yaw)) > 0.38
+    gantry.visible = angle < 1.14 && Math.abs(Math.sin(yaw)) > 0.38
     const racing = state.runners.length > 0
-    stand.scale.setScalar(racing ? 0.71 : 1)
-    stand.scale.y *= racing ? clamp(Math.tan(angle) * 0.62, 0.18, 1) : 1
+    const vertical = racing && aspect < 0.84
+    alignPrint(vertical)
+    stand.scale.setScalar(vertical ? 0.49 : racing ? 0.71 : 1)
+    stand.position.set(vertical ? 1.51 : 0, 0, vertical ? 0 : racing ? -0.69 : 0)
+    stand.rotation.y = vertical ? -Math.PI / 2 : 0
+    const pileX = vertical ? 2.19 : 3.12
+    if (racing) {
+      display.silkRack.rotation.y = display.placings.rotation.y = stand.rotation.y
+      display.silkRack.position.z = display.placings.position.z = vertical ? 0.78 : 0.86
+      tray.rotation.y = stand.rotation.y
+      tray.position.x = vertical ? -0.23 : 0
+      stock.position.x = -pileX
+    }
     numbers.forEach((n) => (n.rotation.z = yaw))
     const wide = aspect >= 0.84
+    // Keep the outer rail and sector tabs clear of the vertical camera strip.
+    const gutter = racing && wide && innerWidth >= 960 && innerHeight >= 570 ? 56 : 0
     const h =
-      Math.max((wide ? 12 : 20.8) * Math.sin(angle) + 2.4 * Math.cos(angle), (wide ? 20.8 : 12.7) / aspect) /
-      zoom
+      Math.max(
+        (wide ? 13.3 : 20.8) * Math.sin(angle) + 2.95 * Math.cos(angle),
+        ((wide ? 20.8 : 13.45) * height) / (width - gutter),
+      ) / zoom
     panScale = h / height
-    Object.assign(camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 })
+    const offset = (gutter * panScale) / 2
+    Object.assign(camera, {
+      left: (-h * aspect) / 2 + offset,
+      right: (h * aspect) / 2 + offset,
+      top: h / 2,
+      bottom: -h / 2,
+    })
     camera.updateProjectionMatrix()
     camera.position.set(
       x + 30 * Math.sin(yaw) * Math.cos(angle),
@@ -476,6 +636,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const u = !motion || reduced ? 1 : clamp((now - motion) / 1450, 0, 1),
       f = u * u * (3 - 2 * u)
     if (u < 1) dirty = true
+    else if (racing) updatePlaces(state)
     pieces.forEach((m, i) => {
       m.ring.visible = selected?.runner === i || selected?.legal?.includes(i)
       m.ring.material.color.set(selected?.runner === i ? '#ffc638' : '#ccffd3')
@@ -485,27 +646,26 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         const lateral = m.from.d + (m.to.d - m.from.d) * f
         const [x, z, a] = point(board, pos, lateral)
         Object.assign(m.root.position, { x, z })
+        const lift = jumpHeight(board, pos)
+        m.root.position.y += lift
         m.root.rotation.y = a
+        m.root.rotation.z = (jumpHeight(board, pos + 0.04) - jumpHeight(board, pos - 0.04)) * 1.5
         m.run(u * 24 + i, m.to.pos !== m.from.pos ? Math.sin(Math.PI * u) : 0)
         const badge = m.badge
         badge.visible = zoom < 2.4
-        const size = clamp(width * 0.046, 18, 24) * panScale
+        const size = Math.min(0.56, clamp(width * 0.038, 14, 19) * panScale)
         badge.scale.setScalar(size)
         badge.quaternion.copy(camera.quaternion)
-        // Spread co-located number tabs across the screen even when the
-        // camera looks straight down the line of runners.
-        const same = pieces.filter((p) => p.to.pos === m.to.pos)
-        const shift = (same.indexOf(m) - (same.length - 1) / 2) * size * 1.03
-        const base = point(board, pos, 0)
-        badge.position.set(shift, 1.22 * size, 0).applyQuaternion(camera.quaternion)
-        badge.position.add(new T.Vector3(base[0], 0.75, base[1]))
+        // Keep numbers in the runner's own lane, just behind its tail.
+        const tail = 0.57 + size * 0.28
+        badge.position.set(x - tail * Math.cos(a), 0.35 + lift, z + tail * Math.sin(a))
       }
     })
     hand.forEach((o, i) => {
       const t = reduced || !dealt ? 1 : clamp((now - dealt - 125 * i) / 510, 0, 1)
       if (t < 1) dirty = true
       o.position.set(
-        -3.12 * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
+        -pileX * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
         0.061 + (selected?.card === i ? 0.21 : 0) + Math.sin(t * Math.PI) * 0.85,
         1.11,
       )
@@ -523,7 +683,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const latest = state.last.filter((m) => m.tacticId)
       const play = latest[i - spent.length + latest.length]
       const t = play && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
-      o.position.x = 3.12 * t + (play?.i === state.me ? 0 : -3.12) * (1 - t)
+      o.position.x = pileX * t + (play?.i === state.me ? 0 : -pileX) * (1 - t)
       o.position.y = 0.04 + i * 0.027 + Math.sin(t * Math.PI) * 1.4
       o.rotation.z = (1 - t) * Math.PI
     })
@@ -539,9 +699,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         dirty = true
         o.material.color.set(['#ffcd5c', '#ef7942', '#8ce4ff'][j % 3])
         o.position.set(
-          8 + Math.sin(j * 23) * a * 2,
+          finishX + Math.sin(j * 23) * a * 2,
           Math.sin(a * Math.PI) * (1 + (j % 5) * 0.62),
-          Math.cos(j * 19) * a * 2,
+          finishZ + Math.cos(j * 19) * a * 2,
         )
         o.rotation.set(8 * a, j, 12 * a)
       } else {

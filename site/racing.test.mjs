@@ -2,6 +2,72 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { transition, project, card, champions, botPace } from './racing/game.mjs'
 import { start, simulate } from './racing/simulate.mjs'
+import { point, destinations, regionAt, laneOffset, jumpHeight } from './racing/course.mjs'
+import config from './racing/config.json' with { type: 'json' }
+import board from './racing/board.json' with { type: 'json' }
+import horses from './racing/horses.json' with { type: 'json' }
+
+test('six lanes stay separated through the turns and end at a distinct finish line', () => {
+  assert.equal(board.track.lanes, 6)
+  const [sx, sz] = point(board, 0),
+    [fx, fz] = point(board, board.sectors)
+  assert.ok(fx > sx + 2)
+  assert.equal(sz, fz)
+  const laneWidth = board.track.width / board.track.lanes
+  for (let j = 0; j <= board.sectors * 24; j++) {
+    const pos = j / 24
+    const [x, z, a] = point(board, pos)
+    const [u, v, heading] = point(board, pos + 0.00001)
+    assert.ok(Math.hypot(x - u, z - v) < 0.0001)
+    assert.ok(Math.cos(a - heading) > 0.99999)
+    if (pos < board.sectors)
+      assert.equal(regionAt(board, Math.floor(pos)), board.regions[Math.floor(pos / 6)])
+    for (let i = 0; i < board.track.lanes; i++) {
+      const d = laneOffset(board, i)
+      const [px, pz] = point(board, pos, d)
+      assert.ok(Math.abs(px) < 10 && Math.abs(pz) < 6.35)
+      assert.ok(Math.abs(Math.hypot(px - x, pz - z) - Math.abs(d)) < 1e-8)
+      if (i > 0) {
+        const [prevX, prevZ] = point(board, pos, laneOffset(board, i - 1))
+        assert.ok(Math.abs(Math.hypot(px - prevX, pz - prevZ) - laneWidth) < 1e-8)
+      }
+    }
+  }
+})
+test('fences are cleared between moves and never underneath resting horses', () => {
+  for (const pos of board.hurdles) {
+    assert.equal(pos % 1, 0.5)
+    assert.ok(jumpHeight(board, pos) > 0.3)
+    assert.equal(jumpHeight(board, pos - 0.15), jumpHeight(board, pos + 0.15))
+  }
+  for (let i = 0; i <= board.sectors; i++) assert.equal(jumpHeight(board, i), 0)
+})
+test('track suggestions include bonuses, pace restrictions and all moves across the finish', () => {
+  const h = horses.find((h) => h.opening_bonus)
+  const preview = (pos, stamina, effect, used = false) =>
+    destinations(board, config, h, { pos, stamina, used }, effect)
+  assert.deepEqual(
+    preview(0, 1, 'hold_advance').map((m) => m.sector),
+    [3, 3],
+  )
+  assert.deepEqual(
+    preview(0, 2, 'advance_1', true).map((m) => m.sector),
+    [2, 3, 5],
+  )
+  assert.deepEqual(
+    preview(11, 2, 'late_advance').map((m) => m.sector),
+    [12, 13, 15],
+  )
+  assert.deepEqual(
+    preview(12, 2, 'late_advance').map((m) => m.sector),
+    [15, 16, 18],
+  )
+  assert.deepEqual(
+    preview(17, 2).map((m) => m.sector),
+    [18, 18, 18],
+  )
+  assert.deepEqual(preview(18, 5), [])
+})
 const act = (g, i, type, args = {}) => transition(g, { i, type, now: 1, ...args })
 const tick = (g) => transition(g, { type: 'tick', now: g.deadline })
 const lock = (g, i, pace = 'cruise', tacticId, target) =>

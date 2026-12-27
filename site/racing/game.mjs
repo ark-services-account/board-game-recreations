@@ -1,4 +1,5 @@
 import config from './config.json' with { type: 'json' }
+import { advance } from './course.mjs'
 import board from './board.json' with { type: 'json' }
 import horses from './horses.json' with { type: 'json' }
 import tactics from './tactics.json' with { type: 'json' }
@@ -149,18 +150,12 @@ function resolve(g, now) {
     if (effect === 'recover_2') delta += 2
     if (effect === 'recover_1_advance_1') delta++
     r.stamina = Math.min(config.stamina_max, r.stamina + delta)
-    const zone = board.regions.find((z) => z.start <= r.pos && r.pos <= z.end)
-    if (!r.used && horse[r.id][zone.name.toLowerCase() + '_bonus']) {
+    const { move, bonus } = advance(board, horse[r.id], r, base, pace, effect)
+    m.move = move
+    if (bonus) {
       r.used = true
-      m.move++
-      m.notes.push(zone.name + ' +1')
+      m.notes.push(bonus + ' +1')
     }
-    if (
-      ['advance_1', 'recover_1_advance_1'].includes(effect) ||
-      (effect === 'hold_advance' && pace === 'hold')
-    )
-      m.move++
-    if (effect === 'late_advance' && r.pos >= 12) m.move += 2
     if (
       ((effect === 'hold_advance' || effect === 'hold_bonus') && pace !== 'hold') ||
       (effect === 'late_advance' && r.pos < 12) ||

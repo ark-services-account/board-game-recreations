@@ -30,12 +30,15 @@
       <div id="shade"></div>
       <header id="bar"></header>
       <section id="menu">
-        <h1><em>Really Nasty</em><strong>Horse Racing</strong><span>Game</span></h1>
+        <h1 aria-label="Really Nasty Horse Racing Game">
+          <canvas id="lettering" width="1200" height="180">Really Nasty</canvas>
+          <strong>Horse Racing</strong> <span>Game</span>
+        </h1>
         <div class="meta">2–6 players <i></i> 30–45 min</div>
         <div class="menuButtons">
-          <button data-do="host" class="primary">Create a room</button>
-          <button data-do="join">Join a room</button>
-          <button data-do="solo" class="link">Solo practice</button>
+          <button disabled data-do="host" class="primary">Create a room</button>
+          <button disabled data-do="join">Join a room</button>
+          <button disabled data-do="solo" class="link">Solo practice</button>
         </div>
         <div id="recent"></div>
       </section>

@@ -6,7 +6,8 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 
 | Component | Quantity and role |
 | --- | --- |
-| Raised turf oval | One clockwise lap. Radii 8 and 4.5, width 2.2. Numbered sectors 0–17 in three groups of six. Sector 18 shares the start. Rails, finish banner, stand and ornamental grounds. Lateral space has no effect on play. |
+| Six-lane turf course | One clockwise race with separate start and finish lines. The 18 spaces in each lane have matching boundaries. Four hedge jumps, railings and a finish banner. |
+| Infield | A tile for each runner, three places on the results board, a grandstand, stables and stewards. Tap for race information and hold buildings for a closer look. |
 | Stable | 12 named horses with silk colours and opening, middle or closing affinity. Two private candidates per human. Four to six numbered horse and jockey pieces in play. |
 | Tactics | Two copies of each of 12 effects. Seven self, two rival, three forecast. Three private cards per human per heat, stock and discards. |
 | Player station | Two to six seats, avatar, secret forecast, three pace choices, five stamina counters, score and readiness. Bots only fill to four runners and never earn points. |
@@ -19,6 +20,11 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 5. Exercise multiple browsers and sizes, compare a four-player match with replay, test reconnection and the existing site. Document running and backing up the shared container.
 
 ## Gaps and decisions
+
+- The second research pack contains a red box photograph, an edition assessment, component and gameplay summaries, 27 external references and a separate game concept. Only the lid is pictured. Use its red, gold and paper lettering for the title, infield sign and deck backs. Keep the photograph out of the repository.
+- The summaries describe die movement, starting positions, a riderless horse, bookmaker display, betting slips, play money and disruption cards. The pack leaves the edition, space layout, timing, movement conditions, payouts and ties unresolved. The existing pace and points rules belong to the first pack.
+- The six-lane layout replaces the first pack's single oval. It uses an original rounded rectangle with independent start and finish positions. It preserves the three regions, race length and scoring of saved games. The lane for each horse follows its seat. Each hedge sits between two sectors, so no horse can finish a move on a hedge.
+- The course function determines the markings, touch targets, railings, jumps, previews and animation. In portrait, turn the infield display towards the player while keeping all track positions fixed.
 
 - The race rules specify a deadline only for pace. Horse choice and forecasts wait for explicit input. Heat advancement belongs to the host. Allow voluntary host handover and a connected player to claim an absent host after a grace period. Never silently choose a horse or forecast.
 - The rulebook spends conditional cards even on a miss. Warn before lock, reject illegal targets and apply Traffic only against Surge. Steady Hands reduces Surge cost to one, with the original entry requirement.

@@ -10,6 +10,64 @@ site.listen(0, '127.0.0.1')
 await once(site, 'listening')
 test.after(() => site.close())
 const url = 'http://127.0.0.1:' + site.address().port + '/racing/'
+test(
+  'portrait taps inspect the three landmarks and select a pace from the track without committing',
+  { timeout: 45000 },
+  async () => {
+    const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+    try {
+      const p = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        reducedMotion: 'reduce',
+      })
+      p.setDefaultTimeout(7000)
+      const tap = (k) =>
+        p
+          .locator('[data-do="' + k + '"]:visible')
+          .first()
+          .tap()
+      await p.goto(url)
+      await tap('solo')
+      await p.fill('#nickname', 'Robin')
+      await p.locator('[type=submit]').tap()
+      for (const k of ['target:0', 'pick', 'target:1', 'forecast']) await tap(k)
+      await p.locator('[data-do=lock]').waitFor()
+      await p.waitForTimeout(650)
+      const box = await p.locator('#table').boundingBox()
+      const hit = (x, y) => p.touchscreen.tap(box.x + box.width * x, box.y + box.height * y)
+      for (const [x, y, key] of [
+        [0.414, 0.704, 'stables'],
+        [0.414, 0.286, 'stewards'],
+        [0.5, 0.4, 'grandstand'],
+      ]) {
+        await hit(x, y)
+        await p.locator('[data-do="visit:' + key + '"]').waitFor()
+        await tap('close')
+      }
+      await hit(0.546, 0.705)
+      await p.locator('[data-do="focus:0"]').waitFor()
+      await tap('close')
+      await hit(0.546, 0.285)
+      await p.locator('#sheet [data-do="runner:0"]').waitFor()
+      await tap('close')
+      await hit(0.81, 0.67)
+      await p.locator('#sheetTitle').waitFor()
+      assert.equal(await p.locator('#sheetTitle').textContent(), 'Sector 2')
+      const choice = p.locator('[data-do^="route:"]').first()
+      const pace = (await choice.getAttribute('data-do')).split(':')[1]
+      await choice.tap()
+      assert.ok(await p.locator('[data-do="pace:' + pace + '"].chosen').count())
+      assert.ok(await p.locator('[data-do=lock]').isEnabled())
+      await tap('camera')
+      await tap('view:top')
+      await tap('view:reset')
+    } finally {
+      await browser.close()
+    }
+  },
+)
 for (const engine of [chromium, webkit, firefox]) {
   test(
     engine.name() + ' compact mobile controls, hand and network interruption',

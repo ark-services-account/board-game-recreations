@@ -4,6 +4,8 @@ A fan-made game for two to six players using the supplied original race design, 
 
 ## Play
 
+The six-lane course uses the original 18-space pace and forecast rules. Follow the arrows clockwise from the start to the chequered line. Every horse stays in its numbered lane and clears the four hedges automatically. Tap a silk to select or inspect a runner. The places board fills with the first three finishers. Tap it for the full results.
+
 From the repository root, use Node 24.15 or later. This one-line setup works in a POSIX shell or PowerShell 7.
 
 ```sh
@@ -14,7 +16,9 @@ Visit [the racecourse](http://localhost:8080/racing/). Start solo practice to tr
 
 Choose a horse from your two private options. Secretly predict any winner, including a filler. Choose a pace every round and optionally tap one card. Swipe a card to see the next. For a rival card, pick an unfinished opponent or drag the 3D card to their horse. **Lock in** commits the choice. Long press a horse for details. Tap the three leaders for the full race order, previous plays and settled heats.
 
-Drag the table to pan. Pinch and rotate with two fingers. Slide two fingers vertically to tilt. Shift-drag and the mouse wheel also work. Use the frame icon to reset. Settings offers follow mode, reduced motion, haptics, sound, low graphics and an accessible 2D race with the same decisions. The app uses the existing online service worker. Installation requires a secure context.
+Tap a numbered space to see its occupants and distance to the finish. Rings show where your available paces would take you with your horse bonus and selected card. Pick a pace from the space and confirm with **Lock in**. Hidden rival tactics can still change where you land. The stables show horse details, the grandstand opens results and the stewards explain scoring. Hold a building to view it up close.
+
+Drag the table to pan. Pinch and rotate with two fingers. Slide two fingers vertically to tilt. Shift-drag and the mouse wheel also work. On small screens the camera icon opens more controls. Use the frame icon to reset. Settings offers follow mode, reduced motion, haptics, sound, low graphics and an accessible 2D race with the same decisions. The app uses the existing online service worker. Installation requires a secure context.
 
 ## Race operations
 
@@ -47,4 +51,4 @@ The full-match browser test uses four independent browser contexts and a spectat
 
 The 500-seed simulation uses four random legal players and four heats per match. Across 2,000 heats it averaged 9.22 rounds. Players chose Hold 21,834 times, Cruise 21,692 and Surge 18,870. The finish order contributed 34,000 points, forecasts 10,035 and tactic bonuses 1,838. Winning seats appeared 138, 112, 124 and 132 times, including shared wins. Random choices do not establish balance or family play time. No balance changes were made.
 
-The miniature meshes, animated joints, scenery, chip and card artwork and sound impulses are generated locally. The title uses the locally served DM Serif Display and Barlow Condensed packages with their OFL licences. Nunito, the avatar set and Three.js come from the shared site. No external image pack is needed.
+The miniature meshes, animated joints, scenery, chip and card artwork and sound impulses are generated locally. The title adapts the supplied red lid photograph with drawn paper letters and system serif type. The game serves Barlow Condensed locally. Nunito, the avatar set and Three.js come from the shared site. No external image pack is needed.
