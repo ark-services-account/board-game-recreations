@@ -6,6 +6,8 @@ RUN mkdir /data && chown node:node /data
 COPY games/risk/package*.json games/risk/
 RUN npm ci --prefix games/risk --omit=dev --no-audit --no-fund
 COPY games/risk games/risk
+COPY site/package*.json site/
+RUN npm ci --prefix site --omit=dev --no-audit --no-fund
 COPY site site
 ARG BUILD_ID=local
 ENV BUILD_SHA=$BUILD_ID

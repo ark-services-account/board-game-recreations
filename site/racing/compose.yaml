@@ -1,0 +1,17 @@
+services:
+  room:
+    build:
+      context: ../..
+      dockerfile: site/Dockerfile
+      args:
+        BUILD_ID: ${BUILD_ID:-local}
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8080}
+      RACING_PRACTICE_SEED: ${RACING_PRACTICE_SEED:-random}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - game-data:/data
+    restart: unless-stopped
+volumes:
+  game-data:

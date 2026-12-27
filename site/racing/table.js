@@ -1,0 +1,573 @@
+import * as T from 'three'
+import { miniature, point, course, group, mesh, panel, ink, tau } from './models.js'
+
+const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
+function dispose(group) {
+  group.removeFromParent()
+  group.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose()
+    else if (o.isMesh) {
+      o.geometry.dispose()
+      if (o.material.map && !o.material.userData.shared) o.material.map.dispose()
+      o.material.dispose()
+    }
+  })
+}
+function paper(card) {
+  return ink(256, 356, (c, w, h) => {
+    c.fillStyle = card ? '#fff0ca' : '#12463e'
+    c.fillRect(0, 0, w, h)
+    c.strokeStyle = '#d9a45c'
+    c.lineWidth = 6
+    c.strokeRect(12, 12, w - 24, h - 24)
+    c.lineWidth = 2
+    c.strokeRect(22, 22, w - 44, h - 44)
+    c.fillStyle = card ? '#143932' : '#edc582'
+    c.textAlign = 'center'
+    c.font = 'bold 18px Arial'
+    c.fillText(card?.type.toUpperCase() || 'TACTICS', 128, 64)
+    c.font = 'bold 86px Georgia'
+    c.fillText(card?.symbol || '♞', 128, 180)
+    c.font = 'bold 28px Georgia'
+    ;(card?.name || 'Race Club').split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
+  })
+}
+export function makeTable(canvas, board, horses, cards, choose, settings) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'low-power',
+  })
+  const scene = new T.Scene(),
+    hero = new T.PerspectiveCamera(33, 1, 0.1, 80),
+    camera = new T.OrthographicCamera(-10, 10, 6, -6, 0.01, 90)
+  scene.background = new T.Color('#092920')
+  const sun = new T.DirectionalLight('#fff1ce', 2.25)
+  sun.position.set(-7, 12, 5)
+  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: 0.5, far: 37 })
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.normalBias = 0.014
+  sun.shadow.bias = -0.0003
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const rim = new T.DirectionalLight('#ffe2a4', 1.25)
+  rim.position.set(1, 4, -7)
+  scene.add(sun, rim, new T.HemisphereLight('#fffdf1', '#dfad85', 1.45))
+  const { stand, gantry, numbers } = course(scene, board)
+  const targets = [],
+    pieces = [],
+    counter = [],
+    dust = [],
+    spent = []
+  const backArt = paper(null)
+  const faces = new Map()
+  function artwork(card) {
+    if (!card) return backArt
+    if (!faces.has(card)) faces.set(card, paper(card))
+    return faces.get(card)
+  }
+  let state = null,
+    identity = '',
+    deck,
+    hand = [],
+    stock,
+    activeMove = '',
+    motion = 0,
+    dealt = 0,
+    celebrate = 0,
+    selected,
+    locked = false
+  const look = { x: 0, z: 0, yaw: 0, angle: 0.89, zoom: 1 }
+  const goal = { ...look }
+  let width,
+    height,
+    aspect = 1,
+    dirty = true,
+    low = false,
+    frames = 0,
+    slow = 0,
+    last = 0
+  const reset = () => {
+    if (state?.phase === 'HORSE_SELECTION' && state.own)
+      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 12.7 : 20.8) / 6.55 })
+    else
+      Object.assign(goal, {
+        x: 0,
+        z: 0,
+        yaw: aspect < 0.84 ? -Math.PI / 2 : 0,
+        angle: aspect < 0.84 ? 1.22 : 0.89,
+        zoom: 1,
+      })
+    dirty = true
+  }
+  function resize() {
+    const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    width = rect.width
+    height = rect.height
+    aspect = width / height
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low || settings.light ? 1 : 1.65))
+    renderer.setSize(width, height, false)
+    renderer.shadowMap.enabled = !(low || settings.light)
+    hero.aspect = aspect
+    hero.updateProjectionMatrix()
+    if (!locked && !(settings.follow && state?.runners.length)) {
+      reset()
+      Object.assign(look, goal)
+    }
+    dirty = true
+  }
+  new ResizeObserver(resize).observe(canvas)
+  resize()
+  const pawn = (h, i) => {
+    const m = miniature(scene, h, horses.indexOf(h), i + 1)
+    m.root.userData.hit = { i }
+    targets.push(m.root)
+    const ring = mesh(
+      m.root,
+      new T.RingGeometry(0.81, 0.87, 48),
+      new T.MeshBasicMaterial({ color: '#ffda6c', side: T.DoubleSide }),
+      0,
+      0.018,
+      0,
+    )
+    ring.rotation.x = -Math.PI / 2
+    ring.scale.y = 0.45
+    m.ring = ring
+    pieces.push(m)
+    return m
+  }
+  const intro = () => {
+    const riders = [
+      [0, 0.43, 4.94, 1.17],
+      [2, -1.42, 4.06, 1],
+      [6, 1.91, 4.12, 1.06],
+      [1, -2.83, 4.75, 0.93],
+      [9, 3.3, 4.6, 1.1],
+    ]
+    riders.forEach(([idx, x, z, s], i) => {
+      const m = pawn(horses[idx], i)
+      m.root.position.set(x, 0, z)
+      m.root.rotation.y = Math.PI + 0.078 * x
+      m.root.scale.setScalar(s)
+      m.run(2.17 + i * 1.37, 0.64)
+      m.ring.visible = false
+    })
+  }
+  function locate(runners, i) {
+    const r = runners[i],
+      same = runners.filter((a) => a.pos === r.pos)
+    const d = (same.indexOf(r) - (same.length - 1) / 2) * Math.min(0.52, 2.04 / same.length)
+    return { pos: r.pos, d }
+  }
+  function makeCard(parent, c, x, z, y) {
+    const o = group(parent, x, y, z)
+    const body = mesh(
+      o,
+      new T.BoxGeometry(0.76, 0.025, 1.057),
+      new T.MeshStandardMaterial({ color: '#f5dbab' }),
+    )
+    body.castShadow = true
+    panel(o, artwork(c), 0, 0.014, 0, 0.747, 1.04, true).material.userData.shared = true
+    const back = panel(o, backArt, 0, -0.014, 0, 0.747, 1.04)
+    back.material.userData.shared = true
+    back.rotation.x = Math.PI / 2
+    return o
+  }
+  function rebuild(g) {
+    targets.length = 0
+    while (pieces.length) dispose(pieces.pop().root)
+    if (deck) dispose(deck)
+    deck = group(scene)
+    hand = []
+    counter.length = spent.length = 0
+    if (!g || g.phase === 'LOBBY') return intro()
+    const draft = g.phase === 'HORSE_SELECTION'
+    const field = draft ? (g.own?.candidates || []).map((id) => ({ id })) : g.runners
+    field.forEach(({ id }, i) => {
+      const m = pawn(
+        horses.find((h) => h.id === id),
+        i,
+      )
+      m.root.scale.setScalar(draft ? 1.4 : 0.75)
+      if (draft) {
+        m.root.position.set(i ? 1.5 : -1.5, 0, 1.42)
+        m.root.rotation.y = i ? Math.PI - 0.24 : 0.24
+      } else {
+        m.from = m.to = locate(field, i)
+        const badge = ink(96, 96, (c) => {
+          c.beginPath()
+          c.arc(48, 48, 44, 0, tau)
+          c.fillStyle = horses.find((h) => h.id === id).color
+          c.fill()
+          c.lineWidth = 7
+          c.strokeStyle = i === g.me ? '#ffdd77' : '#fff6dc'
+          c.stroke()
+          c.fillStyle = '#102e27'
+          c.font = 'bold 70px Arial'
+          c.textAlign = 'center'
+          c.fillText(i + 1, 48, 73)
+        })
+        m.badge = panel(deck, badge, 0, 0, 0, 1, 1)
+        m.badge.renderOrder = 10
+        Object.assign(m.badge.material, { depthTest: false, depthWrite: false })
+        m.badge.userData.hit = { i }
+        targets.push(m.badge)
+      }
+    })
+    stock = group(deck, -3.12, 0.03, 1.07)
+    for (let i = 0; i < 24 - g.players.length * 3; i++) {
+      const o = makeCard(stock, null, 0, 0, i * 0.027)
+      o.rotation.y = Math.sin(i) * 0.045
+    }
+    stock.userData.hit = { pile: true }
+    targets.push(stock)
+    for (let j = 0; j < g.discard.length; j++) {
+      const o = makeCard(deck, cards[g.discard[j]], 3.12, 1.07, 0.04 + j * 0.027)
+      o.rotation.y = Math.sin(j) * 0.19
+      o.userData.hit = { discard: g.discard[j] }
+      targets.push(o)
+      spent.push(o)
+    }
+    if (!draft && g.own) {
+      for (const [i, id] of g.own.hand.entries()) {
+        const o = makeCard(deck, cards[id], 0, 1.116, 0.065)
+        o.userData.hit = { card: i }
+        targets.push(o)
+        hand.push(o)
+      }
+      for (let i = 0; i < 5; i++) {
+        const chip = mesh(
+          deck,
+          new T.CylinderGeometry(0.145, 0.145, 0.078, 24),
+          new T.MeshStandardMaterial({ color: '#ffbc48', metalness: 0.35 }),
+          -0.75 + 0.375 * i,
+          0.07,
+          1.956,
+        )
+        chip.userData.hit = { i: g.me }
+        targets.push(chip)
+        counter.push(chip)
+      }
+    }
+  }
+  function focus(i) {
+    const m = pieces[i]
+    if (!m) return
+    const pos = m.to ? point(board, m.to.pos, m.to.d) : [m.root.position.x, m.root.position.z]
+    Object.assign(goal, {
+      x: pos[0],
+      z: pos[1],
+      zoom: clamp(Math.min(20.7, 12.9 * aspect) / 3, 2.1, 6.2),
+      angle: 0.49,
+    })
+    dirty = true
+  }
+  function update(g, sel) {
+    const old = state
+    state = g
+    selected = sel
+    const draft = g?.phase === 'HORSE_SELECTION'
+    const id =
+      g && g.phase !== 'LOBBY'
+        ? [g.match, g.heat, draft, g.discard.length, g.own?.hand.join()].join('/')
+        : 'intro'
+    const key = g?.phase === 'ROUND_RESOLVE' ? [g.match, g.heat, g.round].join('/') : null
+    // When only bots remain, each reveal goes straight to the next reveal.
+    // A snapshot after a gap must snap to the saved positions instead.
+    const start =
+      key && key !== activeMove && old?.heat === g.heat && old.match === g.match &&
+      ((old.phase === 'ROUND_COMMIT' && old.round === g.round) ||
+        (old.phase === 'ROUND_RESOLVE' && old.round + 1 === g.round))
+    if (id !== identity) {
+      identity = id
+      rebuild(g)
+      if (draft || !old || !g || !old.runners.length || !g.runners.length) {
+        locked = false
+        reset()
+      }
+      if (!g || old?.code !== g.code) {
+        activeMove = ''
+        motion = dealt = celebrate = 0
+      }
+      if (g?.phase === 'FORECAST' && old?.phase === 'HORSE_SELECTION') dealt = performance.now()
+    }
+    if (g?.runners.length) {
+      if (start) {
+        activeMove = key
+        motion = performance.now()
+        if (g.finish.length > old.finish.length) celebrate = motion + 1100
+      }
+      pieces.forEach((m, i) => {
+        if (start) m.from = locate(old.runners, i)
+        m.to = locate(g.runners, i)
+        if (!start && (!key || key !== activeMove)) m.from = m.to
+      })
+      if (start && settings.follow && !locked) focus(g.me < 0 ? 0 : g.me)
+    }
+    dirty = true
+  }
+  const ray = new T.Raycaster()
+  function pick(x, y) {
+    const rect = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      new T.Vector2(((x - rect.left) / width) * 2 - 1, 1 - ((y - rect.top) / height) * 2),
+      camera,
+    )
+    for (const hit of ray.intersectObjects(targets, true)) {
+      let o = hit.object
+      if (!o.visible) continue
+      while (o && !o.userData.hit) o = o.parent
+      if (o) return o.userData.hit
+    }
+  }
+  const pointers = new Map()
+  let tap,
+    hold,
+    pair,
+    panScale = 1
+  function pinch() {
+    const [a, b] = [...pointers.values()]
+    return {
+      dist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)),
+      angle: Math.atan2(a.y - b.y, a.x - b.x),
+      y: (a.y + b.y) / 2,
+    }
+  }
+  canvas.onpointerdown = (e) => {
+    if (!state || state.phase === 'LOBBY') return
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    clearTimeout(hold)
+    if (pointers.size === 1) {
+      tap = { x: e.clientX, y: e.clientY, object: pick(e.clientX, e.clientY) }
+      hold = setTimeout(() => {
+        if (tap?.object) {
+          const item = tap.object
+          tap = null
+          choose(item, true)
+        }
+      }, 550)
+    } else {
+      tap = null
+      pair = pinch()
+    }
+  }
+  canvas.onpointermove = (e) => {
+    const p = pointers.get(e.pointerId)
+    if (!p) return
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y
+    if (tap && Math.hypot(tap.x - e.clientX, tap.y - e.clientY) < 8) return
+    clearTimeout(hold)
+    p.x = e.clientX
+    p.y = e.clientY
+    if (tap?.object?.card != null) return
+    tap = null
+    locked = true
+    dirty = true
+    if (pointers.size > 1) {
+      const next = pinch()
+      goal.zoom = clamp((goal.zoom * next.dist) / pair.dist, 0.75, 9)
+      goal.yaw += Math.atan2(Math.sin(next.angle - pair.angle), Math.cos(next.angle - pair.angle))
+      goal.angle = clamp(goal.angle + (next.y - pair.y) * 0.005, 0.22, 1.57)
+      pair = next
+    } else if (e.buttons === 2 || e.shiftKey) {
+      goal.yaw -= dx * 0.008
+      goal.angle = clamp(goal.angle + dy * 0.006, 0.22, 1.57)
+    } else {
+      const c = Math.cos(goal.yaw),
+        s = Math.sin(goal.yaw)
+      goal.x = clamp(goal.x - (dx * c + dy * s) * panScale, -10, 10)
+      goal.z = clamp(goal.z - (dy * c - dx * s) * panScale, -7, 7)
+    }
+  }
+  canvas.oncontextmenu = (e) => e.preventDefault()
+  canvas.onpointerup = (e) => {
+    clearTimeout(hold)
+    if (tap?.object) {
+      const target = pick(e.clientX, e.clientY)
+      if (tap.object.card != null && target?.i != null) choose({ ...tap.object, drop: target.i })
+      else if (Math.hypot(tap.x - e.clientX, tap.y - e.clientY) < 9) choose(tap.object)
+    }
+    pointers.delete(e.pointerId)
+    tap = null
+  }
+  canvas.onpointercancel = (e) => {
+    clearTimeout(hold)
+    tap = null
+    pointers.delete(e.pointerId)
+  }
+  canvas.onwheel = (e) => {
+    e.preventDefault()
+    locked = true
+    dirty = true
+    goal.zoom = clamp(goal.zoom * Math.exp(-e.deltaY * 0.0013), 0.75, 9)
+  }
+  function view(action) {
+    locked = true
+    dirty = true
+    if (action === 'top' || action === 'reset') {
+      reset()
+      goal.angle = action === 'top' ? 1.57 : goal.angle
+      locked = action === 'top'
+    }
+    if (action === 'angle') goal.angle = goal.angle < 0.62 ? 0.92 : 0.41
+    if (action === 'orbit') goal.yaw += Math.PI / 4
+    if (action === 'in' || action === 'out')
+      goal.zoom = clamp(goal.zoom * (action === 'in' ? 1.33 : 0.75), 0.75, 9)
+    if (action === 'follow') {
+      locked = false
+      focus(state.me < 0 ? 0 : state.me)
+    }
+    if (action === 'quality') resize()
+    if (typeof action === 'number') focus(action)
+  }
+  for (let j = 0; j < 55; j++) {
+    const o = mesh(
+      scene,
+      new T.BoxGeometry(0.058, 0.026, 0.082),
+      new T.MeshBasicMaterial({ color: ['#ffd059', '#e86535', '#90c2ff'][j % 3] }),
+    )
+    o.visible = false
+    dust.push(o)
+  }
+  function draw(now) {
+    const dt = now - last
+    last = now
+    if (!width || !height || canvas.hidden || document.hidden || !dirty) return
+    const reduced = settings.reduced,
+      intro = !state || state.phase === 'LOBBY'
+    dirty = false
+    if (intro) {
+      gantry.visible = true
+      stand.scale.setScalar(1)
+      const portrait = aspect < 0.94
+      hero.position.set(portrait ? 2.05 : 2.57, portrait ? 2.6 : 2.06, portrait ? 11.95 : 10.35)
+      hero.lookAt(portrait ? 0.24 : -0.94, portrait ? 0.39 : 0.82, 4.65)
+      renderer.render(scene, hero)
+      return
+    }
+    for (const k in goal) {
+      const diff = goal[k] - look[k]
+      look[k] += Math.abs(diff) < 0.001 || reduced ? diff : diff * 0.21
+      if (Math.abs(diff) > 0.001) dirty = true
+    }
+    const { x, z, yaw, angle, zoom } = look
+    gantry.visible = angle < 1.14 && Math.abs(Math.cos(yaw)) > 0.38
+    const racing = state.runners.length > 0
+    stand.scale.setScalar(racing ? 0.71 : 1)
+    stand.scale.y *= racing ? clamp(Math.tan(angle) * 0.62, 0.18, 1) : 1
+    numbers.forEach((n) => (n.rotation.z = yaw))
+    const wide = aspect >= 0.84
+    const h =
+      Math.max((wide ? 12 : 20.8) * Math.sin(angle) + 2.4 * Math.cos(angle), (wide ? 20.8 : 12.7) / aspect) /
+      zoom
+    panScale = h / height
+    Object.assign(camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 })
+    camera.updateProjectionMatrix()
+    camera.position.set(
+      x + 30 * Math.sin(yaw) * Math.cos(angle),
+      30 * Math.sin(angle),
+      z + 30 * Math.cos(yaw) * Math.cos(angle),
+    )
+    camera.lookAt(x, 0.28, z)
+    const u = !motion || reduced ? 1 : clamp((now - motion) / 1450, 0, 1),
+      f = u * u * (3 - 2 * u)
+    if (u < 1) dirty = true
+    pieces.forEach((m, i) => {
+      m.ring.visible = selected?.runner === i || selected?.legal?.includes(i)
+      m.ring.material.color.set(selected?.runner === i ? '#ffc638' : '#ccffd3')
+      m.root.position.y = selected?.runner === i ? 0.13 : 0.024
+      if (m.to) {
+        const pos = m.from.pos + (m.to.pos - m.from.pos) * f
+        const lateral = m.from.d + (m.to.d - m.from.d) * f
+        const [x, z, a] = point(board, pos, lateral)
+        Object.assign(m.root.position, { x, z })
+        m.root.rotation.y = a
+        m.run(u * 24 + i, m.to.pos !== m.from.pos ? Math.sin(Math.PI * u) : 0)
+        const badge = m.badge
+        badge.visible = zoom < 2.4
+        const size = clamp(width * 0.046, 18, 24) * panScale
+        badge.scale.setScalar(size)
+        badge.quaternion.copy(camera.quaternion)
+        // Spread co-located number tabs across the screen even when the
+        // camera looks straight down the line of runners.
+        const same = pieces.filter((p) => p.to.pos === m.to.pos)
+        const shift = (same.indexOf(m) - (same.length - 1) / 2) * size * 1.03
+        const base = point(board, pos, 0)
+        badge.position.set(shift, 1.22 * size, 0).applyQuaternion(camera.quaternion)
+        badge.position.add(new T.Vector3(base[0], 0.75, base[1]))
+      }
+    })
+    hand.forEach((o, i) => {
+      const t = reduced || !dealt ? 1 : clamp((now - dealt - 125 * i) / 510, 0, 1)
+      if (t < 1) dirty = true
+      o.position.set(
+        -3.12 * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
+        0.061 + (selected?.card === i ? 0.21 : 0) + Math.sin(t * Math.PI) * 0.85,
+        1.11,
+      )
+      o.rotation.z = (1 - t) * Math.PI
+      o.rotation.y = (i - 1) * -0.07
+    })
+    if (stock) {
+      const shuffle = dealt && !reduced && now - dealt < 600
+      stock.children.forEach((c, i) => {
+        c.position.x = shuffle ? Math.sin((now - dealt) / 60 + i * 0.32) * 0.23 : 0
+        c.rotation.y = shuffle ? Math.sin((now - dealt) / 45 + i) * 0.16 : Math.sin(i) * 0.045
+      })
+    }
+    spent.forEach((o, i) => {
+      const latest = state.last.filter((m) => m.tacticId)
+      const play = latest[i - spent.length + latest.length]
+      const t = play && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
+      o.position.x = 3.12 * t + (play?.i === state.me ? 0 : -3.12) * (1 - t)
+      o.position.y = 0.04 + i * 0.027 + Math.sin(t * Math.PI) * 1.4
+      o.rotation.z = (1 - t) * Math.PI
+    })
+    counter.forEach((o, i) => {
+      const r = state.runners[state.me]
+      o.material.color.set(i < r.stamina ? '#ffbf47' : '#314233')
+      o.position.y = 0.07 + Math.sin(u * Math.PI) * 0.13
+    })
+    dust.forEach((o, j) => {
+      const a = (now - celebrate) / 1350
+      if (celebrate && !reduced && a >= 0 && a < 1) {
+        o.visible = true
+        dirty = true
+        o.material.color.set(['#ffcd5c', '#ef7942', '#8ce4ff'][j % 3])
+        o.position.set(
+          8 + Math.sin(j * 23) * a * 2,
+          Math.sin(a * Math.PI) * (1 + (j % 5) * 0.62),
+          Math.cos(j * 19) * a * 2,
+        )
+        o.rotation.set(8 * a, j, 12 * a)
+      } else {
+        const m = pieces[j % pieces.length]
+        o.visible = !!m?.to && u > 0 && u < 1 && m.to.pos !== m.from.pos
+        if (o.visible) {
+          const k = (u * 6 + j * 0.137) % 1
+          o.material.color.set('#d9bd7d')
+          o.position
+            .set(-0.33 - k * 0.45, 0.045 + Math.sin(k * Math.PI) * 0.1, Math.sin(j) * 0.116)
+            .applyQuaternion(m.root.quaternion)
+            .add(m.root.position)
+        }
+      }
+    })
+    renderer.render(scene, camera)
+    if (!low && u < 1) {
+      frames++
+      if (dt > 36) slow++
+      if (frames >= 18 && slow / frames > 0.48) {
+        low = true
+        resize()
+      }
+    }
+  }
+  renderer.setAnimationLoop(draw)
+  update(null)
+  return { update, view }
+}

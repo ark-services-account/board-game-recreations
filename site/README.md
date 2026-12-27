@@ -4,6 +4,7 @@ Run from the repository root with Node 24.15+.
 
 ```sh
 npm ci --prefix games/risk
+npm ci --prefix site
 node --test site/*.test.mjs games/risk/*.test.mjs
 node site/server.mjs
 ```
@@ -17,6 +18,10 @@ The Docker image starts a second listener on `ARK_REPORT_PORT=8081` for match re
 Sign in before joining a game. Accounts use local usernames and passwords with 30-day sessions. Friend requests require acceptance. Invitations expire after 30 minutes. Players can return to a recorded seat while the original game room exists. Hotel Tycoon uses in-memory rooms and disconnect timers. Flutter retains its own room expiry policy. Risk persists campaigns across restarts, and the same browser can attach a guest seat to a signed-in account. Older matches from before account integration cannot be attributed retrospectively.
 
 See [Risk setup](../games/risk/README.md) for the required external assets.
+
+## Really Nasty Horse Racing Game
+
+Open [the race guide](racing/README.md) for `/racing/`. The room socket at `/racing/ws` needs WebSocket upgrades. The race uses the existing account database, shared avatars and match history. No separate edition mount is needed.
 
 ## 20 Categories
 

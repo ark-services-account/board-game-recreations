@@ -1,0 +1,67 @@
+{
+  "phases": [
+    "LOBBY",
+    "HORSE_SELECTION",
+    "FORECAST",
+    "ROUND_COMMIT",
+    "ROUND_RESOLVE",
+    "HEAT_SETTLEMENT",
+    "MATCH_END"
+  ],
+  "client_messages": [
+    "join_room",
+    "resume_seat",
+    "ready",
+    "start_match",
+    "select_horse",
+    "commit_forecast",
+    "commit_round",
+    "request_snapshot"
+  ],
+  "public_state": [
+    "roomId",
+    "phase",
+    "revision",
+    "heat",
+    "round",
+    "deadlineUtc",
+    "players",
+    "runnerPositions",
+    "runnerStamina",
+    "finishOrder",
+    "publicScores",
+    "revealedChoicesAfterLock"
+  ],
+  "private_state": [
+    "seatId",
+    "horseCandidates",
+    "hand",
+    "forecast",
+    "ownCommittedChoice",
+    "reconnectToken"
+  ],
+  "round_commit_example": {
+    "type": "commit_round",
+    "expectedRevision": 42,
+    "idempotencyKey": "client-generated-uuid",
+    "pace": "surge",
+    "tacticId": "tactic_04",
+    "targetRunnerId": "runner_2"
+  },
+  "validation": [
+    "authenticated seat",
+    "phase and revision",
+    "uncommitted round",
+    "pace eligibility",
+    "card owned",
+    "valid target",
+    "deadline"
+  ],
+  "persistence": [
+    "append-only match events",
+    "seed and RNG state",
+    "public and per-seat snapshots",
+    "revision",
+    "deadline"
+  ]
+}

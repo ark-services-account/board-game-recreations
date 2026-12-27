@@ -1,3 +1,4 @@
+import { connectRaces } from './racing/rooms.mjs'
 import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
 import { board, lifeRequest } from './life/api.mjs'
 import { quiz } from './quiz.mjs'
@@ -38,6 +39,7 @@ const assets = new Map(
     'icon-512.png',
     'touch.png',
     'risk.svg',
+    'racing/app.webmanifest', 'racing/icon-192.png', 'racing/icon-512.png',
     'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.jpg',
     'life/table.js', 'life/countryside.jpg', 'life/pieces.js', 'life/motion.mjs', 'life/countryside.js', 'life/landmarks.js', 'life/treasury.js',
     'quiz.html',
@@ -59,6 +61,18 @@ for (const file of ['build/three.module.js','build/three.core.js','examples/jsm/
   assets.set('/life/three/'+file,readFileSync(new URL('../games/risk/node_modules/three/'+file,import.meta.url)))
 }
 
+const raceAssets='/racing/assets/'+encodeURIComponent(process.env.BUILD_SHA||'local')+'/'
+for(const [family,face] of [['dm-serif-display','400-italic'],['barlow-condensed','700-normal']]){
+  const name=family+'-latin-'+face+'.woff2'
+  assets.set(raceAssets+name,readFileSync(new URL('./node_modules/@fontsource/'+family+'/files/'+name,import.meta.url)))
+  assets.set(raceAssets+family+'-license.txt',readFileSync(new URL('./node_modules/@fontsource/'+family+'/LICENSE',import.meta.url)))
+}
+for(const file of ['index.html','play.js','table.js','models.js','style.css','cover.jpg','horses.json','board.json','tactics.json','config.json']){
+  const bytes=readFileSync(new URL('./racing/'+file,import.meta.url))
+  if(file==='index.html') assets.set('/racing/index.html',Buffer.from(bytes.toString().replaceAll('/racing/assets/',raceAssets)))
+  else assets.set(raceAssets+file,bytes)
+}
+assets.set('/index.html',Buffer.from(assets.get('/index.html').toString().replaceAll('/racing/assets/',raceAssets)))
 // The CDN gives scripts and images a four-hour browser TTL. Keep relative
 // module imports in the same release directory as the entry point.
 const lifeAssets = '/life/assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
@@ -87,6 +101,10 @@ export const site = createServer(async (req, res) => {
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
     if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024)))
     const user = identify(req)
+    if (path === '/racing/healthz') {
+      db.prepare('SELECT code FROM races LIMIT 1').get()
+      return json(res,200,{ok:true,version:process.env.BUILD_SHA||'local'})
+    }
     if (path === '/life/healthz') return json(res,board ? 200 : 503,{ok:!!board,edition:board?.version,spaces:board?.nodes.length,version:process.env.BUILD_SHA||'local'})
     if (path === '/life/board') return json(res,board ? 200 : 503,board || {error:'Edition unavailable.'})
     if (path === '/api/life') return json(res,200,await lifeRequest(req,user))
@@ -99,6 +117,7 @@ export const site = createServer(async (req, res) => {
     if (await risk(req, res, user?.name || null)) return
     const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
       : path === '/life' || path === '/life/' ? '/life/index.html'
+      : path === '/racing' || path === '/racing/' ? '/racing/index.html'
       : path === '/categories' || path === '/categories/' ? '/categories/index.html'
       : path === '/categories/admin' ? '/categories/admin.html' : path
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
@@ -114,6 +133,8 @@ export const site = createServer(async (req, res) => {
     json(res, error.status || 500, { error: error.status ? error.message : 'Game Room is unavailable.' })
   }
 })
+
+connectRaces(site)
 
 // This listener is for game containers on a private network only. Never proxy this port.
 export const reports = createServer(async (req, res) => {

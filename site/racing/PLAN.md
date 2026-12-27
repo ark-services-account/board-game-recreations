@@ -1,0 +1,27 @@
+# Really Nasty Horse Racing Game
+
+## Inventory and development plan
+
+Reviewed all 21 entries. The historical note identifies no verified edition. Its linked sources are background only. The rulebook, design direction, scenarios, handoff and checklist describe a new family race. Both board views, the silk chart, two tactic sheets, desktop and phone layouts, lifecycle and networking diagram guide the implementation. The five JSON files specify the data and protocol. Use the requested title and original art throughout.
+
+| Component | Quantity and role |
+| --- | --- |
+| Raised turf oval | One clockwise lap. Radii 8 and 4.5, width 2.2. Numbered sectors 0–17 in three groups of six. Sector 18 shares the start. Rails, finish banner, stand and ornamental grounds. Lateral space has no effect on play. |
+| Stable | 12 named horses with silk colours and opening, middle or closing affinity. Two private candidates per human. Four to six numbered horse and jockey pieces in play. |
+| Tactics | Two copies of each of 12 effects. Seven self, two rival, three forecast. Three private cards per human per heat, stock and discards. |
+| Player station | Two to six seats, avatar, secret forecast, three pace choices, five stamina counters, score and readiness. Bots only fill to four runners and never earn points. |
+| Match | Two or four heats. Simultaneous choices with a 35-second clock, locked reveal, standings, results ledger and rematch. No currency, spinner, dice, manual horse placement or lane choice. |
+
+1. Load v1 data and test the seeded reducer from lobby through final ties. Test caps, sequencing, early finish, missed choices, card stacking and expiry. Simulate complete matches.
+2. Reuse Game Room accounts, invitations, Node and SQLite. Add WebSockets, durable snapshots and a private event log. Validate seat, deadline, revision and idempotency on the server. Project only public facts plus the authenticated player's data.
+3. Build the table and articulated miniatures from geometry, with touch camera, object selection and visual movement after lock. Add a lightweight accessible track.
+4. Connect the responsive hand, private choices, timer, results, help, preferences, original effects and room recovery.
+5. Exercise multiple browsers and sizes, compare a four-player match with replay, test reconnection and the existing site. Document running and backing up the shared container.
+
+## Gaps and decisions
+
+- The race rules specify a deadline only for pace. Horse choice and forecasts wait for explicit input. Heat advancement belongs to the host. Allow voluntary host handover and a connected player to claim an absent host after a grace period. Never silently choose a horse or forecast.
+- The rulebook spends conditional cards even on a miss. Warn before lock, reject illegal targets and apply Traffic only against Surge. Steady Hands reduces Surge cost to one, with the original entry requirement.
+- Solo practice is separate from the two-human minimum for private matches. It uses three non-scoring fillers. No change to competitive scores.
+- Keep the existing one-process SQLite deployment. Save server-side events for deterministic replay. Use a decision revision shared by simultaneous submitters alongside an increasing snapshot revision.
+- The wireframes and commercial history are not production artwork. The user-specified title supersedes the draft name.

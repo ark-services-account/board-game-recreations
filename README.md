@@ -8,6 +8,7 @@ Board games, trivia and word games for phones. You open a link, share a room cod
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
 | The Game of Life | 2 to 6 | A 3D road trip with a separate UK edition pack, solo bots and private rooms at `/life/`. | [Life](site/life/README.md) |
+| Really Nasty Horse Racing Game | 2 to 6 | Secret forecasts and tactical cards on a 3D racecourse. Includes solo practice at `/racing/`. | [Race guide](site/racing/README.md) |
 | Quiz Master | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quiz Master](site/quiz.html) |
 | 20 Categories (Town, Country) | 1–12 | Find words for a shared letter in private rooms or solo practice. Open `/categories/`. | [20 Categories](site/categories/README.md) |
 
@@ -23,7 +24,7 @@ The Game Room server serves the landing page, accounts, Quiz Master, 20 Categori
 
 ## Run Game Room and Risk
 
-Use Node 24.15 or later. From the repository root run `npm ci --prefix games/risk`, then `node site/server.mjs`. Visit `http://localhost:8080/`. See [Game Room setup](site/README.md) for the private network, persistent storage and edition mount.
+Use Node 24.15 or later. From the repository root run `npm ci --prefix games/risk`, `npm ci --prefix site`, then `node site/server.mjs`. Visit `http://localhost:8080/`. See [Game Room setup](site/README.md) for the private network, persistent storage and edition mount.
 
 ## Run the other games
 
