@@ -58,6 +58,16 @@ for (const file of ['build/three.module.js','build/three.core.js','examples/jsm/
   assets.set('/life/three/'+file,readFileSync(new URL('../games/risk/node_modules/three/'+file,import.meta.url)))
 }
 
+// The CDN gives scripts and images a four-hour browser TTL. Keep relative
+// module imports in the same release directory as the entry point.
+const lifeAssets = '/life/assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
+for (const page of ['/index.html', '/life/index.html']) {
+  assets.set(page, Buffer.from(assets.get(page).toString().replaceAll('/life/assets/', lifeAssets)))
+}
+for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js', 'table.js', 'countryside.jpg']) {
+  assets.set(lifeAssets + file, assets.get('/life/' + file))
+}
+
 function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(data))

@@ -236,7 +236,7 @@ export function tabletop(scene, board, random, refresh, low) {
     sheet.needsUpdate = true
     refresh()
   }
-  art.src = '/life/countryside.jpg'
+  art.src = new URL('./countryside.jpg', import.meta.url).href
   const geo = new T.PlaneGeometry(width, height, width * 11, height * 11).rotateX(-Math.PI / 2)
   const xyz = geo.attributes.position
   for (let i = 0; i < xyz.count; i++) xyz.setY(i, elevation(xyz.getX(i), xyz.getZ(i) + mid, raised))

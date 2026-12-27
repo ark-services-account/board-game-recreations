@@ -144,6 +144,22 @@ test('server-only results, ties, rematches, winner identity, expiry and replay',
   assert.ok(data.games.some((g) => g.winner === 'Alex, Alex'))
 })
 
+test('Life cover, style, modules and artwork share a release-specific cache key', async () => {
+  const base = address(site)
+  const path = '/life/assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
+  const home = await (await fetch(base + '/')).text()
+  const game = await (await fetch(base + '/life/')).text()
+  assert.ok(home.includes('src="' + path + 'cover.jpg"'))
+  assert.ok(game.includes('href="' + path + 'style.css"'))
+  assert.ok(game.includes('src="' + path + 'play.js"'))
+  for (const name of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'table.js', 'pieces.js', 'countryside.jpg']) {
+    const response = await fetch(base + path + name)
+    assert.equal(response.status, 200, name)
+    assert.equal((await response.arrayBuffer()).byteLength > 0, true, name)
+  }
+  assert.equal((await fetch(base + path + 'board')).status, 404)
+})
+
 test('Game Room offers six games and a standalone app with working icons', async () => {
   const base = address(site)
   const html = await (await fetch(base)).text()
