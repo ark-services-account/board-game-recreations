@@ -15,7 +15,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
-  --ink: #103637;
+  --ink: #152d51;
   --paper: #fff8df;
   --gold: #ffc451;
   --edge: clamp(14px, 2.4vw, 38px);
@@ -32,7 +32,7 @@ body {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
-  background: radial-gradient(ellipse at 68% 36%, #287365, #0b4443 52%, #06292e 95%);
+  background: radial-gradient(ellipse at 68% 36%, #52799b, #1e416a 52%, #0d213d 95%);
 }
 body:before {
   content: '';
@@ -64,7 +64,7 @@ a {
   font-weight: 900;
 }
 button {
-  background: #1a4c49;
+  background: #224676;
   color: #fffae7;
   border-radius: 13px;
   padding: 9px 16px;
@@ -150,7 +150,7 @@ header > * {
   min-width: 44px;
   padding: 0;
   border-radius: 50%;
-  background: #0a3437ce;
+  background: #11294bce;
   border: 1px solid #fff5ce42;
 }
 .plain,
@@ -176,9 +176,9 @@ header > * {
     inset 0 1px #fff3b2;
 }
 .glass {
-  background: #124340d9;
+  background: #183763d9;
   border: 1px solid #fffae355;
-  box-shadow: 0 3px #052b2e88;
+  box-shadow: 0 3px #10274888;
 }
 #table,
 #table canvas,
@@ -232,7 +232,7 @@ header > * {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #05292ee0, #092d30b0 28%, transparent 53%);
+  background: linear-gradient(90deg, #0d2039e0, #172b45b0 28%, transparent 53%);
 }
 .hero {
   left: 6vw;
@@ -275,17 +275,48 @@ h1 {
   font-size: min(6.95vw, 11.5vh, 98px);
   line-height: 0.91;
   letter-spacing: 0.003em;
-  text-shadow: 0 4px #041d27;
+  color: #17458b;
+  -webkit-text-stroke: 0.063em #fff6dc;
+  paint-order: stroke fill;
+  text-shadow:
+    0 0.045em #0a1c40,
+    0 0.075em #fff6dc,
+    0 0.11em 0.05em #0b1a37;
+  transform: rotate(-3deg);
+  margin: 0 0 4px;
 }
 h1 span {
   display: block;
-  color: var(--gold);
-  font-size: 1.55em;
-  letter-spacing: 0.005em;
-  line-height: 0.87;
+  font-size: 1.47em;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  color: #fff3cf;
+  -webkit-text-stroke: 0.075em #0a1832;
   text-shadow:
-    0 4px #b47120,
-    0 8px #03262b;
+    0 0.045em #0a1832,
+    0 0.07em 0.03em #08152c;
+}
+.strap {
+  display: inline-block;
+  position: relative;
+  transform: rotate(-3deg);
+  padding: 2px 20px;
+  background: #bd2924;
+  font-size: clamp(14px, 1.5vw, 20px);
+  font-weight: 1000;
+  box-shadow: 0 3px 0 #710f1a;
+  border: 1px solid #ffe8b9;
+  border-radius: 4px;
+}
+.welcome:after {
+  box-shadow:
+    inset 0 0 0 6px #c82825,
+    inset 0 0 0 8px #ffedcd;
+}
+@media (max-height: 500px) {
+  .strap {
+    display: none;
+  }
 }
 .facts {
   justify-content: center;
@@ -510,7 +541,7 @@ label input {
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
-  background: #05282c;
+  background: #10264b;
   border: 1px solid #ffd4817a;
   border-radius: 15px;
   padding: 11px 16px;
@@ -534,7 +565,7 @@ dialog .error {
 }
 .playing header button,
 #camera .tool {
-  background: #0b3537f2;
+  background: #102847f2;
   box-shadow: 0 3px 10px #061c2233;
   border: 1px solid #fef4cc30;
 }
@@ -560,7 +591,7 @@ dialog .error {
   max-width: min(94vw, 1250px);
   min-width: min(94vw, 420px);
   padding: 10px 14px;
-  background: #082e31f5;
+  background: #0e2647f5;
   border: 1px solid #e6ecd845;
   box-shadow: 0 7px 24px #031e2359;
 }
@@ -771,7 +802,7 @@ dialog .error {
   }
   .welcome:after,
   .waiting:after {
-    background: linear-gradient(#062a2d9e, transparent 33%, transparent 62%, #052b2eb5 90%);
+    background: linear-gradient(#1331509e, transparent 33%, transparent 62%, #102748b5 90%);
   }
   .flat:not(.playing) #flat {
     transform: rotate(-10deg) scale(0.95);
@@ -998,7 +1029,7 @@ dialog .error {
   outline: 2px solid #996228;
 }
 #tags .here {
-  background: #0e4e49;
+  background: #12305e;
   color: #fffce5;
 }
 #tags .target {
@@ -1133,7 +1164,7 @@ dialog .error {
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: #072e32f7;
+  background: #102444f7;
   border-radius: inherit;
   display: grid;
   place-items: center;
@@ -1158,7 +1189,7 @@ dialog .error {
 }
 .routes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 6px;
 }
 .routes button {
@@ -1229,5 +1260,45 @@ dialog[data-kind='card'] .fare {
 @media (orientation: portrait) {
   .journey {
     padding: 6px;
+  }
+}
+
+.routes button {
+  display: flex;
+  flex-direction: column;
+  white-space: normal;
+  gap: 4px;
+  padding: 10px;
+}
+.routes small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.street button {
+  padding-inline: 10px;
+}
+#flat [data-ui] {
+  cursor: pointer;
+  pointer-events: all;
+}
+@media (max-width: 365px), (orientation: landscape) and (max-height: 590px) {
+  .street button {
+    font-size: 14px;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}
+
+.routes button.secondary {
+  background: #e6edf5;
+  border: 1px solid #9bacbe;
+  color: var(--ink);
+}
+.routes button.gold {
+  color: #152d51;
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .hero .strap {
+    display: none;
   }
 }

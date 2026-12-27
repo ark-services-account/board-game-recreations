@@ -22,3 +22,7 @@ All peers used local networking. One restart check retained an in-memory databas
 - Tested 35 additional seeded two-to-six-seat matches, every road in both directions, bridge and stop costs, all six faces, illegal waypoints, deliveries, resumed positions and duplicate rolls. Socket runs cover two, four and six remote seats. The four-action tests still cover earlier rooms.
 - Chromium used touch input on the die mesh after a route drag. WebKit and Firefox played on the accessible map. A separate animated Chromium run used the phone layout with the 3D die. Browser emulation does not establish physical phone performance.
 - One six-sided die and automatic pickup and delivery are design choices for this original street variant. The reference rulebook contains no roll rules. Human play balance, particularly long trips in eight rounds, remains unmeasured.
+
+## Roll-first revision
+
+Verify every starting square and face, mandatory arrival stops, no movement during a roll, duplicate roll and drive rejection, pause and reconnect with the same roll, previews on phones, and completion by two to six players. The street game uses the same movement cost on all squares. Original action-point tests still cover older saved rooms.

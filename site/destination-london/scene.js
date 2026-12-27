@@ -1,17 +1,17 @@
 import * as T from 'three'
 import { city, taxi, dieModel, mesh, print, lettering } from './models.js'
-import { pos, nodes, data, jobs, label, colours } from './common.js'
+import { cityText, pos, nodes, data, jobs, label, colours } from './common.js'
 const v = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
 const gold = '#ffc552',
   cream = '#fff2cb',
-  dark = '#123e40'
+  dark = '#142d59'
 const block = new T.BoxGeometry(),
   disc = new T.CylinderGeometry(0.5, 0.5, 1, 32)
 const ring = new T.RingGeometry(0.56, 0.647, 48)
 const circle = new T.CircleGeometry(1, 36)
 const basic = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
-function card(id) {
+function card(id, street) {
   const j = jobs[id],
     event = data.conditions.find((c) => c.id === id)
   const group = new T.Group()
@@ -50,7 +50,7 @@ function card(id) {
           lettering(ctx, '+' + j.credits + ' cr', w / 2, 1.398, 0.187, '#b9442c')
         } else {
           lettering(ctx, event.name, w / 2, 0.65, 0.169, dark, 1.05)
-          const words = event.text.split(' ')
+          const words = cityText(event, street).split(' ')
           for (let i = 0; i < words.length; i += 2)
             lettering(ctx, words.slice(i, i + 2).join(' '), w / 2, 0.89 + (0.151 * i) / 2, 0.115, dark, 1.03)
         }
@@ -115,7 +115,7 @@ export function build(table, onAction, artwork = false) {
     die.rotation.set(rx + Math.PI * 4 * f * f, 0.23 + Math.PI * 2 * f, rz + Math.PI * 3 * f * f, 'YXZ')
     die.scale.setScalar(1.59 + bounce * 0.65)
   }
-  let trip
+  let trip, rolling, preview
   const tiles = Object.entries(data.squares).map(
     ([
       id,
@@ -130,7 +130,13 @@ export function build(table, onAction, artwork = false) {
     },
   )
   function showRoute(route = []) {
-    tiles.forEach(({ id, tile }) => (tile.visible = route.includes(id)))
+    const ends = new Set(!trip && !g?.paused && g?.me === g?.actor ? g?.plans?.map((o) => o.to) : [])
+    tiles.forEach(({ id, tile }) => {
+      const chosen = route.includes(id)
+      tile.visible = chosen || ends.has(id)
+      tile.material.color.set(chosen ? '#ff8c00' : '#3eface')
+      tile.scale.setScalar(ends.has(id) ? 1.28 : 1)
+    })
     invalidate()
   }
   function travel(ride) {
@@ -156,18 +162,18 @@ export function build(table, onAction, artwork = false) {
   function animateTrip(now) {
     const { ride, car, start, path } = trip
     const elapsed = now - start
-    poseDie(ride.die, clamp(elapsed / 980, 0, 1))
-    let t = Math.max(0, elapsed - 1160)
+    poseDie(ride.die)
+    let t = Math.max(0, elapsed)
     if (ride.pickup != null) t -= clamp(t - ride.pickup * 500, 0, 650)
     const k = Math.min(Math.floor(t / 500), path.length - 2)
     if (!manual && !settings.follow) {
-      const enter = clamp((elapsed - 725) / 660, 0, 1)
+      const enter = clamp(elapsed / 660, 0, 1)
       const mix = enter * enter * (3 - 2 * enter)
       goal.zoom = T.MathUtils.lerp(trip.before.zoom, 1.73, mix)
       goal.x = T.MathUtils.lerp(trip.before.x, car.position.x, mix)
       goal.z = T.MathUtils.lerp(trip.before.z, car.position.z, mix)
     }
-    if (k >= 0 && elapsed > 1050) {
+    if (k >= 0) {
       const a = path[k],
         b = path[k + 1],
         frac = clamp(t / 500 - k, 0, 1)
@@ -219,7 +225,7 @@ export function build(table, onAction, artwork = false) {
   const cards = new Map()
   function getCard(id) {
     if (!cards.has(id)) {
-      const obj = card(id)
+      const obj = card(id, g?.street)
       surface.add(obj)
       cards.set(id, obj)
     }
@@ -307,8 +313,8 @@ export function build(table, onAction, artwork = false) {
       if (portrait) {
         const top = document.querySelector('.facts')?.getBoundingClientRect().bottom || h * 0.3
         const end = document.querySelector('.hero .stack')?.getBoundingClientRect().top || h * 0.77
-        frame = { x: w * 0.5, y: (top + end) / 2, w: w * 1.2, h: Math.max(h * 0.34, (end - top) * 1.18) }
-      } else frame = { x: w * 0.744, y: h * 0.524, w: w * 0.755, h: h * 0.98 }
+        frame = { x: w * 0.5, y: (top + end) / 2, w: w * 0.91, h: (end - top) * 0.99 }
+      } else frame = { x: w * 0.69, y: h * 0.524, w: w * 0.555, h: h * 0.98 }
     } else {
       const top = portrait ? 119 : compact ? 52 : 68
       const right = compact ? 273 : portrait ? 0 : 61
@@ -377,16 +383,16 @@ export function build(table, onAction, artwork = false) {
       ? g.players
       : colours.map((_, i) => ({
           colour: i,
-          node: ['westminster', 'victoria', 'bank', 'tower', 'waterloo', 'nottinghill'][i],
+          node: ['waterloo', 'southbank', 'bank', 'tower', 'westminster', 'nottinghill'][i],
         }))
     const current = players[g?.actor]
     const j = jobs[current?.job]
-    const target = j?.[current?.onboard ? 'dropoff' : 'pickup']
+    const target = j?.[current?.onboard || (g?.street && current?.node === j?.pickup) ? 'dropoff' : 'pickup']
     const legal = g?.options.filter((o) => o.to) || []
     die.visible = !playing || !!g.street
     if (!trip) {
-      poseDie(g?.ride?.die || 5)
-      showRoute(g?.street ? g.plans?.[0]?.via : legal.flatMap((o) => routeIds(current.node, o.to)))
+      poseDie(g?.roll?.die || g?.ride?.die || 5)
+      showRoute(g?.street ? preview : legal.flatMap((o) => routeIds(current.node, o.to)))
     }
     projected.clear()
     for (const [i, s] of stops.entries()) {
@@ -412,10 +418,14 @@ export function build(table, onAction, artwork = false) {
       const dx = many ? ((slot % 2) - 0.5) * 0.75 : 0
       const dz = many ? (Math.floor(slot / 2) - (Math.ceil(peers.length / 2) - 1) / 2) * 0.49 : 0
       const moved = previous?.players[i]?.node && previous.players[i].node !== p.node
-      const dest = v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
+      const showCab = !playing && i < 2
+      const dest = showCab
+        ? v(i === 0 ? -1.45 : 2.09, 0.35, 5.56)
+        : v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
       if (moved && !g.street) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
       else if (!previous?.round || !playing) car.rotation.y = [0.16, -0.24, 0.15, 1.26, 0.23, 1.57][p.colour]
-      car.scale.setScalar(many ? 0.91 : playing ? 1.43 : 1.93)
+      if (showCab) car.rotation.y = i === 0 ? -1.34 : -1.69
+      car.scale.setScalar(showCab ? 4.35 : many ? 0.91 : playing ? 1.43 : 1.93)
       if (car !== dragging && car !== trip?.car) {
         const via = moved && !g.street ? routeIds(previous.players[i].node, p.node) : null
         if (via && settings.motion) {
@@ -553,6 +563,13 @@ export function build(table, onAction, artwork = false) {
         renderer.shadowMap.needsUpdate = true
       } else animating = true
     }
+    if (rolling) {
+      const f = clamp((now - rolling.start) / 980, 0, 1)
+      poseDie(rolling.die, f)
+      renderer.shadowMap.needsUpdate = true
+      if (f === 1) rolling = null
+      else animating = true
+    }
     if (trip) animateTrip(now)
     if (shuffleStart !== null) {
       const f = clamp((now - shuffleStart) / 600, 0, 1)
@@ -662,6 +679,17 @@ export function build(table, onAction, artwork = false) {
       const r = stop.tag.getBoundingClientRect()
       return r.left <= x && x < r.right && r.top <= y && y < r.bottom
     })
+    if (!tag && !g.paused && g.roll && g.actor === g.me && !trip) {
+      const choices = g.plans
+        .filter((o) => !nodes[o.to])
+        .map((o) => {
+          const [u, w] = pos(o.to),
+            p = screen(v(u, 0.367, w))
+          return { id: o.to, d: Math.hypot(p.x - x, p.y - y) }
+        })
+        .sort((a, b) => a.d - b.d)
+      if (choices[0]?.d < Math.max(12, unit * 0.55)) return 'square:' + choices[0].id
+    }
     if (!tag) {
       const building = ray
         .intersectObjects(buildings, false)
@@ -747,7 +775,7 @@ export function build(table, onAction, artwork = false) {
     } else if (
       g.actor === g.me &&
       me &&
-      start.act === 'stop:' + me.node &&
+      (start.act === 'stop:' + me.node || start.act === 'locate:' + g.me) &&
       (g.options.some((o) => o.to) || g.plans?.length) &&
       !trip
     ) {
@@ -770,7 +798,8 @@ export function build(table, onAction, artwork = false) {
         const to = id ? (g.options.some((o) => o.to === id) ? id : null) : closest(e.clientX, e.clientY, true)
         if (g.street) {
           const stop = over?.startsWith('building:') ? over.slice(9) : id || closest(e.clientX, e.clientY)
-          if (stop) onAction('inspect', stop)
+          if (over?.startsWith('square:')) onAction('square', over.slice(7))
+          else if (stop) onAction('inspect', stop)
         } else if (to) onAction('move', to)
       } else if (!start.moved && start.act) onAction(...start.act.split(':'))
     }
@@ -795,6 +824,10 @@ export function build(table, onAction, artwork = false) {
     resize,
     travel,
     showRoute,
+    rollDie(die) {
+      rolling = { die, start: performance.now() }
+      invalidate()
+    },
     finishRide() {
       if (trip && !manual && !settings.follow) Object.assign(goal, trip.before)
       trip = null
@@ -807,7 +840,8 @@ export function build(table, onAction, artwork = false) {
       selected = id
       refreshPieces(g)
     },
-    update(next, prefs) {
+    update(next, prefs, route) {
+      preview = route
       const previous = g
       if (g?.rev !== next?.rev) {
         clearTimeout(holdTimer)

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { chromium, webkit, firefox } from 'playwright'
-import { bot } from './game.mjs'
+import { bot, streetPlans } from './game.mjs'
 process.env.DATABASE_PATH = ':memory:'
 process.env.RISK_DATABASE = ':memory:'
 delete process.env.PUBLIC_ORIGIN
@@ -74,6 +74,7 @@ test(
     await a.locator('.ticket').first().tap()
     await click(a, 'next')
     await a.locator('[data-ui^="reserve:"]').tap()
+    await visible(b.locator('.turn small').filter({ hasText: /Your turn/i }))
     await b.locator('.ticket').first().focus()
     await b.keyboard.press('Enter')
     await b.locator('[data-ui^="reserve:"]').click()
@@ -81,8 +82,7 @@ test(
     await a.locator('.controls>.ticket').tap()
     await visible(a.getByText('My destination', { exact: true }))
     await click(a, 'close')
-    await click(a, 'route')
-    await click(a, 'via:marylebone')
+    assert.equal(await ui(a, 'route').count(), 0)
     const state = () => JSON.parse(db.prepare('SELECT data FROM london_rooms WHERE code=?').get(code).data)
     if (engine === 'chromium') {
       await click(a, 'angle')
@@ -119,25 +119,39 @@ test(
       await a.locator('dialog[open]').waitFor({ state: 'hidden' })
       await click(a, 'reset')
       await frame()
+      const [x, y] = (await a.locator('canvas').getAttribute('data-die')).split(',').map(Number)
+      await a.touchscreen.tap(x, y)
+      await visible(ui(a, 'drive'))
+      await frame()
       const source = await centre(a.locator('#tags .here'))
       await gesture('touchStart', source)
       await gesture('touchMove', { x: 12, y: 126, id: 0 })
       await gesture('touchEnd')
       await frame()
-      assert.equal(state().rolls, 0)
+      assert.equal(state().rolls, 1)
       await gesture('touchStart', source)
       await gesture('touchMove', await centre(target))
       await gesture('touchEnd')
-      await visible(ui(a, 'via:marylebone'))
-      await click(a, 'via:marylebone')
-    }
-    if (engine === 'chromium') {
-      const [x, y] = (await a.locator('canvas').getAttribute('data-die')).split(',').map(Number)
-      await a.touchscreen.tap(x, y)
+      await visible(a.locator('dialog[open] [data-ui^="via:"]').first())
+      await click(a, 'close')
     } else await ui(a, 'roll').tap()
+    await visible(ui(a, 'drive'))
+    const rolled = state()
+    assert.equal(rolled.players[0].node, 'paddington')
+    assert.equal(rolled.actor, 0)
+    assert.equal(rolled.rolls, 1)
+    assert.equal(await ui(a, 'roll').count(), 0)
+    await a.reload()
+    await visible(ui(a, 'drive'))
+    assert.deepEqual(state().roll, rolled.roll)
+    const marylebone = streetPlans(rolled).find((o) => o.directions[0] === 'marylebone')
+    await click(a, 'route')
+    await click(a, 'via:' + marylebone.id)
+    assert.equal(state().rev, rolled.rev)
+    await click(a, 'drive')
     await visible(ui(b, 'roll'))
     const saved = state()
-    assert.equal(saved.ride.to, 'marylebone')
+    assert.deepEqual(saved.ride.steps, marylebone.via)
     assert.equal(saved.ride.steps[0], 'e01-0')
     await a.reload()
     await visible(a.locator('.dock'))

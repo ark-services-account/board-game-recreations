@@ -3,7 +3,7 @@ import board from './board.json' with { type: 'json' }
 import jobs from './jobs.json' with { type: 'json' }
 import conditions from './city_conditions.json' with { type: 'json' }
 
-import { squares, streets, itinerary } from './streets.mjs'
+import { squares, streets, itinerary, drives } from './streets.mjs'
 const landmarks = {
   paddington: { name: 'Paddington terraces', at: [-7.32, -4.23] },
   marylebone: { name: 'Marylebone mews', at: [-6.35, -4.23] },
@@ -97,6 +97,7 @@ function nextRound(g) {
   advance(g)
 }
 function advance(g) {
+  if (g.street) g.roll = null
   g.ap = 0
   const remaining = g.order.slice(g.order.indexOf(g.actor) + 1)
   if (g.phase === 'dispatch') {
@@ -126,7 +127,8 @@ export function options(g) {
     return [...g.market.map((id) => ({ action: 'reserve', id })), { action: 'pass' }]
   const p = g.players[g.actor],
     job = fares[p.job]
-  if (g.street) return [{ action: 'roll' }, { action: 'end' }]
+  if (g.street)
+    return g.roll ? streetPlans(g).map((plan) => ({ action: 'drive', id: plan.id })) : [{ action: 'roll' }]
   const list = routes(p.node, g.condition)
     .filter((e) => e.cost <= g.ap)
     .map((e) => ({ action: 'move', ...e }))
@@ -144,6 +146,8 @@ export function play(g, seat, input) {
   check(
     cmd,
     {
+      roll: g.roll ? 'Already rolled. Choose a route.' : 'Roll on your travel turn.',
+      drive: g.roll ? 'Choose one of the highlighted routes.' : 'Roll before choosing your route.',
       move: 'Choose a connected stop within your remaining actions.',
       reserve: 'Reserve one face-up job during dispatch.',
       pickup: 'Drive to your pickup first.',
@@ -170,7 +174,13 @@ export function play(g, seat, input) {
       note('ended the turn')
       return advance(g)
     case 'roll':
-      return roll(g, p, input.to, note)
+      check(
+        input.to === undefined && input.id === undefined,
+        'Refresh this page to roll first, then choose a route.',
+      )
+      return roll(g, note)
+    case 'drive':
+      return drive(g, p, cmd.id, note)
     case 'move':
       p.node = cmd.to
       note('drove to ' + stops[p.node] + ' · ' + cmd.cost + ' AP')
@@ -200,64 +210,44 @@ function deliver(g, p, note) {
   note('delivered at ' + stops[p.node] + ' · +' + reward + ' credits, +3 bonus')
 }
 
-// The browser can propose a named stop, never the roll, path or payout.
+// Rolls and drives are separate commits. A seat can rejoin between them.
 export function streetPlans(g) {
+  if (!g.roll) return []
   const p = g.players[g.actor],
-    j = fares[p.job]
-  const target = j && (p.onboard || j.pickup === p.node ? j.dropoff : j.pickup)
-  const plans = board.nodes
-    .filter((n) => n.id !== p.node)
-    .map((n) => {
-      const { via, cost } = itinerary(p.node, n.id, g.condition.effect)
-      return { to: n.id, cost, via: via.map((s) => s.id) }
-    })
-  return plans.sort((a, b) => Number(b.to === target) - Number(a.to === target) || a.cost - b.cost)
+    job = fares[p.job]
+  const target = job && (p.onboard || p.node === job.pickup ? job.dropoff : job.pickup)
+  return drives(p.node, g.roll.die, target)
 }
-function roll(g, p, to, note) {
-  const plans = streetPlans(g)
-  const plan = to === undefined ? plans[0] : plans.find((o) => o.to === to)
-  check(plan, 'Choose a different named stop.')
+function roll(g, note) {
   const sample = createHmac('sha256', String(g.diceSeed))
     .update('die/' + g.rolls)
     .digest()
     .readUInt32BE()
   const die = 1 + Math.floor((sample * 6) / 2 ** 32)
-  const ride = (g.ride = {
-    number: ++g.rolls,
-    seat: g.actor,
-    from: p.node,
-    die,
-    steps: [],
-    to: plan.to,
-    job: p.job,
-  })
+  g.roll = { number: ++g.rolls, seat: g.actor, die }
   note('rolled ' + die)
+}
+function drive(g, p, id, note) {
+  const plan = streetPlans(g).find((o) => o.id === id)
+  const ride = (g.ride = { ...g.roll, from: p.node, steps: plan.via, to: plan.to, job: p.job })
   const job = fares[p.job]
-  function service() {
-    if (!job) return
-    if (!p.onboard && p.node === job.pickup) {
-      ride.pickup = ride.steps.length
-      p.onboard = true
-      note('picked up at ' + stops[p.node])
-    } else if (p.onboard && p.node === job.dropoff) {
-      ride.delivered = true
-      deliver(g, p, note)
-    }
+  function collect(at) {
+    p.onboard = true
+    ride.pickup = at
+    note('picked up at ' + stops[p.node])
   }
-  service()
-  let left = die
-  function drive(target) {
-    for (const { id, cost } of itinerary(p.node, target, g.condition.effect).via) {
-      if (cost > left || ride.delivered) break
-      left -= cost
-      p.node = id
-      ride.steps.push(id)
-      service()
-    }
-  }
-  drive(plan.to)
-  if (left && !ride.delivered && job && p.node === plan.to) drive(p.onboard ? job.dropoff : job.pickup)
-  note((ride.steps.length ? 'stopped at ' : 'stayed at ') + squares[p.node].label)
+  if (job && !p.onboard && p.node === job.pickup) collect(0)
+  p.node = plan.to
+  if (job && !p.onboard && p.node === job.pickup) collect(plan.via.length)
+  else if (job && p.onboard && p.node === job.dropoff) {
+    ride.delivered = true
+    deliver(g, p, note)
+  } else note('stopped at ' + squares[p.node].label)
+  advance(g)
+}
+export function skipOffline(g) {
+  check(!g.paused && ['dispatch', 'travel'].includes(g.phase), 'Cannot skip this turn.')
+  g.log.push(g.players[g.actor].name + ' missed the turn while offline')
   advance(g)
 }
 
@@ -279,17 +269,15 @@ export function path(from, to, condition) {
 export function bot(g) {
   const p = g.players[g.actor],
     list = options(g)
-  if (g.street && g.phase === 'travel') return { action: 'roll' }
-  const drive = (to) => (g.street ? itinerary(p.node, to, g.condition.effect) : path(p.node, to, g.condition))
+  if (g.street && g.phase === 'travel') return list[0]
+  const drive = (to) => (g.street ? itinerary(p.node, to) : path(p.node, to, g.condition))
   if (g.phase === 'dispatch') {
     const value = ({ id }) => {
       const j = fares[id]
       if (!j) return 0
       const distance =
         drive(j.pickup).cost +
-        (g.street
-          ? itinerary(j.pickup, j.dropoff, g.condition.effect).cost
-          : path(j.pickup, j.dropoff, g.condition).cost + 2)
+        (g.street ? itinerary(j.pickup, j.dropoff).cost : path(j.pickup, j.dropoff, g.condition).cost + 2)
       return ((j.credits + 3) / distance) * (distance <= (9 - g.round) * 4 ? 2 : 1)
     }
     return list.sort((a, b) => value(b) - value(a))[0]

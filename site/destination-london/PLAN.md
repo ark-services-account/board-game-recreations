@@ -25,3 +25,7 @@ The pack gives no seed algorithm, turn timeout length or session lifetime. Use a
 ## Street board revision
 
 The pack excludes the retail layout and dice rules. Build an original road atlas using the supplied stops, fares, bridges and city effects. New games roll a six-sided die. Preview the route before rolling, count one square per pip, stop to collect and deliver, and show the held card and completed journeys. Keep old saved turns intact. Use a shared road graph for the server, 3D tiles and accessible map. Test deterministic rolls, intermediate positions, city costs, replay, reconnection, touch gestures and multiplayer results before release.
+
+## Roll-first revision
+
+The additional research archive includes a box photo, an overview, a component checklist and a source index. It has no open board, card faces or printed manual. The photograph informs the red edging, lettering colours, strapline and cab details. Keep the supplied game data, original 3D city and scoring. Split rolling and route choice into separate server actions. Stop on service and charge exactly one pip per square. This supersedes the route-first movement and traffic surcharges above.
