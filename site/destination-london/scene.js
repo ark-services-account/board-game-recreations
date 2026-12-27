@@ -685,6 +685,15 @@ export function build(table, onAction, artwork = false) {
     goal.x = clamp(goal.x - (dx * cs + b * sn) / unit, -13, 13)
     goal.z = clamp(goal.z - (-dx * sn + b * cs) / unit, -11, 11)
   }
+  // Pointer release already handled this gesture. A synthetic click could land
+  // on a control or backdrop in the dialog just opened underneath the finger.
+  canvas.addEventListener(
+    'touchend',
+    (e) => {
+      if (mode === 'play' && e.cancelable) e.preventDefault()
+    },
+    { passive: false },
+  )
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
     if (mode !== 'play') return

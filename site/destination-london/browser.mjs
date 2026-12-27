@@ -112,6 +112,13 @@ test(
         const r = await el.boundingBox()
         return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 0 }
       }
+      const clock = await a.locator('[data-node="westminster"]').boundingBox()
+      await a.touchscreen.tap(clock.x + clock.width / 2 - 32, clock.y - 16)
+      await visible(ui(a, 'landmark:westminster'))
+      await ui(a, 'landmark:westminster').tap()
+      await a.locator('dialog[open]').waitFor({ state: 'hidden' })
+      await click(a, 'reset')
+      await frame()
       const source = await centre(a.locator('#tags .here'))
       await gesture('touchStart', source)
       await gesture('touchMove', { x: 12, y: 126, id: 0 })
