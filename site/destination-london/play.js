@@ -9,6 +9,79 @@ const root = '/destination-london/'
 const storage = 'destination-london:'
 const get = (k) => localStorage.getItem(storage + k)
 const set = (k, v) => localStorage.setItem(storage + k, v)
+let travelling = false,
+  waypoint,
+  journey = Promise.resolve()
+const plan = () => g?.plans?.find((x) => x.to === waypoint) || g?.plans?.[0]
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+async function animateRide(ride) {
+  travelling = true
+  const p = g.players[ride.seat]
+  const timer = document.createElement('div')
+  timer.className = 'journey'
+  timer.role = 'status'
+  $('.dock')?.append(timer)
+
+  const start = performance.now()
+  const until = (t) => sleep(document.hidden ? 0 : Math.max(0, start + t - performance.now()))
+  const j = jobs[ride.job]
+  const status = document.createElement('span')
+  const show = (text) => {
+    status.textContent = text
+  }
+  timer.replaceChildren(status)
+  show(p.name + ' rolls…')
+  if (j) timer.insertAdjacentHTML('beforeend', routeCard(j.id))
+  try {
+    if (!flat()) scene?.travel(ride)
+    for (let i = 0; i < 4; i++) {
+      await until(100 + i * 220)
+      fx('tap')
+    }
+    await until(940)
+    let delay = 1160
+    const count = (i) =>
+      '⚀⚁⚂⚃⚄⚅'[ride.die - 1] +
+      '  ' +
+      p.name +
+      ' rolled ' +
+      ride.die +
+      ' · ' +
+      i +
+      ' / ' +
+      ride.steps.length +
+      ' squares'
+    show(count(0))
+    await until(delay)
+    for (let i = 0; i <= ride.steps.length; i++) {
+      if (i > 0) {
+        delay += 500
+        await until(delay)
+        show(count(i))
+        fx('drive')
+        if (flat()) drawMap(ride.seat, ride.steps[i - 1])
+      }
+      if (i === ride.pickup) {
+        show('Passenger aboard · Next stop ' + label(j.dropoff))
+        delay += 650
+        fx('paid')
+        await until(delay)
+      }
+    }
+    if (ride.delivered) {
+      timer.innerHTML = '<div><strong>Fare complete</strong>' + routeCard(ride.job) + '</div>'
+      delay += 840
+    } else if (ride.steps.length && nodes[ride.steps.at(-1)]) {
+      show('Arrived at ' + label(ride.steps.at(-1)))
+    }
+    if (!ride.steps.length && !ride.delivered) show('Traffic · Not enough pips for this square')
+    await until(delay + 520)
+  } finally {
+    scene?.finishRide()
+    timer.remove()
+    travelling = false
+  }
+}
 let g = null,
   ws,
   pending,
@@ -85,6 +158,7 @@ function modal(name, heading, body) {
 dialog.addEventListener('close', () => {
   selected = null
   scene?.select(null)
+  if (plan() && !travelling) scene?.showRoute(plan().via)
   if (flat()) drawMap()
 })
 dialog.addEventListener('click', (e) => {
@@ -103,6 +177,15 @@ function connect(input) {
   let joined = false
   socket.onopen = () => socket.send(JSON.stringify(input))
   socket.onmessage = (e) => {
+    journey = journey
+      .then(() => receive(e))
+      .catch((err) => {
+        console.error(err)
+        notify('Reconnecting to the table.')
+        socket.close()
+      })
+  }
+  async function receive(e) {
     if (ws !== socket) return
     const m = JSON.parse(e.data)
     if (m.token) {
@@ -130,6 +213,12 @@ function connect(input) {
     joined = true
     retry = 0
     const prev = g
+    const ride = m.state.ride
+    if (prev && ride && ride.number !== (prev.ride?.number || 0) && settings.motion && !document.hidden) {
+      await animateRide(ride)
+      if (ws !== socket) return
+    }
+    if (m.state.rev !== prev?.rev) waypoint = undefined
     g = m.state
     $('#status').textContent = ''
     active =
@@ -144,10 +233,16 @@ function connect(input) {
       const p = g.players[prev.actor]
       if (p && p.score > prev.players[prev.actor].score) {
         fx('paid')
-        notify(p.name + '  +' + (p.score - prev.players[prev.actor].score) + ' points')
+        if (!g.street || !settings.motion)
+          notify(p.name + '  +' + (p.score - prev.players[prev.actor].score) + ' points')
       } else fx(p && p.node !== prev.players[prev.actor].node ? 'drive' : 'tap')
       if (prev.phase !== g.phase || prev.actor !== g.actor) collapsed = false
-      if (['card', 'confirm', 'action'].includes(dialog.dataset.kind)) dialog.close()
+      if (
+        ['confirm', 'action'].includes(dialog.dataset.kind) ||
+        (dialog.dataset.kind === 'card' &&
+          (dialog.dataset.id !== mine()?.job || prev.players[prev.me]?.onboard !== mine()?.onboard))
+      )
+        dialog.close()
     }
     if (pending && pending.socket !== socket) {
       pending.socket = socket
@@ -175,6 +270,7 @@ function connect(input) {
   }
 }
 function send(action, extra = {}) {
+  if (travelling) return
   if (ws?.readyState !== 1 || !g) return notify('Reconnecting. Try again shortly.')
   if (pending) return notify('Waiting for the table…')
   const request = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -238,6 +334,7 @@ dialog.onsubmit = (e) => {
   const code = form.elements.code?.value.trim().toUpperCase()
   connect({
     action: mode === 'join' ? 'join' : 'create',
+    street: true,
     code,
     name,
     colour,
@@ -263,20 +360,20 @@ function lobby() {
 }
 function routeCard(id) {
   const j = jobs[id]
-  return `<button class="ticket" data-ui="card:${id}"><small>JOB ${id.slice(1)} <strong>+${j.credits} cr</strong></small><span>${label(j.pickup)}</span><span>${icon('right')}${label(j.dropoff)}</span></button>`
+  return `<button class="ticket" data-ui="card:${id}"><small>${mine()?.job === id ? 'MY FARE' : g.estimates?.[id] ? (g.estimates[id].pickup === 0 ? 'PICK UP HERE' : g.estimates[id].pickup + ' PIPS AWAY') : 'FARE ' + id.slice(1)} <strong>+${j.credits} cr</strong></small><span>${label(j.pickup)}</span><span>${icon('right')}${label(j.dropoff)}</span></button>`
 }
 function inspect(id) {
   const j = jobs[id],
     index = g.market.indexOf(id)
   if (!j) return
-  selected = j.pickup
+  selected = mine()?.job === id && mine().onboard ? j.dropoff : j.pickup
   scene?.select(selected)
   modal(
     'card',
-    'Passenger job',
+    mine()?.job === id ? 'My destination' : 'Destination card',
     `<article class="fare"><small>DESTINATION LONDON · ${id}</small>
  <small>Pick up</small>${pin(j.pickup)}<small>Drop off</small>${pin(j.dropoff)}
- <hr><b>${j.credits} credits</b> + 3 completion points<p>${j.base_distance} links by the shortest route from pickup</p></article>
+ <hr><b>${j.credits} credits</b> + 3 completion points<p>${mine()?.job === id ? (mine().onboard ? 'Passenger aboard · Deliver to ' : 'Collect at ') + label(selected) : g.estimates?.[id] ? 'From your taxi · ' + g.estimates[id].pickup + ' pips to collect, then ' + g.estimates[id].trip + ' to deliver under current conditions.' : 'Fare ' + id + ' · ' + j.base_distance + ' road links'}</p></article>
  <div class="row">${index >= 0 ? tool('prev', 'Previous job', 'back') : ''}${turn() && g.phase === 'dispatch' && index >= 0 ? btn('reserve:' + id, 'Reserve job', 'check', 'gold grow') : btn('close', 'Back to board', '', 'grow')}${index >= 0 ? tool('next', 'Next job', 'right') : ''}</div>`,
   )
   dialog.dataset.id = id
@@ -298,13 +395,24 @@ function gameplay() {
     service = g.options.find((o) => ['pickup', 'dropoff'].includes(o.action))
   const offer = dispatch && turn()
   const destination = job && label(p.onboard ? job.dropoff : job.pickup)
-  const instructions = dispatch
-    ? 'Choose a job'
-    : service
-      ? (service.action === 'pickup' ? 'Pick up' : 'Drop off') + ' at ' + destination
-      : job
-        ? (p.onboard ? 'Drop off at ' : 'Pick up at ') + destination
-        : 'Move or end turn'
+  const chosen = plan()
+  const instructions = chosen
+    ? (chosen.to === job?.dropoff
+        ? 'Drop off at '
+        : chosen.to === job?.pickup
+          ? 'Pick up at '
+          : 'Drive to ') +
+      label(chosen.to) +
+      ' · ' +
+      chosen.cost +
+      (chosen.cost === 1 ? ' pip' : ' pips')
+    : dispatch
+      ? 'Choose a job'
+      : service
+        ? (service.action === 'pickup' ? 'Pick up' : 'Drop off') + ' at ' + destination
+        : job
+          ? (p.onboard ? 'Drop off at ' : 'Pick up at ') + destination
+          : 'Move or end turn'
   const condition = btn('condition', esc(g.condition.name), 'card', 'condition')
   header.innerHTML =
     '<div class="row">' +
@@ -319,7 +427,7 @@ function gameplay() {
   }
   main.innerHTML = `<div class="dock">
  <div class="turn between">${face(p)}<div class="grow" aria-live="polite"><small>${turn() ? 'Your turn' : esc(p.name) + (p.online ? '' : ' · Offline')} · ${g.phase}</small><b>${instructions}</b></div>
- ${dispatch ? '' : '<div class="ap">' + g.ap + ' AP<div>' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= g.ap ? 'on' : '') + '"></i>').join('') + '</div></div>'}
+ ${dispatch || g.street ? '' : '<div class="ap">' + g.ap + ' AP<div>' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= g.ap ? 'on' : '') + '"></i>').join('') + '</div></div>'}
  ${tool('collapse', collapsed ? 'Expand controls' : 'Collapse controls', collapsed ? 'up' : 'down')}</div>
  ${
    collapsed
@@ -328,22 +436,28 @@ function gameplay() {
  ${
    dispatch
      ? '<div class="offers">' + g.market.map(routeCard).join('') + '</div>'
-     : `
+     : g.street
+       ? `<div class="moves street">
+       ${turn() ? btn('roll', '<span>⚄</span> Roll die', '', 'gold dice') + btn('route', 'Route', 'map', 'secondary') : '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>'}
+     </div>`
+       : `
  ${job ? routeCard(p.job) : ''}
  <div class="moves">${actions.map((o) => btn('move:' + o.to, label(o.to) + ' <strong>' + o.cost + '</strong>', '', 'move')).join('')}
  ${service ? btn(service.action, (service.action === 'pickup' ? 'Pick up' : 'Drop off') + ' · 1 AP', 'person', 'gold') : ''}
  ${!turn() ? '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>' : ''}</div>`
  }
+ ${g.street && mine()?.job ? routeCard(mine().job) : ''}
  <div class="actions">
  ${mine() ? btn('dashboard', mine().score + ' pts', 'person', 'plain') : btn('players', 'Watching', 'people', 'plain')}
- ${offer ? btn('pass', 'Pass', '', 'secondary') : turn() ? btn('end', 'End turn', '', 'secondary') : host() && g.skip ? btn('skip', 'Skip offline turn') : btn('log', 'Turn log', 'book', 'plain')}
+ ${offer ? btn('pass', 'Pass', '', 'secondary') : turn() && !g.street ? btn('end', 'End turn', '', 'secondary') : host() && g.skip ? btn('skip', 'Skip offline turn') : btn('log', 'Turn log', 'book', 'plain')}
  </div></div>`
  }
  </div>
  ${g.paused ? '<div class="paused panel"><h2>Game paused</h2>' + (host() ? btn('resumeGame', 'Resume', 'play', 'gold') : 'Waiting for the host') + '</div>' : ''}`
 }
-function drawMap() {
-  $('#flat').innerHTML = flatMap(g?.round ? g : null, selected)
+function drawMap(seat, node) {
+  const game = node ? { ...g, players: g.players.map((p, i) => (i === seat ? { ...p, node } : p)) } : g
+  $('#flat').innerHTML = flatMap(g?.round ? game : null, selected, plan()?.via)
 }
 function render() {
   main.dataset.revision = g?.rev || 0
@@ -365,6 +479,7 @@ function render() {
       : ''
   if (flat()) drawMap()
   scene?.update(g, settings)
+  if (plan() && !travelling) scene?.showRoute(plan().via)
   fit()
 }
 function fit() {
@@ -415,6 +530,37 @@ function results() {
 }
 function showStop(id, inspectOnly = false) {
   if (!g?.round || !nodes[id]) return
+  const streetPlan = g.plans?.find((o) => o.to === id)
+  if (g.street) {
+    selected = id
+    scene?.select(id)
+    if (streetPlan) scene?.showRoute(streetPlan.via)
+    const links = data.edges.filter((e) => e.a === id || e.b === id).map((e) => label(e.a === id ? e.b : e.a))
+    const cards = [
+      ...new Set(
+        [mine()?.job, ...g.market].filter((k) => k && [jobs[k].pickup, jobs[k].dropoff].includes(id)),
+      ),
+    ]
+    const at = g.players.filter((p) => p.node === id).map((p) => esc(p.name))
+    return modal(
+      'action',
+      label(id),
+      '<small>STOP ' +
+        (data.nodes.indexOf(nodes[id]) + 1) +
+        ' · ' +
+        data.landmarks[id].name +
+        '</small><p>' +
+        (at.length ? at.join(' · ') + ' here. ' : '') +
+        'Roads to ' +
+        links.join(' · ') +
+        '</p>' +
+        (streetPlan && turn()
+          ? btn('via:' + id, 'Route here · ' + streetPlan.cost + ' pips', 'pin', 'gold wide')
+          : '') +
+        (cards.length ? '<div class="offers">' + cards.map(routeCard).join('') + '</div>' : '') +
+        (!flat() ? btn('landmark:' + id, 'View building', 'focus', 'wide') : ''),
+    )
+  }
   const move = g?.options.find((o) => o.to === id)
   if (move && !inspectOnly) return send('move', { to: id })
   const p = g?.players[g.actor]
@@ -465,8 +611,12 @@ function rules() {
     'How to play',
     `<p><b>Destination London</b> lasts eight rounds. Earn the highest service score by taking passengers across the city.</p>
  <h3>1 · Dispatch</h3><p>Join order sets your starting stop and first turn. The first driver rotates each round. Check the city card for this round’s effect. Drivers without a job may reserve one face-up card or pass. Reserved cards are replaced while supplies last.</p>
- <h3>2 · Travel</h3><p>Each driver gets four action points (AP). Tap a lit stop or drag your cab to it. Each direct link costs 1 AP, or 2 with a surcharge. Bridges have a gold stripe. Cabs can share stops.</p>
- <p>At the pickup, spend 1 AP to collect your passenger. At the destination, spend 1 AP to drop them off. You can move after delivery. You may end early and lose unused AP.</p>
+ ${
+   g && !g.street
+     ? `<h3>2 · Travel</h3><p>Each driver gets four action points (AP). Tap a lit stop or drag your cab to it. Each direct link costs 1 AP, or 2 with a surcharge. Bridges have a gold stripe. Cabs can share stops.</p>
+ <p>At the pickup, spend 1 AP to collect your passenger. At the destination, spend 1 AP to drop them off. You can move after delivery. You may end early and lose unused AP.</p>`
+     : `<h3>2 · Roll and drive</h3><p>Gold rings trace the route to your passenger or destination. Tap a stop or building to set a different waypoint, or choose Route. Tap the die on the board or Roll die. Your cab follows the cheapest route, one square per pip. This round’s city card can charge one extra pip to enter a busy stop or start crossing a bridge.</p><p>Your taxi collects automatically, including when starting at the pickup. Spare pips carry you towards your next stop. Delivery ends your turn. Without a fare you stop at your chosen stop. If the next square costs more than your remaining pips, you stop short. Tap your card to check both stops.</p>`
+ }
  <p>Your job stays with you until delivery. No swapping or second job this round. After round eight, unfinished jobs earn nothing.</p>
  <h3>3 · Score</h3><p>Add your credits, city bonuses and three points per delivery. Most deliveries breaks a tie. Still tied? Share the win.</p>
  <h3>At the table</h3><p>Drag the table to pan. Pinch and twist with two fingers to zoom and turn. Right-drag to orbit. Hold a piece to inspect it. Tap a job and swipe between offers. The focus button resets your view. All moves are also available below the board.</p>
@@ -527,7 +677,8 @@ async function invite(share) {
     await navigator.clipboard.writeText(url)
     notify('Invitation link copied')
   } catch (e) {
-    if (e.name !== 'AbortError') modal('share', 'Invitation link', '<input readonly value="' + esc(url) + '">')
+    if (e.name !== 'AbortError')
+      modal('share', 'Invitation link', '<input readonly value="' + esc(url) + '">')
   }
 }
 function handle(action, arg) {
@@ -609,9 +760,37 @@ function handle(action, arg) {
           (p.job
             ? routeCard(p.job) + '<p>' + (p.onboard ? 'Passenger onboard' : 'Pickup pending') + '</p>'
             : '<p>No current job</p>') +
+          (p.delivered?.length
+            ? '<small>Completed fares</small><div class="offers">' +
+              p.delivered.map(routeCard).join('') +
+              '</div>'
+            : '') +
           btn('locate:' + g.me, 'Find my taxi', 'focus', 'wide'),
       )
     }
+    case 'roll':
+      if (travelling || pending) return
+      if (!turn() || !plan())
+        return notify(g.phase === 'dispatch' ? 'Choose fares before rolling.' : 'Wait for your turn.')
+      return send('roll', { to: plan().to })
+    case 'route':
+      if (!turn() || !plan()) return
+      return modal(
+        'action',
+        'Choose a route',
+        '<p>Tap a stop to route through it before rolling.</p><div class="routes">' +
+          g.plans
+            .map((o) =>
+              btn('via:' + o.to, label(o.to) + ' · ' + o.cost, '', plan().to === o.to ? 'gold' : 'secondary'),
+            )
+            .join('') +
+          '</div>',
+      )
+    case 'via':
+      waypoint = arg
+      dialog.close()
+      render()
+      return
     case 'condition':
       return modal(
         'condition',
@@ -619,7 +798,7 @@ function handle(action, arg) {
         '<article class="fare"><small>ROUND ' +
           g.round +
           ' ONLY</small><h3>' +
-          g.condition.text +
+          (g.street ? g.condition.text.replace('extra action', 'extra pip') : g.condition.text) +
           '</h3></article>' +
           btn('close', 'Back to board', '', 'wide'),
       )
@@ -667,11 +846,17 @@ function handle(action, arg) {
       return send(action, { id: arg })
     case 'remove':
       return send(action, { index: +arg })
+    case 'building':
+      if (g.street) scene?.control('building', arg)
+      return showStop(arg, true)
     case 'stop':
     case 'inspect':
       return showStop(arg, action === 'inspect')
     case 'move':
       return send(action, { to: arg })
+    case 'landmark':
+      dialog.close()
+      return scene?.control('building', arg)
     case 'locate':
     case 'focus': {
       const id = action === 'focus' ? arg : g.players[arg].node

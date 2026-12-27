@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { city, taxi, mesh, print, lettering } from './models.js'
+import { city, taxi, dieModel, mesh, print, lettering } from './models.js'
 import { pos, nodes, data, jobs, label, colours } from './common.js'
 const v = (x, y, z) => new T.Vector3(x, y, z)
 const clamp = T.MathUtils.clamp
@@ -94,6 +94,98 @@ export function build(table, onAction, artwork = false) {
   ground.rotation.x = -Math.PI / 2
   ground.castShadow = false
   const signs = city(surface)
+  const markers = surface.children.filter((o) => o.name === 'stop-number')
+  const buildings = surface.children.filter((m) => m.userData.places?.some(Boolean))
+  const die = dieModel()
+  surface.add(die)
+  const dieFace = [
+    [0, 0],
+    [0, 0],
+    [-Math.PI / 2, 0],
+    [0, Math.PI / 2],
+    [0, -Math.PI / 2],
+    [Math.PI / 2, 0],
+    [Math.PI, 0],
+  ]
+  function poseDie(value, t = 1) {
+    const [rx, rz] = dieFace[value],
+      f = 1 - t
+    const bounce = Math.abs(Math.sin(t * Math.PI * 3)) * f
+    die.position.set(6.61 - 1.1 * f, -0.04 + 1.16 + 2.36 * bounce, -4.79 + 0.68 * f)
+    die.rotation.set(rx + Math.PI * 4 * f * f, 0.23 + Math.PI * 2 * f, rz + Math.PI * 3 * f * f, 'YXZ')
+    die.scale.setScalar(1.59 + bounce * 0.65)
+  }
+  let trip
+  const tiles = Object.entries(data.squares).map(
+    ([
+      id,
+      {
+        at: [x, z],
+      },
+    ]) => {
+      const tile = mesh(surface, new T.RingGeometry(0.118, 0.353, 24), basic('#ff8c00'), x, 0.367, z)
+      tile.rotation.x = -Math.PI / 2
+      tile.castShadow = false
+      return { id, tile }
+    },
+  )
+  function showRoute(route = []) {
+    tiles.forEach(({ id, tile }) => (tile.visible = route.includes(id)))
+    invalidate()
+  }
+  function travel(ride) {
+    const car = cars[g.players[ride.seat].colour]
+    transitions.delete(car)
+    trip = {
+      ride,
+      car,
+      start: performance.now(),
+      heading: car.rotation.y,
+      before: { ...goal },
+      path: [
+        car.position.clone(),
+        ...ride.steps.map((id) => {
+          const [x, z] = pos(id)
+          return v(x, 0.354, z)
+        }),
+      ],
+    }
+    showRoute(ride.steps)
+    invalidate()
+  }
+  function animateTrip(now) {
+    const { ride, car, start, path } = trip
+    const elapsed = now - start
+    poseDie(ride.die, clamp(elapsed / 980, 0, 1))
+    let t = Math.max(0, elapsed - 1160)
+    if (ride.pickup != null) t -= clamp(t - ride.pickup * 500, 0, 650)
+    const k = Math.min(Math.floor(t / 500), path.length - 2)
+    if (!manual && !settings.follow) {
+      const enter = clamp((elapsed - 725) / 660, 0, 1)
+      const mix = enter * enter * (3 - 2 * enter)
+      goal.zoom = T.MathUtils.lerp(trip.before.zoom, 1.73, mix)
+      goal.x = T.MathUtils.lerp(trip.before.x, car.position.x, mix)
+      goal.z = T.MathUtils.lerp(trip.before.z, car.position.z, mix)
+    }
+    if (k >= 0 && elapsed > 1050) {
+      const a = path[k],
+        b = path[k + 1],
+        frac = clamp(t / 500 - k, 0, 1)
+      const angle = (a, b) => Math.atan2(a.z - b.z, b.x - a.x)
+      const end = angle(a, b),
+        begin = k ? angle(path[k - 1], a) : trip.heading
+      car.rotation.y =
+        begin + Math.atan2(Math.sin(end - begin), Math.cos(end - begin)) * Math.min(1, frac * 3)
+      car.position.lerpVectors(a, b, frac - 0.082 * Math.sin(frac * Math.PI * 2))
+      if (settings.follow && !manual) {
+        goal.x = car.position.x
+        goal.z = car.position.z
+      }
+    }
+    renderer.shadowMap.needsUpdate = true
+    animating = true
+  }
+
   const cars = colours.map((_, i) => {
     const car = taxi(i)
     const shadow = mesh(
@@ -186,24 +278,10 @@ export function build(table, onAction, artwork = false) {
   let shuffleStart = null
   const reward = mesh(surface, disc, gold, 0, 0, 0, 0.55, 0.12, 0.55)
   reward.visible = false
-  const roads = data.edges.map((e) => {
-    const [x, z] = pos(e.a),
-      [u, w] = pos(e.b)
-    const route = mesh(
-      surface,
-      block,
-      basic('#ffbf41'),
-      (x + u) / 2,
-      0.18,
-      (z + w) / 2,
-      0.19,
-      0.015,
-      Math.hypot(x - u, z - w) - 1.12,
-    )
-    route.rotation.y = Math.atan2(u - x, w - z)
-    route.castShadow = false
-    return { route, e }
-  })
+  const routeIds = (a, b) => {
+    const street = data.streets.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a))
+    return street?.a === a ? street.ids : street?.ids.slice().reverse()
+  }
   let portraitView = innerHeight > innerWidth,
     unit = 1,
     frame = { x: 0, y: 0, w: 1, h: 1 }
@@ -305,11 +383,10 @@ export function build(table, onAction, artwork = false) {
     const j = jobs[current?.job]
     const target = j?.[current?.onboard ? 'dropoff' : 'pickup']
     const legal = g?.options.filter((o) => o.to) || []
-    for (const { route, e } of roads) {
-      const to = e.a === current?.node ? e.b : e.b === current?.node ? e.a : null
-      const move = legal.find((o) => o.to === to)
-      route.visible = !!move
-      if (move) route.material.color.set(move.cost === 2 ? '#f88643' : gold)
+    die.visible = !playing || !!g.street
+    if (!trip) {
+      poseDie(g?.ride?.die || 5)
+      showRoute(g?.street ? g.plans?.[0]?.via : legal.flatMap((o) => routeIds(current.node, o.to)))
     }
     projected.clear()
     for (const [i, s] of stops.entries()) {
@@ -336,10 +413,29 @@ export function build(table, onAction, artwork = false) {
       const dz = many ? (Math.floor(slot / 2) - (Math.ceil(peers.length / 2) - 1) / 2) * 0.49 : 0
       const moved = previous?.players[i]?.node && previous.players[i].node !== p.node
       const dest = v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
-      if (moved) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
+      if (moved && !g.street) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
       else if (!previous?.round || !playing) car.rotation.y = [0.16, -0.24, 0.15, 1.26, 0.23, 1.57][p.colour]
       car.scale.setScalar(many ? 0.91 : playing ? 1.43 : 1.93)
-      if (car !== dragging) shift(car, dest, playing && previous?.round ? 'drive' : null)
+      if (car !== dragging && car !== trip?.car) {
+        const via = moved && !g.street ? routeIds(previous.players[i].node, p.node) : null
+        if (via && settings.motion) {
+          const path = [
+            car.position.clone(),
+            ...via.slice(1, -1).map((id) => {
+              const [u, w] = pos(id)
+              return v(u, 0.354, w)
+            }),
+            dest,
+          ]
+          transitions.set(car, {
+            start: performance.now(),
+            duration: 500 * (path.length - 1),
+            dest,
+            path,
+            kind: 'road',
+          })
+        } else shift(car, dest, playing && previous?.round && !moved ? 'drive' : null)
+      }
       const { tray, badge } = seats[p.colour]
       const tx = (i % 2 ? 1 : -1) * 11.43,
         tz = -4.2 + Math.floor(i / 2) * 4.2
@@ -406,7 +502,7 @@ export function build(table, onAction, artwork = false) {
     counter.visible = rail.visible = playing
     if (playing) shift(counter, v(2.99 + (g.round - 1) * 0.6, 0.24, 6.82), previous?.round ? 'take' : null)
     chips.forEach((chip, i) => {
-      chip.visible = playing && g.phase === 'travel'
+      chip.visible = playing && !g.street && g.phase === 'travel'
       if (chip.visible) {
         const p = seats[current.colour].tray.position
         shift(
@@ -440,8 +536,15 @@ export function build(table, onAction, artwork = false) {
     for (const [obj, t] of transitions) {
       const f = settings.motion ? clamp((now - t.start) / t.duration, 0, 1) : 1
       const lift = Math.sin(f * Math.PI)
-      obj.position.lerpVectors(t.from, t.dest, f * f * (3 - 2 * f))
-      obj.position.y += lift * (t.kind === 'drive' ? 0.123 : 1.14)
+      if (t.path) {
+        const prog = f * (t.path.length - 1),
+          k = Math.min(t.path.length - 2, Math.floor(prog))
+        const a = t.path[k],
+          b = t.path[k + 1]
+        obj.position.lerpVectors(a, b, prog - k)
+        obj.rotation.y = Math.atan2(a.z - b.z, b.x - a.x)
+      } else obj.position.lerpVectors(t.from, t.dest, f * f * (3 - 2 * f))
+      obj.position.y += lift * (t.path || t.kind === 'drive' ? 0 : 1.14)
       if (t.kind === 'deal' || t.kind === 'flip') obj.rotation.x = Math.PI * (1 - f)
       if (t.kind === 'deal') obj.rotation.z = 0.24 * Math.sin(4 * Math.PI * f) * lift
       if (f >= 1) {
@@ -450,6 +553,7 @@ export function build(table, onAction, artwork = false) {
         renderer.shadowMap.needsUpdate = true
       } else animating = true
     }
+    if (trip) animateTrip(now)
     if (shuffleStart !== null) {
       const f = clamp((now - shuffleStart) / 600, 0, 1)
       for (const deck of stacks.slice(0, 2)) {
@@ -463,6 +567,9 @@ export function build(table, onAction, artwork = false) {
     }
     cameraPose()
     if (mode === 'play') {
+      for (const marker of markers) marker.rotation.set(-Math.PI / 2, view.yaw, 0, 'YXZ')
+      const d = screen(die.position)
+      canvas.dataset.die = [Math.round(d.x), Math.round(d.y)].join(',')
       for (const s of stops) {
         const p = screen(s.point)
         projected.set(s.id, p)
@@ -507,6 +614,10 @@ export function build(table, onAction, artwork = false) {
     if (action === 'rotate') goal.yaw += Math.PI / 4
     if (action === 'zoomIn' || action === 'zoomOut')
       goal.zoom = clamp(goal.zoom * (action === 'zoomIn' ? 1.35 : 1 / 1.35), 0.59, 5.8)
+    if (action === 'building') {
+      const [x, z] = data.landmarks[id].at
+      Object.assign(goal, { x, z, zoom: 3, tilt: 0.79 })
+    }
     if (action === 'focus') {
       const [x, z] = pos(id)
       Object.assign(goal, { x, z, zoom: 2.35 })
@@ -535,11 +646,14 @@ export function build(table, onAction, artwork = false) {
   function hit(x, y) {
     const ray = new T.Raycaster()
     ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
+    const dp = screen(die.position)
+    if (die.visible && (ray.intersectObject(die, true).length || Math.hypot(x - dp.x, y - dp.y) < 22))
+      return 'roll'
     for (const card of cards.values())
       if (card.visible && ray.intersectObject(card, true).length) return card.userData.act
     for (const p of g.players)
       if (cars[p.colour] !== dragging && ray.intersectObject(cars[p.colour], true).length)
-        return 'stop:' + p.node
+        return nodes[p.node] ? 'stop:' + p.node : 'locate:' + g.players.indexOf(p)
     if (counter.visible && ray.intersectObject(counter).length) return 'players'
     if (chips.some((chip) => chip.visible && ray.intersectObject(chip).length)) return 'players'
     for (const [i, p] of g.players.entries())
@@ -548,6 +662,12 @@ export function build(table, onAction, artwork = false) {
       const r = stop.tag.getBoundingClientRect()
       return r.left <= x && x < r.right && r.top <= y && y < r.bottom
     })
+    if (!tag) {
+      const building = ray
+        .intersectObjects(buildings, false)
+        .find((h) => h.object.userData.places[h.instanceId])
+      if (building) return 'building:' + building.object.userData.places[building.instanceId]
+    }
     const id = tag?.id || closest(x, y)
     if (id) return 'stop:' + id
   }
@@ -580,7 +700,7 @@ export function build(table, onAction, artwork = false) {
     held = false
     const act = hit(e.clientX, e.clientY)
     start = { ...point(e), act, rev: g.rev, orbit: e.button === 2 || e.shiftKey }
-    if (act)
+    if (act && act !== 'roll')
       holdTimer = setTimeout(() => {
         held = true
         const [key, arg] = act.split(':')
@@ -615,7 +735,13 @@ export function build(table, onAction, artwork = false) {
     if (start.orbit) {
       goal.yaw -= dx * 0.008
       goal.tilt = clamp(goal.tilt + dy * 0.009, 0.44, 1.57)
-    } else if (g.actor === g.me && me && start.act === 'stop:' + me.node && g.options.some((o) => o.to)) {
+    } else if (
+      g.actor === g.me &&
+      me &&
+      start.act === 'stop:' + me.node &&
+      (g.options.some((o) => o.to) || g.plans?.length) &&
+      !trip
+    ) {
       dragging = cars[me.colour]
       transitions.delete(dragging)
       const ray = new T.Raycaster()
@@ -633,7 +759,10 @@ export function build(table, onAction, artwork = false) {
         const over = hit(e.clientX, e.clientY)
         const id = over?.startsWith('stop:') ? over.slice(5) : null
         const to = id ? (g.options.some((o) => o.to === id) ? id : null) : closest(e.clientX, e.clientY, true)
-        if (to) onAction('move', to)
+        if (g.street) {
+          const stop = over?.startsWith('building:') ? over.slice(9) : id || closest(e.clientX, e.clientY)
+          if (stop) onAction('inspect', stop)
+        } else if (to) onAction('move', to)
       } else if (!start.moved && start.act) onAction(...start.act.split(':'))
     }
     start = null
@@ -655,6 +784,12 @@ export function build(table, onAction, artwork = false) {
   })
   return {
     resize,
+    travel,
+    showRoute,
+    finishRide() {
+      if (trip && !manual && !settings.follow) Object.assign(goal, trip.before)
+      trip = null
+    },
     control(action, id) {
       manual = action !== 'reset'
       control(action, id)

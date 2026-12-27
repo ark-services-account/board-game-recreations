@@ -129,10 +129,10 @@ test(
   },
 )
 
-for (const count of [4, 6])
+for (const count of [2, 4, 6])
   test(count + ' remote seats complete eight rounds with no leaked draws', { timeout: 20000 }, async (t) => {
     const { open } = await fixture(t)
-    const host = await open({ action: 'create', name: 'Host' })
+    const host = await open({ action: 'create', street: true, name: 'Host' })
     let s = await host.state()
     const seats = [host]
     for (let i = 1; i < count; i++) {
@@ -153,9 +153,17 @@ for (const count of [4, 6])
         s.market.length,
         Math.min(count + 1, 36 - s.done.length - s.players.filter((p) => p.job).length),
       )
-      assert.doesNotMatch(JSON.stringify(s), /"(token|key|account|events|pile)":/)
-      seats[s.actor].send({ ...bot(s), rev: s.rev })
+      assert.doesNotMatch(JSON.stringify(s), /"(token|key|account|events|pile|diceSeed)":/)
+      const actor = seats[s.actor]
+      const cmd = { ...bot(s), rev: s.rev, request: randomUUID() }
+      actor.send(cmd)
       s = await host.state(s.rev + 1)
+      if (cmd.action === 'roll' && s.ride.number === 1) {
+        actor.send(cmd)
+        const copy = await actor.wait((m) => m.ack === cmd.request && m.state)
+        assert.deepEqual(copy.state.ride, s.ride)
+        assert.equal(copy.state.rev, s.rev)
+      }
     }
     for (const c of seats.slice(1)) assert.deepEqual((await c.state(s.rev)).winners, s.winners)
   })

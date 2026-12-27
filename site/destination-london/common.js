@@ -4,8 +4,8 @@ export const colours = ['#00a996', '#ed583e', '#3891f4', '#a772e3', '#ffb91d', '
 export const paints = ['Teal', 'Vermilion', 'Blue', 'Violet', 'Gold', 'Lime']
 export const nodes = Object.fromEntries(data.nodes.map((n) => [n.id, n]))
 export const jobs = Object.fromEntries(data.jobs.map((j) => [j.id, j]))
-export const label = (id) => nodes[id].label
-export const pos = (id) => [(nodes[id].x - 6) * 1.65, (nodes[id].z - 4.5) * 1.65]
+export const label = (id) => data.squares[id].label
+export const pos = (id) => data.squares[id].at
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
 const paths = {
   back: 'M20 12H4m7-7-7 7 7 7',
@@ -38,7 +38,7 @@ const paths = {
 }
 export const icon = (k) =>
   k ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>' : ''
-export function flatMap(g, selected) {
+export function flatMap(g, selected, via = []) {
   const coord = (id) => {
     const [x, z] = pos(id)
     return [500 + x * 47, 372 + z * 47]
@@ -48,19 +48,48 @@ export function flatMap(g, selected) {
   const goal = selected || (route && jobs[route][g.players[g.me].onboard ? 'dropoff' : 'pickup'])
   return (
     '<svg viewBox="0 0 1000 750" aria-label="London street map" role="group"><rect x="2" y="2" width="996" height="746" rx="26" fill="#d9dfbf" stroke="#f1c170" stroke-width="5"/><path d="M0 615Q200 495 500 511T1000 515" stroke="#65b6bd" stroke-width="59" fill="none"/>' +
-    data.edges
+    data.streets
       .map((e) => {
-        const [x, y] = coord(e.a),
-          [u, v] = coord(e.b)
-        const segment = '<path d="M' + x + ' ' + y + 'L' + u + ' ' + v + '"'
+        const path = e.ids.map((id) => coord(id).join(',')).join(' ')
         return (
-          segment +
-          ' stroke="#456260" stroke-width="19"/>' +
-          segment +
-          ' stroke="' +
-          (e.bridge ? '#ffbe48' : '#fff7d9') +
-          '" stroke-width="10"/>'
+          '<polyline points="' +
+          path +
+          '" fill="none" stroke="#273546" stroke-linejoin="round" stroke-width="46"/>' +
+          e.ids
+            .slice(1, -1)
+            .map((id) => {
+              const [x, y] = coord(id)
+              return (
+                '<rect x="' +
+                (x - 18) +
+                '" y="' +
+                (y - 18) +
+                '" width="36" height="36" rx="6" fill="' +
+                (via.includes(id) ? '#fda816' : e.bridge ? '#f5c886' : '#fff8dc') +
+                '"/>'
+              )
+            })
+            .join('')
         )
+      })
+      .join('') +
+    Object.entries(data.squares)
+      .filter(([id, s]) => s.road)
+      .map(([id]) => {
+        const [x, y] = coord(id)
+        return (g?.players || [])
+          .filter((p) => p.node === id)
+          .map(
+            (p, i) =>
+              '<circle cx="' +
+              (x + i * 11) +
+              '" cy="' +
+              y +
+              '" r="19" fill="' +
+              colours[p.colour] +
+              '" stroke="#123" stroke-width="3"/>',
+          )
+          .join('')
       })
       .join('') +
     data.nodes

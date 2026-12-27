@@ -13,6 +13,12 @@ Local run on Windows, 27 December 2026, Node 26.13.0 and Playwright 1.62.1.
 | Shared 20 Categories browser regression | Two tests passed. |
 | Layout review | Checked 320 × 568, 390 × 844, 430 × 932, 768 × 1024, 844 × 390 and 1366 × 820 viewports. Adjusted portrait framing, label width, controls and catalogue crop. |
 
-## Limits
+## Initial local build limits
 
 All peers used local networking. One restart check retained an in-memory database across listeners. A separate test restarted Node against a temporary SQLite file and verified the paused turn and duplicate-action protection. Physical iPhone, iPad and Android performance, haptics, installation, external network conditions and real family play balance remain unverified. The Android device tool could not verify daemon ownership. This host lacks an iOS Simulator and a Docker CLI. The shared Docker build and a public release were not run here. The 25–45 minute estimate is the design target.
+
+## Street board revision
+
+- Tested 35 additional seeded two-to-six-seat matches, every road in both directions, bridge and stop costs, all six faces, illegal waypoints, deliveries, resumed positions and duplicate rolls. Socket runs cover two, four and six remote seats. The four-action tests still cover earlier rooms.
+- Chromium used touch input on the die mesh after a route drag. WebKit and Firefox played on the accessible map. A separate animated Chromium run used the phone layout with the 3D die. Browser emulation does not establish physical phone performance.
+- One six-sided die and automatic pickup and delivery are design choices for this original street variant. The reference rulebook contains no roll rules. Human play balance, particularly long trips in eight rounds, remains unmeasured.
