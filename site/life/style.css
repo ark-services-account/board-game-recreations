@@ -760,7 +760,7 @@ body[data-view='board'] [data-ui='map'] {
   font-size: min(15vw, 9vh);
 }
 #spin .spinning {
-  transition: transform 1.75s cubic-bezier(0.19, 0.77, 0.23, 1);
+  transition: transform 3.15s cubic-bezier(0.19, 0.77, 0.23, 1);
 }
 .history p {
   border-bottom: 1px solid #dfdcd2;
@@ -970,5 +970,114 @@ body[data-view='board'] [data-ui='map'] {
       transform: none;
       opacity: 1;
     }
+  }
+}
+
+.actions button.blind {
+  min-width: 0;
+  padding: 5px;
+  aspect-ratio: 0.715;
+  background: repeating-linear-gradient(45deg, #193754 0 3px, #224769 3px 5px);
+  color: #ffe5a3;
+  border: 3px double #f5cc83;
+  border-radius: 9px;
+  box-shadow:
+    0 5px 0 #917552,
+    0 8px 13px #2c160844;
+  animation: deal 0.52s backwards;
+}
+.actions .blind:nth-child(2) {
+  animation-delay: 0.11s;
+}
+.actions .blind:nth-child(3) {
+  animation-delay: 0.22s;
+}
+.blind span {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  border: 1px solid #f6d39177;
+  border-radius: 5px;
+  font: bold clamp(13px, 3.8vw, 19px) Georgia;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.blind svg {
+  width: 32px;
+  height: 32px;
+}
+.actions button.blind.revealed {
+  background: #ffefc9;
+  color: #69261c;
+  animation: flip 0.61s both;
+  z-index: 3;
+}
+@keyframes flip {
+  from {
+    transform: perspective(650px) rotateY(90deg);
+  }
+  to {
+    transform: scale(1.055) translateY(-5px);
+  }
+}
+.supply {
+  background: #174438;
+  color: #fff3cb;
+  padding: 13px;
+  display: grid;
+  gap: 3px;
+  border: 4px double #d7b76e;
+  border-radius: 9px;
+}
+.supply b {
+  font: bold 19px Georgia;
+}
+.paper {
+  position: relative;
+  height: 31px;
+  width: 89px;
+  display: inline-block;
+}
+.paper i {
+  position: absolute;
+  top: 4px;
+  left: calc(var(--n) * 3px);
+  width: 41px;
+  height: 22px;
+  border: 3px double #2b6146;
+  background: #c3e2b3;
+  transform: rotate(calc(var(--n) * 2deg - 12deg));
+  box-shadow: 0 1px 2px #29190466;
+}
+.paper i:nth-child(n + 5) {
+  background: #ffc9bb;
+  border-color: #7e3837;
+}
+.paper i:nth-child(n + 9) {
+  background: #ffe594;
+  border-color: #92511a;
+}
+.paper i:nth-child(n + 13) {
+  background: #c6ddff;
+  border-color: #424c83;
+}
+.paper i:before {
+  content: '£';
+  display: block;
+  color: #282619;
+  text-align: center;
+  font: bold 14px Georgia;
+}
+@media (max-height: 600px) {
+  .actions button.blind {
+    height: 111px;
+    aspect-ratio: auto;
+  }
+  .blind span {
+    gap: 4px;
   }
 }

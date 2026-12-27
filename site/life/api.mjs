@@ -173,6 +173,11 @@ export async function lifeRequest(req, user) {
       actor(g) !== me &&
       now - Math.max(g.updated, seen.get(current.token) || 0) > 90000,
     options: me === actor(g) && g.phase !== 'finished' ? choices(g, board) : [],
-    players: players.map(({ token, account, ...p }) => p),
+    players: players.map(({ token, account, cash, ...p }, i) => ({
+      ...p,
+      // Other seats see the size of the pile, not an account balance.
+      notes: [1, 2, 3, 4, 7, 12, 17, 22, 34, 54, 74, 94, 154, 254, 354, 454].filter((min) => cash >= min).length,
+      ...(i === me || g.phase === 'finished' ? { cash } : {}),
+    })),
   }
 }

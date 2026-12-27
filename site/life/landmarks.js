@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roadOptions } from './motion.mjs'
 
 const { PI, sin, cos } = Math
@@ -12,7 +13,8 @@ const gold = '#f6ae32',
   glass = '#254453',
   light = '#ffce64',
   walnut = '#632e1c'
-const cube = new T.BoxGeometry(),
+const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.092),
+  cube = new T.BoxGeometry(),
   drum = new T.CylinderGeometry(1, 1, 1, 16),
   cone = new T.ConeGeometry(1, 1, 12),
   dome = new T.SphereGeometry(1, 16, 8, 0, 2 * PI, 0, PI / 2),
@@ -43,10 +45,12 @@ function casting(build) {
       normals.push(point.x, point.y, point.z)
       colors.push(rgb.r, rgb.g, rgb.b)
     }
-    for (const i of shape.index.array) indices.push(i + offset)
+    if (shape.index) for (const i of shape.index.array) indices.push(i + offset)
+    else for (let i = 0; i < shape.attributes.position.count; i++) indices.push(i + offset)
   }
   build(
-    (...args) => piece(cube, ...args),
+    (c, x, y, z, w, h, d, ...rot) =>
+      piece(w > 0.3 && h > 0.09 && d > 0.25 ? bevel : cube, c, x, y, z, w, h, d, ...rot),
     (...args) => piece(drum, ...args),
     piece,
   )
@@ -64,9 +68,19 @@ function architecture(type) {
     box(walnut, 0, 0.046, 0, 2.26, 0.092, 1.16)
     box(gold, 0, 0.105, 0, 2.22, 0.042, 1.12)
     box(jade, 0, 0.142, 0, 2.18, 0.04, 1.09)
+    if (['college', 'bank', 'chapel', 'estate', 'hospital', 'tower'].includes(type))
+      for (const side of [-1, 1]) {
+        const x = side * 0.922
+        box(walnut, x, 0.203, 0.434, 0.286, 0.109, 0.157)
+        for (let j = -1; j <= 1; j++) {
+          part(dome, j ? '#306536' : '#739640', x + j * 0.093, 0.251, 0.433, 0.077, 0.118, 0.072)
+          part(dome, j ? '#f9bd35' : '#e56641', x + j * 0.093, 0.342, 0.451, 0.033, 0.041, 0.033)
+        }
+      }
     function window(x, y, z, w = 0.14, h = 0.22) {
       box(ivory, x, y, z, w + 0.048, h + 0.055, 0.045)
       box(glass, x, y, z + 0.021, w, h, 0.036)
+      box(ivory, x, y, z + 0.045, 0.015, h, 0.012)
       box(light, x, y + h * 0.21, z + 0.043, w * 0.75, h * 0.31, 0.012)
       box(ivory, x, y - h * 0.53, z + 0.043, w + 0.067, 0.028, 0.075)
     }
@@ -76,6 +90,7 @@ function architecture(type) {
     }
     function flag(x, y, z) {
       post(gold, x, y + 0.22, z, 0.014, 0.49, 0.014)
+      part(dome, gold, x, y + 0.46, z, 0.039, 0.055, 0.039)
       box(red, x + 0.161, y + 0.354, z, 0.3, 0.163, 0.026)
       box(ivory, x + 0.161, y + 0.354, z + 0.014, 0.3, 0.026, 0.013)
     }
@@ -120,6 +135,8 @@ function architecture(type) {
       box(ivory, 0, 0.597, 0, 1.64, 0.87, 0.73)
       for (const s of [-1, 1]) {
         box(roof, 0, 1.16, s * 0.224, 1.84, 0.094, 0.59, 0, s * 0.64)
+        for (let j = -4; j <= 4; j++)
+          box('#71809a', 0.201 * j, 1.211, s * 0.256, 0.019, 0.032, 0.58, 0, s * 0.64)
         for (let i = 0; i < 2; i++) {
           const x = s * (0.433 + i * 0.246)
           window(x, 0.646, 0.364, 0.122, 0.365)
@@ -170,6 +187,21 @@ function architecture(type) {
       for (const z of [-0.235, 0.087])
         for (const y of [0.485, 1.04]) box(glass, 0.977 * s, y, z, 0.027, 0.242, 0.123)
       box(roof, 0, 1.482, -0.062 + s * 0.22, 2.075, 0.089, 0.545, 0, s * 0.56)
+      for (let j = 0; j < 7; j++) {
+        const dz = 0.067 * j
+        box(
+          j % 2 ? '#44556b' : '#38495f',
+          0,
+          1.682 - dz * 0.625,
+          -0.062 + s * dz,
+          2.082,
+          0.03,
+          0.105,
+          0,
+          s * 0.56,
+        )
+      }
+      for (let j = 0; j < 5; j++) box(ivory, s * 0.971, 0.292 + j * 0.208, 0.302, 0.103, 0.104, 0.043)
       if (palace) {
         post(ivory, s * 0.834, 0.837, 0.19, 0.223, 1.364, 0.223)
         part(cone, navy, s * 0.834, 1.862, 0.19, 0.308, 0.744, 0.308)
@@ -286,7 +318,7 @@ export const themeFor = (id) => Object.keys(themes).find((k) => themes[k].includ
 export const sites = [
   [1, -1.89, 6.247, 0.655, 0.12],
   [12, 1.89, 6.25, 0.655, -0.12],
-  [11, 3.845, 8.57, 0.472, -0.04],
+  [11, 3.65, 10.51, 0.418, -0.04],
   [25, 5.8, 6.81, 0.632, -0.21],
   [20, 9.25, 5.74, 0.664, -0.35],
   [35, 6.52, -0.15, 0.62, -0.35],
@@ -303,14 +335,17 @@ export const sites = [
   [86, 6.624, -4.1, 0.526, -0.1],
 ]
 
-export function landmarks(scene, deckHeight) {
+export function landmarks(scene, deckHeight, clear) {
   const built = new Map(),
     places = []
   function model(type) {
     if (!built.has(type)) built.set(type, architecture(type))
     return built.get(type).clone()
   }
-  for (const [id, x, z, s, a] of sites) {
+  for (const [id, x, z, requested, a] of sites) {
+    let s = requested
+    while (s > 0.25 && !clear(x, z, 2.26 * s, 1.16 * s, a)) s -= 0.025
+    if (s <= 0.25) continue
     const m = model(themeFor(id))
     m.rotation.y = a
     m.position.set(x, deckHeight(x, z, false) - 0.016, z)
@@ -327,10 +362,28 @@ export function landmarks(scene, deckHeight) {
   scene.add(support)
   scene.add(stage)
   stage.visible = false
-  let current = null
+  let current = null,
+    spot = null
+  // Park the model only on scenery. Test the whole plinth including its spring overshoot.
+  function findSpot(car) {
+    for (const size of [0.72, 0.57, 0.44, 0.34]) {
+      for (const dz of [-1.53, -1.17, -1.96, -0.68, 0.05, -2.48]) {
+        for (const dx of [0, -0.65, 0.65, -1.28, 1.28, -1.81, 1.81]) {
+          if (Math.hypot(dx, dz) < 1.16) continue
+          const x = car.x + dx,
+            z = car.z + dz
+          if (Math.abs(x) > 10 - size || z < -12.65 + size * 0.61 || z > 10.64 - size * 0.61) continue
+          if (Math.abs(x + 5.62) < 2.14 + size && Math.abs(z - 2.27) < 1.18 + size * 0.6) continue
+          if (clear(x, z, 2.54 * size, 1.32 * size, 0.12)) return { x, z, size }
+        }
+      }
+    }
+    return false
+  }
   function display(id) {
     if (id === current) return
     current = id
+    spot = null
     stage.clear()
     if (id != null) {
       const m = model(themeFor(id))
@@ -341,18 +394,18 @@ export function landmarks(scene, deckHeight) {
   function frame(t, car, amount, overview) {
     stage.visible = amount > 0 && current != null
     support.visible = false
+    if (stage.visible && spot === null) spot = findSpot(car)
+    if (!spot) stage.visible = false
     if (stage.visible) {
-      const { x, z } = car
-      const sx = x + (x > 0 ? -0.47 : 0.47),
-        sz = z - 1.56
+      const { x: sx, z: sz } = spot
       // The rising plinth clears the raised track, even next to the crossing.
       let floor = 0
       for (const dx of [-0.93, 0, 0.93])
         for (const dz of [-0.4, 0, 0.4]) floor = Math.max(floor, deckHeight(sx + dx, sz + dz, false) - 0.02)
       if (Math.abs(sz + 1.55) < 1.08 && Math.abs(sx + 3.7) < 1.84) floor = Math.max(floor, 0.818)
       stage.position.set(sx, floor, sz)
-      stage.rotation.y = x > 0 ? 0.26 : -0.26
-      const size = amount * (innerHeight < 650 || innerWidth > 550 ? 0.72 : 0.875)
+      stage.rotation.y = 0.12
+      const size = amount * spot.size
       stage.scale.setScalar(size)
       support.visible = floor > 0.04
       support.position.copy(stage.position)

@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { roadOptions, advance, duration, progress, hopMs, settleMs, readyMs } from './life/motion.mjs'
+import { cashEffect, roadOptions, advance, duration, progress, driveMs, wheelView, spinMs, settleMs } from './life/motion.mjs'
 import assert from 'node:assert/strict'
 import { begin, bot, choices, driver, play } from './life/game.mjs'
 import { existsSync, readFileSync } from 'node:fs'
@@ -17,6 +17,12 @@ const room = (b) => {
   return g
 }
 const spin = (g, b, n, flags) => play(g, b, { key: 'spin', flags }, () => n)
+test('paper cash changes distinguish loans from earnings', () => {
+  assert.equal(cashEffect({ cash: 3, loans: 0 }, { cash: 18, loans: 1 }), -5)
+  assert.equal(cashEffect({ cash: 3, loans: 0 }, { cash: 18, loans: 0 }), 15)
+  assert.equal(cashEffect({ notes: 3 }, { notes: 6 }), 0)
+})
+
 test('road previews line up with the board and retain their server keys', () => {
   const b = { nodes: [{ next: [1, 2] }, { x: 4 }, { x: -3 }] }
   const g = { phase: 'route', turn: 0, players: [{ pos: 0 }], options: [{ key: '0' }, { key: '1' }] }
@@ -31,25 +37,23 @@ test('road previews line up with the board and retain their server keys', () => 
   assert.equal(roadOptions(g, b), g.options)
 })
 
-test('every travelled space gets a peak and a landing even with slow frames', () => {
+test('driving visits every space without braking between them and only my spin moves the camera', () => {
   const path = Array.from({ length: 9 }, (_, i) => i)
   const total = duration({ path })
-  assert.equal(total, duration({}) + readyMs + 8 * hopMs + settleMs)
+  assert.equal(total, duration({}) + 8 * driveMs + settleMs)
+  assert.equal(wheelView(spinMs, true), 1)
   for (const interval of [16, 90, 620]) {
     let ms = 0, last = 0
-    const peaks = [], landings = []
-    for (let frame = 0; frame < 1000 && ms < total; frame++) {
+    const arrivals = []
+    while (ms < total) {
       ms = advance(ms, interval, 8)
-      const { index, lift, landed } = progress(ms, 8)
-      if (lift === 1) peaks.push(index + 1)
-      if (landed !== last) {
-        assert.equal(lift, 0)
-        landings.push(landed)
-        last = landed
-      }
+      const { index, u, landed } = progress(ms, 8)
+      assert.equal(wheelView(ms, false), 0)
+      assert.ok(index + u >= last)
+      if (landed !== last) arrivals.push(landed)
+      last = landed
     }
-    assert.deepEqual(peaks, path.slice(1))
-    assert.deepEqual(landings, path.slice(1))
+    assert.deepEqual(arrivals, path.slice(1))
   }
 })
 test('red stops and occupied spaces use the actual route for pacing', () => {
@@ -61,7 +65,7 @@ test('red stops and occupied spaces use the actual route for pacing', () => {
     spin(g, b, roll)
     const count = roll === 1 ? 2 : 3
     assert.equal(g.spin.path.length - 1, count)
-    assert.equal(duration(g.spin), duration({}) + readyMs + count * hopMs + settleMs)
+    assert.equal(duration(g.spin), duration({}) + count * driveMs + settleMs)
   }
 })
 test('tied starts, tuition once, occupied squares and career stop', () => {
@@ -79,12 +83,34 @@ test('tied starts, tuition once, occupied squares and career stop', () => {
   assert.equal(g.phase, 'career')
   for (const deck of ['jobs', 'pay']) {
     assert.equal(choices(g, b).length, 3)
-    play(g, b, { key: String(g[deck][2]) })
+    play(g, b, { key: deck === 'jobs' ? 'pick-2' : String(g[deck][2]) })
     assert.equal(g[deck].length, 9)
   }
   assert.ok(p.degree)
   assert.equal(g.phase, 'end')
 })
+test('career, university and replacement jobs deal three concealed slots, even with one eligible job', () => {
+  const b = course(['start'], ['degree'], ['job'])
+  for (const pos of [0, 1, 2]) for (const slot of [0, 1, 2]) {
+    const g = room(b), p = g.players[0]
+    g.jobs = [0, 1, 2, 7]
+    g.pay = [5, 6, 7, 9]
+    g.phase = pos ? 'move' : 'start'
+    if (pos === 2) { p.pos = 1; spin(g, b, 1) }
+    else if (pos) spin(g, b, pos)
+    else play(g, b, { key: '1' })
+    const cards = choices(g, b)
+    assert.deepEqual(cards.map((o) => o.key), ['pick-0', 'pick-1', 'pick-2'])
+    assert.ok(cards.every((o) => o.type === 'blind' && !o.detail))
+    assert.throws(() => play(g, b, { key: '7' }))
+    play(g, b, { key: cards[slot].key })
+    assert.equal(p.job, pos === 1 ? slot : 7)
+    assert.equal(p.salary, pos === 1 ? null : slot + 5)
+    assert.equal(g.phase, ['move', 'salary', 'end'][pos])
+    assert.ok(!g.jobs.includes(p.job))
+  }
+})
+
 test('job bills go to their owner, and the matching career pays tax', () => {
   const b = course(['start'], ['cash', -8, '2'], ['tax'])
   const g = room(b)
@@ -199,6 +225,9 @@ test(
     const code = a.code
     const b = await send({ action: 'join', name: 'Second', code })
     assert.ok(!JSON.stringify(b).includes(a.token))
+    assert.equal(b.players[b.me].cash, 3)
+    assert.equal(b.players[0].cash, undefined)
+    assert.equal(b.players[0].notes, 3)
     const tokens = [a.token, b.token]
     await send({ code, action: 'start', token: b.token, rev: b.rev }, 400)
     let view = await send({ code, action: 'start', token: a.token, rev: b.rev })
@@ -209,10 +238,16 @@ test(
       const token = tokens[view.actor]
       if (view.actor !== view.me) view = await send({ code, action: 'poll', token })
       assert.ok(!view.deck && !view.jobs && !view.pay)
+      assert.equal(view.players[1 - view.me].cash, undefined)
+      if (view.phase === 'career') {
+        assert.equal(view.options.length, 3)
+        assert.ok(view.options.every((o) => o.type === 'blind' && !o.detail))
+      }
       const key = view.options[0].key
       view = await send({ code, action: 'play', token, key, flags: [4, 5], rev: view.rev })
     }
     assert.equal(view.phase, 'finished')
+    assert.ok(view.players.every((p) => Number.isInteger(p.cash)))
     assert.deepEqual((await send({ code, action: 'poll', token: b.token })).winners, view.winners)
   },
 )

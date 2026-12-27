@@ -1,5 +1,6 @@
+import { supply } from './treasury.js'
 import { createScene, face, colours, sectors } from './scene.js'
-import { spinMs, revealMs, roadOptions } from './motion.mjs'
+import { cashEffect, spinMs, revealMs, roadOptions } from './motion.mjs'
 const $ = (s) => document.querySelector(s),
   ui = $('#display'),
   dialog = $('#dialog')
@@ -168,7 +169,7 @@ function seats(lobby = false) {
           ? !state.me && i
             ? button('remove-' + i, 'Remove', 'tiny')
             : ''
-          : button('car-' + i, money(p.cash), 'tiny')) +
+          : button('car-' + i, i === state.me ? money(p.cash) : pile(p), 'tiny')) +
         '</div>',
     )
     .join('')
@@ -209,7 +210,7 @@ function describe(n) {
             : 'Enjoy the drive.',
       baby: 'Add ' + n.target + ' to your family. Each rival gives ' + price + '.',
       gifts: 'Collect ' + price + ' from each rival.',
-      job: 'Draw a new career and salary.',
+      job: 'Pick a new face-down career and salary.',
       casino: 'Keep £20,000 or choose two numbers for ' + price + '.',
       tax: 'Spin for the career that pays tax.',
       sue: 'Choose a working rival to pay ' + price + '.',
@@ -301,7 +302,9 @@ function table() {
       route: scene ? 'Tap a sign to preview the road.' : 'Choose before spinning.',
       move: g.notice,
       end: g.notice,
-      career: 'Your degree unlocks every career.',
+      career: p.degree
+        ? 'Pick one card. Your degree unlocks every career.'
+        : 'Pick one face-down card to reveal your job and salary.',
       salary: 'Collect this amount each working turn.',
       bet: 'Match either number to win ' + money(g.stake ? g.stake * 5 : p.finish ? 50 : n.v) + '.',
       wedding: '1–3 brings £4,000 each, 4–6 brings £2,000.',
@@ -392,6 +395,18 @@ function table() {
         options
           .map((o, i) => {
             const data = 'data-key="' + o.key + '"'
+            if (o.type === 'blind')
+              return (
+                '<button class="blind" aria-label="' +
+                esc(o.label) +
+                '" ' +
+                data +
+                '><span>' +
+                icon('career') +
+                'Career<small>✦ ' +
+                (i + 1) +
+                ' ✦</small></span></button>'
+              )
             if (o.type && o.type !== 'player')
               return card(o.type + (phase === 'route' && !i ? ' left-road' : ''), o.label, o.detail, data)
             if (o.key === 'spin')
@@ -430,6 +445,13 @@ function table() {
         : '') +
     '</section>'
 }
+function pile(p) {
+  return p.notes
+    ? '<span class="paper" aria-label="Cash pile">' +
+        Array.from({ length: p.notes }, (_, j) => '<i style="--n:' + j + '"></i>').join('') +
+        '</span>'
+    : 'No cash'
+}
 function bank(i = state.me) {
   const g = state,
     p = g.players[i],
@@ -447,7 +469,14 @@ function bank(i = state.me) {
   openPanel(
     'bank',
     i === g.me ? 'Cards & bank' : p.name,
-    row(faceImg(p, i), '<h2>' + money(p.cash) + '</h2>') +
+    row(faceImg(p, i), i === g.me ? '<h2>' + money(p.cash) + '</h2>' : pile(p)) +
+      (i === g.me
+        ? '<div class="supply"><b>Table bank</b><span>' +
+          supply(g).policies +
+          ' of 30 life insurance certificates</span><span>' +
+          supply(g).loans +
+          ' of 12 loan cards</span></div>'
+        : '') +
       '<div class="cards">' +
       (p.job != null
         ? card('career', board.jobs[p.job].name, 'Tax spin ' + (p.job + 1), 'data-ui="taxes"')
@@ -477,7 +506,7 @@ function help() {
   openPanel(
     'help',
     'How to play',
-    '<h3>Finish with the most cash</h3><p>Play against a bot or host a room for 2–6 drivers. Highest spin starts with £3,000 each. Pick a career or borrow £20,000 for university and choose from three jobs and salaries at graduation.</p>' +
+    '<h3>Finish with the most cash</h3><p>Play against a bot or host a room for 2–6 drivers. Highest spin starts with £3,000 each. Start work by picking a face-down career card or borrow £20,000 for university. Graduates pick from three hidden career cards and then choose from three salaries. Board shows the paper money at every seat. Tap the bank tray for remaining certificates and loans.</p>' +
       '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space or a landmark to read about it. At a junction, tap a sign to preview the next ten spaces before choosing. Drag to pan, pinch to zoom or use + and −. Board shows the whole route. Tilt changes the viewing angle. Follow car brings you back to the active driver.</p>' +
       '<h3>Cards & bank</h3><p>Career owners collect matching bills. Your own bill is free. Tax spins charge the matching career. Buy one policy per turn at the end for £25,000. Sell for £15,000 or collect £50,000 at retirement. Tap the bank for loans, sales and trades.</p>' +
       '<h3>Retirement</h3><p>Collect £25,000 per child. Loans cost £25,000 to repay early or £50,000 at retirement. The bridge pays £50,000 to the poorest driver. First to the Mansion gets £200,000. If you run out after retiring, head to the Cottage. Play the two-number bets until everyone arrives. Only cash counts.</p>' +
@@ -510,6 +539,14 @@ async function animate(spin, motion) {
       ui.inert = false
       $('#journey').hidden = true
     }
+    return
+  }
+  if (spin.player !== state.me) {
+    announce(-1)
+    await pause(spinMs)
+    announce(0)
+    await pause(revealMs)
+    $('#journey').hidden = true
     return
   }
   const layer = $('#spin'),
@@ -572,9 +609,26 @@ async function send(action, body = {}) {
     if (!keep && (action !== 'poll' || modal === 'trade' || modal === 'bank' || modal === 'road'))
       dialog.close()
     if (next.phase !== state?.phase) flags = []
+    if (action === 'play' && state?.phase === 'career' && body.key?.startsWith('pick-')) {
+      const picked = ui.querySelector('.blind[data-key="' + body.key + '"]')
+      if (picked) {
+        const person = next.players[next.me]
+        picked.classList.add('revealed')
+        picked.innerHTML =
+          '<span>' +
+          icon('career') +
+          esc(board.jobs[person.job].name) +
+          '<small>' +
+          (person.salary == null ? 'Graduate' : money(board.salaries[person.salary].v)) +
+          '</small></span>'
+        ui.inert = true
+        await pause(1700)
+        ui.inert = false
+      }
+    }
     const change =
-      fresh && state.players[next.spin.player]
-        ? next.players[next.spin.player].cash - state.players[next.spin.player].cash
+      fresh && next.spin.player === next.me && state.players[next.spin.player]
+        ? cashEffect(state.players[next.spin.player], next.players[next.spin.player])
         : 0
     state = next
     localStorage[key + next.code] = next.token
@@ -662,6 +716,7 @@ function previewRoad(i) {
   )
 }
 function tap(type, i) {
+  if (type === 'bank') return bank()
   if (type === 'road') return previewRoad(i)
   if (busy && !polling) return
   if (type === 'wheel') {
@@ -822,8 +877,8 @@ document.addEventListener('click', async (e) => {
       const asset = arg === 'policy' ? 'policy' : i
       if (cmd === 'sell') return send('play', { key: cmd, asset })
       const others = state.players.flatMap((p, j) =>
-        p !== me() && !p.retired && p.cash > 0
-          ? ['<option value="' + j + '">' + esc(p.name) + ' · ' + money(p.cash) + '</option>']
+        p !== me() && !p.retired && p.notes > 0
+          ? ['<option value="' + j + '">' + esc(p.name) + '</option>']
           : [],
       )
       if (!others.length) return say('No eligible buyers.')

@@ -48,8 +48,114 @@ function stock(random, wood) {
   return finish(c, wood ? 8 : 3)
 }
 const stops = ['start', 'wedding', 'retire', 'degree', 'bridge', 'mansion', 'cottage', 'fork']
+// Printed centre lines also guide the steering, clearance checks and crossbars.
+const spans = [
+  [42, 46],
+  [111, 114],
+  [124, 126],
+]
+export function roads(board) {
+  const { nodes } = board
+  // Give the two converging lanes separate space for their last captions.
+  Object.assign(nodes[56], { x: -6.62, z: -11.35 })
+  Object.assign(nodes[63], { x: -5.84, z: -10.25 })
+  Object.assign(nodes[65], { x: -3.26, z: -10.32 })
+  Object.assign(nodes[66], { x: -3.42, z: -9.3 })
+  Object.assign(nodes[67], { x: -3.49, z: -8.28 })
+  Object.assign(nodes[75], { x: 3.86, z: -6.34 })
+  Object.assign(nodes[76], { x: 4.41, z: -6.99 })
+  Object.assign(nodes[77], { x: 4.44, z: -9.17 })
+  Object.assign(nodes[78], { x: 4.58, z: -10.16 })
+  Object.assign(nodes[111], { x: 6.25, z: -7.99 })
+  Object.assign(nodes[114], { x: 2.57, z: -7.99 })
+  Object.assign(nodes[115], { x: 1.53, z: -7.81 })
+  Object.assign(nodes[124], { x: -1.96, z: -12.07 })
+  Object.assign(nodes[126], { x: -4.66, z: -9.99 })
+  const decks = spans.map(([start, end]) => {
+    const a = nodes[start],
+      b = nodes[end],
+      dx = b.x - a.x,
+      dz = b.z - a.z
+    const length = Math.hypot(dx, dz),
+      angle = Math.atan2(dz, dx)
+    const along = (x, z) => ((x - a.x) * dx + (z - a.z) * dz) / length
+    const arch = (s) =>
+      0.012 + 1.07 * (1 - T.MathUtils.smoothstep(Math.abs(s - length / 2), 0.23, length / 2 - 0.37))
+    for (let i = start; i <= end; i++) {
+      const f = (i - start) / (end - start)
+      Object.assign(nodes[i], { x: a.x + dx * f, z: a.z + dz * f, y: 0 })
+    }
+    return { a, b, start, end, length, angle, along, arch }
+  })
+  const edges = [],
+    paths = new Map(),
+    samples = []
+  for (const p of nodes)
+    for (const id of p.next) {
+      const q = nodes[id],
+        prev = nodes.filter((n) => n.next.includes(p.id)),
+        incoming = nodes.filter((n) => n.next.includes(id))
+      const deck = decks.find((s) => p.id >= s.start && p.id < s.end)
+      const a = deck || p.next.length > 1 || prev.length !== 1 ? p : prev[0]
+      const b = deck || incoming.length > 1 || q.next.length !== 1 ? q : nodes[q.next[0]]
+      const curve = new T.CubicBezierCurve(
+        new T.Vector2(p.x, p.z),
+        new T.Vector2(p.x + (q.x - a.x) * 0.16, p.z + (q.z - a.z) * 0.16),
+        new T.Vector2(q.x - (b.x - p.x) * 0.16, q.z - (b.z - p.z) * 0.16),
+        new T.Vector2(q.x, q.z),
+      )
+      curve.arcLengthDivisions = 24
+      const edge = { p, q, curve, deck }
+      edges.push(edge)
+      paths.set(p.id + ':' + id, edge)
+      for (const v of curve.getPoints(14)) samples.push({ x: v.x, z: v.y })
+    }
+  // Signed distance from the rotated footprint to the nearest lane or spinner.
+  function clear(x, z, w, d, angle = 0) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle)
+    function distance(px, pz) {
+      const dx = px - x,
+        dz = pz - z
+      return Math.hypot(
+        Math.max(0, Math.abs(c * dx - s * dz) - w / 2),
+        Math.max(0, Math.abs(s * dx + c * dz) - d / 2),
+      )
+    }
+    const [wx, wz, r] = board.wheel
+    return distance(wx, wz) > r + 0.31 && !samples.some((p) => distance(p.x, p.z) < 0.555)
+  }
+  return { edges, decks, paths, clear }
+}
+function caption(c, n, angle = 0) {
+  const stop = stops.includes(n.kind)
+  c.save()
+  // Keep lettering upright. Only rotate on steep, straight stretches.
+  if (Math.abs(angle) > Math.PI / 2) angle += angle > 0 ? -Math.PI : Math.PI
+  if (!stop && Math.abs(angle) > 1.02) c.rotate(angle)
+  c.scale(0.01, 0.01)
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = stop ? '#fff6da' : '#291606'
+  const text = n.kind === 'start' ? 'START' : n.title
+  const words = text.split(' ')
+  const rows = text.length > 10 && words.length > 1 ? [words.slice(0, -1).join(' '), words.at(-1)] : [text]
+  if (n.v)
+    rows.push(
+      (n.kind === 'cash' ? (n.v < 0 ? '−' : '+') : '') + '£' + (Math.abs(n.v) * 1000).toLocaleString('en-GB'),
+    )
+  rows.forEach((s, i) => {
+    const limit = rows.length > 2 && i !== 1 ? 61 : 66
+    let size = stop ? 16 : 14
+    c.font = 'bold ' + size + 'px Georgia'
+    size = Math.min(size, (limit * size) / Math.max(1, c.measureText(s).width))
+    c.font = 'bold ' + size + 'px Georgia'
+    c.fillText(s, 0, (i - (rows.length - 1) / 2) * 15)
+  })
+  c.restore()
+}
 // Draw the whole road in one pass per ink. Shared edges stay continuous through bends and forks.
-function print(c, board, image) {
+function print(c, board, route, image) {
   const { nodes } = board
   c.save()
   c.scale(c.canvas.width / width, c.canvas.height / height)
@@ -57,34 +163,36 @@ function print(c, board, image) {
   c.fillStyle = '#688643'
   c.fillRect(-10.5, -13, 21, 24)
   if (image) c.drawImage(image, -10.5, -13, 21, 24)
-  const edges = []
-  const line = new Path2D()
-  const elevated = new Path2D()
-  const raised = []
-  for (const p of nodes) {
-    for (const id of p.next) {
-      const q = nodes[id]
-      if (p.id >= 42 && p.id <= 45) continue
-      const prev = nodes.find((n) => n.next.includes(p.id)) || p
-      const next = nodes[q.next[0]] || q
-      const a = p.next.length > 1 ? p : prev
-      const b = q.next.length > 1 ? q : next
-      const curve = new T.CubicBezierCurve(
-        new T.Vector2(p.x, p.z),
-        new T.Vector2(p.x + (q.x - a.x) * 0.17, p.z + (q.z - a.z) * 0.17),
-        new T.Vector2(q.x - (b.x - p.x) * 0.17, q.z - (b.z - p.z) * 0.17),
-        new T.Vector2(q.x, q.z),
-      )
-      const up = p.y > 0 || q.y > 0
-      line.moveTo(p.x, p.z)
-      if (up) elevated.moveTo(p.x, p.z)
-      for (let k = 1; k <= 14; k++) {
-        const v = curve.getPoint(k / 14)
-        line.lineTo(v.x, v.y)
-        if (up) elevated.lineTo(v.x, v.y)
+  const line = new Path2D(),
+    elevated = new Path2D(),
+    raised = [],
+    edges = []
+  for (const edge of route.edges) {
+    const { p, q, curve, deck } = edge
+    if (deck) {
+      // A short printed tongue under each ramp leaves the entire adjoining label on the flat.
+      if (p.id === deck.start || q.id === deck.end) {
+        const v = p.id === deck.start ? p : q,
+          sign = v === p ? 1 : -1
+        line.moveTo(v.x, v.z)
+        line.lineTo(v.x + 0.455 * sign * Math.cos(deck.angle), v.z + 0.455 * sign * Math.sin(deck.angle))
       }
-      edges.push({ p, q, curve })
-      if (up) raised.push({ p, q })
+      continue
+    }
+    edges.push(edge)
+    const up = p.y > 0 || q.y > 0
+    line.moveTo(p.x, p.z)
+    if (up) elevated.moveTo(p.x, p.z)
+    let last = p
+    for (let k = 1; k <= 16; k++) {
+      const v = curve.getPoint(k / 16)
+      line.lineTo(v.x, v.y)
+      if (up) {
+        elevated.lineTo(v.x, v.y)
+        const next = { x: v.x, z: v.y, y: T.MathUtils.lerp(p.y, q.y, T.MathUtils.smoothstep(k / 16, 0, 1)) }
+        raised.push({ p: last, q: next })
+        last = next
+      }
     }
   }
   c.lineCap = c.lineJoin = 'round'
@@ -129,40 +237,15 @@ function print(c, board, image) {
     c.stroke()
   }
   for (const n of nodes) {
-    if (n.id >= 43 && n.id <= 45) continue
+    if (route.decks.some((d) => n.id > d.start && n.id < d.end)) continue
     const prev = nodes.find((v) => v.next.includes(n.id)) || n
     const next = nodes[n.next[0]] || n
-    const angle = Math.atan2(next.z - prev.z, next.x - prev.x)
     c.save()
     c.translate(n.x, n.z)
-    if (n.id && n.next.length === 1) c.rotate(angle + (Math.abs(angle) > Math.PI / 2 ? Math.PI : 0))
-    const stop = stops.includes(n.kind)
-    c.fillStyle = stop ? '#fff4cf' : '#120a04'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.scale(0.01, 0.01)
-    const mark = n.v ? (n.v < 0 ? 'Pay ' : 'Receive ') + '£' + Math.abs(n.v) + ',000' : ''
-    const words = n.title.split(' ')
-    const rows =
-      words.length > 1 && n.title.length > 10 ? [words.slice(0, -1).join(' '), words.at(-1)] : [n.title]
-    if (mark) rows.push(mark)
-    if (n.kind === 'start') rows[0] = 'START'
-    rows.forEach((s, i) => {
-      c.font = 'bold ' + (n.kind === 'start' ? 19 : 14) + 'px "Times New Roman",serif'
-      c.fillText(s, 0, (i - (rows.length - 1) / 2) * 15, 76)
-    })
-    if (['job', 'tax', 'wedding', 'casino', 'baby', 'sue', 'offer'].includes(n.kind)) {
-      c.beginPath()
-      c.arc(0, -45, 12, 0, 2 * Math.PI)
-      c.lineWidth = 2
-      c.strokeStyle = '#fff9e2'
-      c.fillStyle = ['#183963', '#97214a', '#246146'][n.id % 3]
-      c.fill()
-      c.stroke()
-      c.fillStyle = '#fff9e0'
-      c.font = 'bold 15px Georgia'
-      c.fillText({ baby: '♥', wedding: '♥', tax: '£', casino: '♠', job: '★' }[n.kind] || '♦', 0, -44)
-    }
+    if (n.id === 134) c.translate(-0.075, -0.135)
+    if (n.id === 65) c.translate(0.08, 0.085)
+    if (n.id === 77) c.translate(0, -0.035)
+    caption(c, n, [134, 65, 77].includes(n.id) ? 0 : Math.atan2(next.z - prev.z, next.x - prev.x))
     c.restore()
   }
   // The bound edges, centre hinge and printed registration rules.
@@ -177,21 +260,22 @@ function print(c, board, image) {
   return raised
 }
 function elevation(x, z, raised) {
-  let h = 0
+  let h = 0,
+    nearest = 0.89
   for (const { p, q } of raised) {
+    if (Math.abs(x - p.x) > 1.14 || Math.abs(z - p.z) > 1.14) continue
     const dx = q.x - p.x,
       dz = q.z - p.z
     const t = T.MathUtils.clamp(((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz), 0, 1)
     const d = Math.hypot(x - p.x - t * dx, z - p.z - t * dz)
-    if (d > 0.91) continue
-    const y = T.MathUtils.lerp(p.y, q.y, T.MathUtils.smoothstep(t, 0, 1)) * 0.74
+    if (d >= nearest) continue
+    nearest = d
+    const y = T.MathUtils.lerp(p.y, q.y, t) * 0.66
     const ridge = 0.12 * Math.sin(x * 14 - z * 4) * Math.sin(z * 15 + x)
-    h = Math.max(
-      h,
+    h =
       y *
-        (1 - T.MathUtils.smoothstep(d, 0.53, 0.86 + ridge * 0.34)) *
-        (1 + ridge * T.MathUtils.smoothstep(d, 0.45, 0.68)),
-    )
+      (1 - T.MathUtils.smoothstep(d, 0.53, 0.86 + ridge * 0.34)) *
+      (1 + ridge * T.MathUtils.smoothstep(d, 0.53, 0.68))
   }
   return h
 }
@@ -225,14 +309,15 @@ export function tabletop(scene, board, random, refresh, low) {
   base.position.set(0, -0.1, mid)
   base.castShadow = true
   scene.add(base)
-  const scale = low ? 84 : 128
+  const route = roads(board)
+  const scale = low ? 116 : 164
   const ctx = canvas(width * scale, height * scale)
-  const raised = print(ctx, board)
+  const raised = print(ctx, board, route)
   const sheet = finish(ctx)
   sheet.wrapS = sheet.wrapT = T.ClampToEdgeWrapping
   const art = new Image()
   art.onload = () => {
-    print(ctx, board, art)
+    print(ctx, board, route, art)
     sheet.needsUpdate = true
     refresh()
   }
@@ -283,18 +368,26 @@ export function tabletop(scene, board, random, refresh, low) {
     }
   surface.position.z = mid
   scene.add(surface)
-  const bridge = overpass(scene, board)
-  const targets = board.nodes.map(
-    (n) =>
-      new T.Vector3(n.x, (n.id >= 43 && n.id <= 45 ? arch(n.x) : elevation(n.x, n.z, raised)) + 0.022, n.z),
-  )
-  function deckHeight(x, z, bridge) {
-    return (bridge ? arch(x) : elevation(x, z, raised)) + 0.022
+  const bridge = new T.Group()
+  for (const d of route.decks) overpass(bridge, board, d)
+  scene.add(bridge)
+  function deckHeight(x, z, d) {
+    return (d ? d.arch(d.along(x, z)) : elevation(x, z, raised)) + 0.022
   }
-  function space(point) {
+  function spanAt(id) {
+    return route.decks.find((d) => id > d.start && id < d.end)
+  }
+  const targets = board.nodes.map((n) => new T.Vector3(n.x, deckHeight(n.x, n.z, spanAt(n.id)), n.z))
+  function space(point, object) {
+    const surfaceDeck = object?.userData.span || object?.parent.userData.span
+    if (surfaceDeck) {
+      const { start, end, along, length } = surfaceDeck
+      return start + Math.round((along(point.x, point.z) / length) * (end - start))
+    }
     let best = 0.63 ** 2,
       id = -1
     for (const [i, v] of targets.entries()) {
+      if (spanAt(i)) continue
       const d = (point.x - v.x) ** 2 + (point.z - v.z) ** 2
       if (d < best) {
         best = d
@@ -303,7 +396,7 @@ export function tabletop(scene, board, random, refresh, low) {
     }
     return id
   }
-  return { surface, bridge, targets, space, deckHeight }
+  return { surface, bridge, targets, space, deckHeight, route, spanAt }
 }
 // A studio window and its narrow glazing bars reflected in glossy plastic.
 export function daylight(renderer, scene) {
@@ -334,56 +427,67 @@ export function daylight(renderer, scene) {
   renderer.toneMappingExposure = 0.92
 }
 
-// The long straight crosses the final road. A separate arched deck keeps both routes playable.
-const arch = (x) => 0.012 + 1.045 * (1 - T.MathUtils.smoothstep(Math.abs(x + 3.7), 0.22, 2.18))
-function overpass(scene, board) {
-  const c = canvas(1024, 256)
-  c.fillStyle = '#fff6df'
-  c.fillRect(0, 0, 1024, 256)
-  c.fillStyle = '#442816'
-  c.fillRect(0, 22, 1024, 212)
-  c.fillStyle = '#feb826'
-  c.fillRect(0, 25, 1024, 206)
-  c.fillStyle = '#27150c'
-  c.textAlign = 'center'
-  for (let i = 0; i < 4; i++) c.fillRect(127 + 256 * i, 24, 3, 209)
-  for (let i = 0; i < 3; i++) {
-    const n = board.nodes[45 - i],
-      x = (i + 1) * 256
-    c.font = 'bold 34px "Times New Roman",serif'
-    c.fillText(n.title, x, n.v ? 118 : 139, 198)
-    if (n.v) c.fillText((n.v < 0 ? 'Pay ' : 'Receive ') + '£' + Math.abs(n.v) + ',000', x, 154, 201)
+// UVs and guard rails are sampled from the same height function as both car axles.
+function overpass(group, board, d) {
+  const { a, start, end, angle, length, arch } = d,
+    margin = 0.38,
+    run = length - 2 * margin
+  const c = canvas(Math.round(run * 320), 320)
+  c.scale(c.canvas.width / run, 320)
+  c.translate(-margin, 0.5)
+  for (const [colour, w] of [
+    ['#fff6df', 1],
+    ['#442816', 0.89],
+    ['#feb826', 0.856],
+  ]) {
+    c.fillStyle = colour
+    c.fillRect(margin, -w / 2, run, w)
   }
-  const ivory = new T.MeshStandardMaterial({ color: '#f5ecd9', roughness: 0.35 })
-  const group = new T.Group()
-  scene.add(group)
-  const road = new T.PlaneGeometry(4.4, 1.064, 56, 1).rotateX(-Math.PI / 2)
+  c.fillStyle = '#472813'
+  const step = length / (end - start)
+  for (let j = start; j < end; j++) {
+    c.fillRect((j - start + 0.5) * step - 0.009, -0.437, 0.018, 0.874)
+    if (j === start) continue
+    c.save()
+    c.translate((j - start) * step, 0)
+    if (start === 111) c.scale(0.81, 1)
+    c.rotate(Math.abs(angle) > Math.PI / 2 ? Math.PI : 0)
+    caption(c, board.nodes[j])
+    c.restore()
+  }
+  const road = new T.PlaneGeometry(run, 1, 60, 1).rotateX(-Math.PI / 2)
   const pos = road.attributes.position
-  for (let i = 0; i < pos.count; i++) pos.setY(i, arch(pos.getX(i) - 3.7))
+  for (let i = 0; i < pos.count; i++) pos.setY(i, arch(pos.getX(i) + length / 2))
   road.computeVertexNormals()
-  const deck = new T.Mesh(road, new T.MeshStandardMaterial({ map: finish(c), roughness: 0.51 }))
-  deck.position.set(-3.7, 0, -1.55)
+  const deck = new T.Mesh(road, new T.MeshStandardMaterial({ map: finish(c), roughness: 0.55 }))
+  deck.userData.span = d
+  deck.rotation.y = -angle
+  deck.position.set(a.x + (Math.cos(angle) * length) / 2, 0, a.z + (Math.sin(angle) * length) / 2)
   deck.receiveShadow = deck.castShadow = true
   group.add(deck)
-  const box = new T.BoxGeometry()
-  const blocks = []
-  for (let i = 0; i < 56; i++) {
-    const dx = 4.4 / 56,
-      x = -5.9 + i * dx,
-      y = arch(x),
-      dy = arch(x + dx) - y
-    for (const side of [0, -1, 1]) {
-      const mesh = new T.Mesh(box, ivory)
-      mesh.scale.set(Math.hypot(dx, dy) + 0.009, side ? 0.24 : 0.133, side ? 0.065 : 1.062)
-      mesh.position.set(x + dx / 2, y + dy / 2 + (side ? 0.009 : -0.104), -1.55 + side * 0.553)
-      mesh.rotation.z = Math.atan2(dy, dx)
-      mesh.updateMatrix()
-      blocks.push(mesh.matrix)
+  // Extrude each strip vertically, then bend its vertices. A rotated box can
+  // break through the printed face on a steep slope.
+  const ivory = new T.MeshStandardMaterial({ color: '#ffedce', roughness: 0.38 })
+  for (let side = -1; side <= 1; side++) {
+    const strip = new T.BoxGeometry(run, side ? 0.158 : 0.089, side ? 0.05 : 1, 60, 1, 1)
+    const p = strip.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, p.getY(i) + arch(p.getX(i) + length / 2) + (side ? 0.002 : -0.052))
     }
+    strip.computeVertexNormals()
+    const band = new T.Mesh(strip, ivory)
+    band.position.z = side * 0.507
+    band.castShadow = band.receiveShadow = true
+    deck.add(band)
   }
-  const beams = new T.InstancedMesh(box, ivory, blocks.length)
-  blocks.forEach((m, i) => beams.setMatrixAt(i, m))
-  beams.castShadow = beams.receiveShadow = true
-  group.add(beams)
-  return deck
+  deck.traverse((o) => {
+    o.material.transparent = true
+  })
+  d.fade = (v) => {
+    deck.traverse((o) => {
+      o.material.opacity = v
+      o.material.depthWrite = v > 0.97
+      o.castShadow = v > 0.85
+    })
+  }
 }

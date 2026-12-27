@@ -46,15 +46,25 @@ function note(g, msg) {
   g.log.unshift(msg)
   g.log.length = Math.min(40, g.log.length)
 }
-function draw(g, b, p) {
+// Only the backs (slot numbers) leave the server. Pair each with a different salary
+// when there are fewer than three unclaimed jobs open to a non-graduate.
+function chooseCareer(g, b, p, slot) {
   if (p.job != null) {
     g.jobs.push(p.job)
     g.pay.push(p.salary)
   }
-  const i = g.jobs.findIndex((j) => p.degree || !b.jobs[j].degree)
-  p.job = g.jobs.splice(i, 1)[0]
-  p.salary = g.pay.shift()
-  note(g, p.name + ' drew ' + b.jobs[p.job].name + ' and ' + money(b.salaries[p.salary].v) + ' per turn.')
+  const eligible = g.jobs.filter((j) => p.degree || !b.jobs[j].degree).slice(0, 3)
+  const job = eligible[slot % eligible.length]
+  g.jobs = g.jobs.filter((j) => !eligible.includes(j)).concat(eligible.filter((j) => j !== job))
+  p.job = job
+  if (b.nodes[p.pos].kind === 'degree') {
+    g.phase = 'salary'
+    return
+  }
+  p.salary = g.pay.splice(slot, 1)[0]
+  g.pay.push(...g.pay.splice(0, 2))
+  g.phase = p.pos ? 'end' : 'move'
+  note(g, p.name + ' drew ' + b.jobs[job].name + ' and ' + money(b.salaries[p.salary].v) + ' per turn.')
 }
 const total = (g, key) => g.players.reduce((n, p) => n + p[key], 0)
 function advance(g, p) {
@@ -161,7 +171,7 @@ function land(g, b, p, n) {
       gifts(g, b, p, v)
       break
     case 'job':
-      draw(g, b, p)
+      g.phase = 'career'
       break
     case 'tax':
     case 'casino':
@@ -269,7 +279,7 @@ export function choices(g, b) {
   const add = (key, label, detail = '', type = '') => options.push({ key: String(key), label, detail, type })
   const rival = (fn) =>
     g.players.forEach((q, i) => {
-      if (q !== p && fn(q)) add(i, q.name, money(q.cash), 'player')
+      if (q !== p && fn(q)) add(i, q.name, '', 'player')
     })
   const n = b.nodes[p.pos]
   switch (g.phase) {
@@ -281,9 +291,9 @@ export function choices(g, b) {
       add('spin', 'Spin')
       break
     case 'start':
-      add(1, 'Career', 'Draw a job and salary now', 'career')
+      add(1, 'Career', 'Pick a face-down card', 'career')
       if (p.cash >= 20 || (p.loans < 4 && total(g, 'loans') < 12))
-        add(0, 'University', '£20,000 • Pick from three later', 'degree')
+        add(0, 'University', '£20,000 • Graduate first', 'degree')
       break
     case 'route':
       n.next.forEach((id, i) => {
@@ -297,7 +307,7 @@ export function choices(g, b) {
       })
       break
     case 'career':
-      g.jobs.slice(0, 3).forEach((id) => add(id, b.jobs[id].name, 'Colour ' + (id + 1), 'career'))
+      for (let i = 0; i < 3; i++) add('pick-' + i, 'Career card ' + (i + 1), '', 'blind')
       break
     case 'salary':
       g.pay
@@ -459,9 +469,9 @@ export function play(g, b, input, roll = () => 1 + randomInt(10)) {
       if (id === 0) {
         bill(g, b, p, 20)
         g.notice = 'Tuition paid. Stop at Career choice to graduate.'
-      } else draw(g, b, p)
+      }
       g.route = id
-      g.phase = 'move'
+      g.phase = id === 0 ? 'move' : 'career'
       break
     case 'route':
       g.route = id
@@ -469,21 +479,15 @@ export function play(g, b, input, roll = () => 1 + randomInt(10)) {
       g.notice = b.nodes[n.next[id]].title + ' road selected.'
       break
     case 'career':
-    case 'salary': {
-      const job = g.phase === 'career',
-        deck = job ? g.jobs : g.pay
-      deck.splice(deck.indexOf(id), 1)
-      deck.push(...deck.splice(0, 2))
-      if (job) {
-        p.job = id
-        g.phase = 'salary'
-      } else {
-        p.salary = id
-        g.phase = 'end'
-        note(g, p.name + ' chose ' + b.jobs[p.job].name + ' and ' + money(b.salaries[id].v) + '.')
-      }
+      chooseCareer(g, b, p, Number(k.slice(5)))
       break
-    }
+    case 'salary':
+      g.pay.splice(g.pay.indexOf(id), 1)
+      g.pay.push(...g.pay.splice(0, 2))
+      p.salary = id
+      g.phase = 'end'
+      note(g, p.name + ' chose ' + b.jobs[p.job].name + ' and ' + money(b.salaries[id].v) + '.')
+      break
     case 'offer':
       if (k === 'buy') {
         p.cash -= n.v
