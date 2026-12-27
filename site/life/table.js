@@ -241,12 +241,47 @@ export function tabletop(scene, board, random, refresh, low) {
   const xyz = geo.attributes.position
   for (let i = 0; i < xyz.count; i++) xyz.setY(i, elevation(xyz.getX(i), xyz.getZ(i) + mid, raised))
   geo.computeVertexNormals()
-  const surface = new T.Mesh(
-    geo,
-    new T.MeshStandardMaterial({ map: sheet, roughness: 0.59, bumpMap: paper, bumpScale: 0.005 }),
-  )
+  // Keep the fold-out sheet continuous but only submit visible sections. Flat print
+  // needs two triangles per section. The raised roads retain all their samples.
+  const surface = new T.Group()
+  const printMaterial = new T.MeshStandardMaterial({
+    map: sheet,
+    roughness: 0.59,
+    bumpMap: paper,
+    bumpScale: 0.005,
+  })
+  const stride = width * 11 + 1,
+    span = 33
+  for (let row = 0; row < height * 11; row += span)
+    for (let col = 0; col < width * 11; col += span) {
+      const tile = new T.BufferGeometry()
+      for (const [key, attr] of Object.entries(geo.attributes)) tile.setAttribute(key, attr)
+      let flat = true
+      for (let j = 0; flat && j <= span; j++)
+        for (let i = 0; i <= span; i++)
+          if (xyz.getY((row + j) * stride + col + i) > 0) {
+            flat = false
+            break
+          }
+      const indices = [],
+        step = flat ? span : 1
+      for (let j = 0; j < span; j += step)
+        for (let i = 0; i < span; i += step) {
+          const a = (row + j) * stride + col + i,
+            b = a + step * stride
+          indices.push(a, b, a + step, b, b + step, a + step)
+        }
+      tile.setIndex(indices)
+      tile.boundingSphere = new T.Sphere(
+        new T.Vector3((col + span / 2) / 11 - width / 2, 0.5, (row + span / 2) / 11 - height / 2),
+        2.35,
+      )
+      const patch = new T.Mesh(tile, printMaterial)
+      patch.receiveShadow = true
+      patch.castShadow = !flat
+      surface.add(patch)
+    }
   surface.position.z = mid
-  surface.receiveShadow = surface.castShadow = true
   scene.add(surface)
   const bridge = overpass(scene, board)
   const targets = board.nodes.map(

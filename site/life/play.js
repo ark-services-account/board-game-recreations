@@ -1,4 +1,5 @@
 import { createScene, face, colours, sectors } from './scene.js'
+import { spinMs, revealMs } from './motion.mjs'
 const $ = (s) => document.querySelector(s),
   ui = $('#display'),
   dialog = $('#dialog')
@@ -12,7 +13,7 @@ const paths = {
   status: 'M3 9l4-5h10l4 5-9 12zM3 9h18M8 9l4 12 4-12-4-5z',
   map: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
   centre: 'M12 4a8 8 0 1 0 .01 0M12 1v6m0 10v6M1 12h6m10 0h6',
-  rotate: 'M3 12a9 9 0 1 0 3-6L3 9m0-6v6h6',
+  tilt: 'M2 9l10-6 10 6-10 6zM2 14l10 6 10-6',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   menu: 'M3 5h18M3 12h18M3 19h18',
@@ -332,13 +333,17 @@ function table() {
     tool('bank', 'Cards and bank') +
     tool('menu', 'Game menu') +
     '</div>' +
-    '<div class="tools">' +
-    tool('map', 'Whole board') +
-    tool('centre', 'Follow car') +
-    tool('plus', 'Zoom in') +
-    tool('minus', 'Zoom out') +
-    tool('rotate', 'Rotate board') +
-    '</div>' +
+    (scene
+      ? '<div class="views" role="group" aria-label="Camera">' +
+        button('centre', 'Follow car', '', 'centre') +
+        button('map', 'Board', '', 'map') +
+        '</div>' +
+        '<div class="tools">' +
+        tool('plus', 'Zoom in') +
+        tool('minus', 'Zoom out') +
+        button('tilt', 'Tilt', '', 'tilt') +
+        '</div>'
+      : '') +
     '<section class="sheet turn stack" aria-live="polite"><div class="row"><div class="grow">' +
     '<small class="eyebrow"><i class="pip" style="--paint:' +
     colours[g.actor] +
@@ -472,7 +477,7 @@ function help() {
     'help',
     'How to play',
     '<h3>Finish with the most cash</h3><p>Play against a bot or host a room for 2–6 drivers. Highest spin starts with £3,000 each. Pick a career or borrow £20,000 for university and choose from three jobs and salaries at graduation.</p>' +
-      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a tile for its effect, drag to explore and pinch to zoom. Use the target to return to your car.</p>' +
+      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space to read it. Drag to pan, pinch to zoom or use + and −. Board shows the whole route. Tilt changes the viewing angle. Follow car brings you back to the active driver.</p>' +
       '<h3>Cards & bank</h3><p>Career owners collect matching bills. Your own bill is free. Tax spins charge the matching career. Buy one policy per turn at the end for £25,000. Sell for £15,000 or collect £50,000 at retirement. Tap the bank for loans, sales and trades.</p>' +
       '<h3>Retirement</h3><p>Collect £25,000 per child. Loans cost £25,000 to repay early or £50,000 at retirement. The bridge pays £50,000 to the poorest driver. First to the Mansion gets £200,000. If you run out after retiring, head to the Cottage. Play the two-number bets until everyone arrives. Only cash counts.</p>' +
       '<details><summary>Edition & table rules</summary><p>Based on the supplied UK 4560GB set. Missing card faces and unclear spaces use reconstructed values. Tied starts spin again and tied winners share victory. Unowned tax colours pay nothing. A missed turn skips salary. The bank lends automatically, up to four cards per driver and twelve total. If credit runs out, pay available cash. Below £20,000 at the Mansion, play a free Cottage bet. At a tied bridge, the crosser takes priority, then seating order.</p></details>' +
@@ -481,12 +486,29 @@ function help() {
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
-async function animate(spin) {
-  if (scene) {
+function announce(landed) {
+  const el = $('#journey'),
+    spin = state.spin
+  el.hidden = false
+  const steps = (spin.path?.length || 1) - 1
+  el.textContent =
+    landed < 0
+      ? state.players[spin.player].name + ' spins…'
+      : landed === 0
+        ? 'Spun ' + spin.value
+        : landed + ' / ' + steps + '  ·  ' + board.nodes[spin.path[landed]].title
+}
+async function animate(spin, motion) {
+  if (motion) {
     document.body.classList.add('watch-spin')
-    await pause(1210)
-    document.body.classList.remove('watch-spin')
-    if (spin.path) await pause(155 * spin.path.length)
+    ui.inert = true
+    try {
+      await motion
+    } finally {
+      document.body.classList.remove('watch-spin')
+      ui.inert = false
+      $('#journey').hidden = true
+    }
     return
   }
   const layer = $('#spin'),
@@ -497,11 +519,10 @@ async function animate(spin) {
   canvas.getBoundingClientRect()
   canvas.className = 'spinning'
   canvas.style.transform = 'rotate(' + (1440 - (spin.value - 1) * 36) + 'deg)'
-  await pause(840)
+  await pause(spinMs)
   layer.querySelector('strong').textContent = spin.value
-  await pause(410)
+  await pause(revealMs)
   layer.hidden = true
-  if (spin.path) await pause(155 * spin.path.length)
 }
 async function send(action, body = {}) {
   if (busy) {
@@ -557,8 +578,8 @@ async function send(action, body = {}) {
     window.arkRoom = next.phase === 'lobby' ? { game: 'life', code: next.code } : null
     document.documentElement.classList.toggle('ark-playing', playing())
     const show = fresh && !matchMedia('(prefers-reduced-motion:reduce)').matches
-    scene?.update(next, !!show)
-    if (show) await animate(next.spin)
+    const motion = scene?.update(next, !!show, announce)
+    if (show) await animate(next.spin, motion)
     if (playing()) table()
     else lobby()
     if (keep) bank()
@@ -572,7 +593,7 @@ async function send(action, body = {}) {
     pending = null
     if (waiting && state?.rev === waiting.rev) return send(waiting.action, waiting.body)
     if (state && state.phase !== 'finished')
-      timer = setTimeout(poll, state.players[state.actor]?.bot ? 490 : 1350)
+      timer = setTimeout(poll, state.players[state.actor]?.bot ? 1050 : 1100)
   }
 }
 function poll() {
@@ -784,8 +805,8 @@ document.addEventListener('click', async (e) => {
     case 'minus':
       scene?.magnify(cmd === 'plus' ? 0.75 : 1.333)
       break
-    case 'rotate':
-      scene?.rotate()
+    case 'tilt':
+      scene?.tilt()
       break
     case 'peek':
       dialog.close()

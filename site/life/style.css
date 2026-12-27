@@ -505,6 +505,65 @@ dialog[open] {
 .hud .push {
   margin-left: auto;
 }
+.views {
+  left: 12px;
+  top: calc(var(--top) + 66px);
+  display: flex;
+  background: #0d1e38ed;
+  box-shadow: 0 3px 9px #20140a54;
+  border: 1px solid #ebcf8c;
+  border-radius: 8px;
+  padding: 3px;
+}
+.views button,
+.tools button[data-ui='tilt'] {
+  font:
+    800 13px/1 Nunito,
+    sans-serif;
+}
+.views button {
+  background: transparent;
+  color: #fff8de;
+  box-shadow: none;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 42px;
+}
+.views svg {
+  width: 18px;
+  height: 18px;
+}
+body[data-view='follow'] [data-ui='centre'],
+body[data-view='board'] [data-ui='map'] {
+  background: #f5e6bf;
+  color: #13243c;
+}
+.tools button[data-ui='tilt'] {
+  border-radius: 9px;
+  height: 54px;
+  flex-direction: column;
+  gap: 3px;
+}
+#journey {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(var(--bottom) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  text-align: center;
+  pointer-events: none;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    bold 19px/1.2 Georgia,
+    serif;
+  padding: 13px 22px;
+  border: 4px double #ab8449;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px #2513096b;
+}
 .tools {
   right: 13px;
   display: grid;
@@ -700,7 +759,7 @@ dialog[open] {
   font-size: min(15vw, 9vh);
 }
 #spin .spinning {
-  transition: transform 1.04s cubic-bezier(0.19, 0.77, 0.23, 1);
+  transition: transform 1.75s cubic-bezier(0.19, 0.77, 0.23, 1);
 }
 .history p {
   border-bottom: 1px solid #dfdcd2;
@@ -754,7 +813,7 @@ dialog[open] {
     top: 65px;
   }
   .tools {
-    grid-template-columns: 44px 44px;
+    grid-template-columns: 44px;
     gap: 6px;
   }
   .welcome .row button {
@@ -796,6 +855,7 @@ dialog[open] {
   .tools {
     top: auto;
     bottom: 20px;
+    display: flex;
   }
 }
 @media (max-height: 365px) and (orientation: landscape) {
@@ -822,5 +882,37 @@ dialog[open] {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Keep the tools above the road, including the upper-right corner in Board view. */
+@media (min-height: 521px), (orientation: portrait) {
+  .tools {
+    display: flex;
+    top: calc(var(--top) + 66px);
+    right: 12px;
+    gap: 4px;
+    padding: 3px 0;
+  }
+  .tools button[data-ui='tilt'] {
+    height: 44px;
+    gap: 0;
+    font-size: 11px;
+  }
+  .tools button[data-ui='tilt'] svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 373px) {
+  .views button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .views svg {
+    display: none;
+  }
+  .tools {
+    gap: 2px;
   }
 }

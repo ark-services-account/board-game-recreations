@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { advance, duration, progress, hopMs, settleMs, readyMs } from './life/motion.mjs'
 import assert from 'node:assert/strict'
 import { begin, bot, choices, driver, play } from './life/game.mjs'
 import { existsSync, readFileSync } from 'node:fs'
@@ -16,6 +17,39 @@ const room = (b) => {
   return g
 }
 const spin = (g, b, n, flags) => play(g, b, { key: 'spin', flags }, () => n)
+test('every travelled space gets a peak and a landing even with slow frames', () => {
+  const path = Array.from({ length: 9 }, (_, i) => i)
+  const total = duration({ path })
+  assert.equal(total, duration({}) + readyMs + 8 * hopMs + settleMs)
+  for (const interval of [16, 90, 620]) {
+    let ms = 0, last = 0
+    const peaks = [], landings = []
+    for (let frame = 0; frame < 1000 && ms < total; frame++) {
+      ms = advance(ms, interval, 8)
+      const { index, lift, landed } = progress(ms, 8)
+      if (lift === 1) peaks.push(index + 1)
+      if (landed !== last) {
+        assert.equal(lift, 0)
+        landings.push(landed)
+        last = landed
+      }
+    }
+    assert.deepEqual(peaks, path.slice(1))
+    assert.deepEqual(landings, path.slice(1))
+  }
+})
+test('red stops and occupied spaces use the actual route for pacing', () => {
+  const b = course(['start'], ['cash', 1], ['cash', 1], ['degree'])
+  for (const roll of [1, 8]) {
+    const g = room(b)
+    g.phase = 'move'
+    g.players[1].pos = 1
+    spin(g, b, roll)
+    const count = roll === 1 ? 2 : 3
+    assert.equal(g.spin.path.length - 1, count)
+    assert.equal(duration(g.spin), duration({}) + readyMs + count * hopMs + settleMs)
+  }
+})
 test('tied starts, tuition once, occupied squares and career stop', () => {
   const b = course(['start'], ['cash', 1], ['cash', 1], ['degree'], ['cash', 1])
   b.nodes[0].next = [1, 2]

@@ -77,32 +77,71 @@ export function motor(scene, color) {
   const group = new T.Group(),
     pegs = []
   scene.add(group)
-  const resin = paint(color, 0, 0.245),
-    dark = paint(new T.Color(color).multiplyScalar(0.105), 0, 0.59)
-  const box = (x, y, z, w, h, d) => put(group, panel, resin, x, y, z, w, h, d)
-  box(0, 0.172, 0, 1.04, 0.173, 0.51)
-  box(0.35, 0.293, 0, 0.34, 0.14, 0.526)
-  box(-0.48, 0.28, 0, 0.084, 0.153, 0.53)
-  box(0.158, 0.362, 0, 0.046, 0.23, 0.508).rotation.z = 0.18
+  // A die-cast touring car with six peg sockets and enamel over rounded wings.
+  const resin = paint(color, 0.31, 0.205),
+    rubber = paint('#151617', 0.025, 0.71),
+    leather = paint('#613521', 0.01, 0.51)
+  const chrome = paint('#f6f6ef', 0.88, 0.17),
+    glass = paint('#7eafbf', 0.35, 0.17),
+    dark = paint('#231e1a', 0, 0.65)
+  const lens = paint('#fff4c7', 0.11, 0.23),
+    tail = paint('#a4150d', 0.2, 0.29)
+  lens.emissive.set('#ffdc8c')
+  lens.emissiveIntensity = 0.52
+  const box = (mat, x, y, z, w, h, d) => put(group, panel, mat, x, y, z, w, h, d)
+  const oval = (mat, x, y, z, w, h, d) => put(group, sphere, mat, x, y, z, w, h, d)
+  box(resin, -0.006, 0.167, 0, 1.065, 0.18, 0.522)
+  box(leather, -0.146, 0.245, 0, 0.621, 0.046, 0.458)
+  box(resin, -0.488, 0.278, 0, 0.118, 0.149, 0.532)
+  box(chrome, -0.551, 0.133, 0, 0.06, 0.061, 0.61)
+  box(chrome, 0.546, 0.137, 0, 0.053, 0.063, 0.61)
+  box(resin, 0.347, 0.26, 0, 0.389, 0.176, 0.382)
+  oval(resin, 0.345, 0.325, 0, 0.203, 0.055, 0.184)
+  box(chrome, 0.354, 0.379, 0, 0.318, 0.012, 0.016)
+  box(chrome, 0.538, 0.253, 0, 0.038, 0.177, 0.216)
+  box(rubber, 0.558, 0.255, 0, 0.017, 0.143, 0.194)
+  for (let i = -3; i <= 3; i++) box(chrome, 0.568, 0.255, 0.026 * i, 0.012, 0.126, 0.009)
+  box(glass, 0.142, 0.416, 0, 0.026, 0.188, 0.428).rotation.z = 0.235
+  box(chrome, 0.12, 0.512, 0, 0.024, 0.021, 0.501)
   for (const side of [-1, 1]) {
-    box(-0.14, 0.267, 0.246 * side, 0.727, 0.123, 0.054)
-    box(0, 0.137, 0.26 * side, 1.019, 0.042, 0.037)
-    for (const x of [-0.337, 0.335]) {
-      const z = side * 0.248
-      put(group, drum, resin, x, 0.13, z, 0.136, 0.096, 0.136, Math.PI / 2)
-      put(group, drum, resin, x, 0.13, z * 1.19, 0.087, 0.02, 0.087, Math.PI / 2)
-      put(group, drum, resin, x, 0.13, z * 1.23, 0.039, 0.019, 0.039, Math.PI / 2)
+    box(resin, -0.148, 0.272, 0.242 * side, 0.642, 0.127, 0.057)
+    box(chrome, -0.139, 0.336, 0.247 * side, 0.656, 0.015, 0.037)
+    box(chrome, -0.127, 0.248, 0.274 * side, 0.576, 0.014, 0.014)
+    box(chrome, -0.079, 0.296, 0.274 * side, 0.073, 0.016, 0.014)
+    box(chrome, 0.141, 0.418, 0.228 * side, 0.029, 0.21, 0.023).rotation.z = 0.235
+    oval(chrome, 0.14, 0.394, side * 0.285, 0.04, 0.027, 0.043)
+    for (const x of [-0.337, 0.337]) {
+      const z = 0.256 * side
+      oval(resin, x, 0.219, z, 0.202, 0.111, 0.082)
+      put(group, drum, rubber, x, 0.128, z, 0.132, 0.114, 0.132, Math.PI / 2)
+      put(
+        group,
+        new T.TorusGeometry(0.091, 0.017, 8, 24),
+        cream,
+        x,
+        0.128,
+        side * 0.312,
+        1,
+        1,
+        1,
+        Math.PI / 2,
+      )
+      oval(chrome, x, 0.128, 0.313 * side, 0.073, 0.073, 0.032)
+      oval(resin, x, 0.128, 0.343 * side, 0.027, 0.027, 0.006)
     }
-    put(group, sphere, resin, 0.507, 0.281, 0.18 * side, 0.042, 0.057, 0.057)
+    oval(chrome, 0.503, 0.287, side * 0.212, 0.049, 0.066, 0.065)
+    oval(lens, 0.528, 0.287, side * 0.212, 0.038, 0.05, 0.051)
+    oval(chrome, -0.54, 0.258, side * 0.213, 0.027, 0.047, 0.043)
+    oval(tail, -0.554, 0.257, side * 0.213, 0.022, 0.034, 0.032)
+    for (let i = 0; i < 3; i++)
+      box(leather, 0.045 - 0.189 * i - 0.078, 0.312, side * 0.105, 0.039, 0.111, 0.176)
   }
-  box(0.525, 0.146, 0, 0.05, 0.059, 0.555)
-  for (let i = -3; i <= 3; i++) box(0.516, 0.258, 0.032 * i, 0.022, 0.12, 0.013)
   const peg = [paint('#88bde7', 0, 0.265), paint('#f9aa99', 0, 0.27)]
   for (let j = 0; j < 6; j++) {
     const x = 0.045 - 0.189 * Math.floor(j / 2),
       z = j % 2 ? -0.107 : 0.107
-    put(group, drum, dark, x, 0.262, z, 0.066, 0.01, 0.066)
-    put(group, new T.TorusGeometry(0.068, 0.008, 6, 18), resin, x, 0.267, z, 1, 1, 1, Math.PI / 2)
+    put(group, drum, dark, x, 0.27, z, 0.066, 0.01, 0.066)
+    put(group, new T.TorusGeometry(0.068, 0.008, 6, 18), leather, x, 0.273, z, 1, 1, 1, Math.PI / 2)
   }
   combine(group)
   footprint(group, 1.61, 0.978)
@@ -375,52 +414,3 @@ export function dial(scene, face, x, z, r, sectors) {
   return { wheel, surface, housing }
 }
 const paintHole = paint('#07211b')
-export function buildings(scene) {
-  const group = new T.Group()
-  scene.add(group)
-  for (const [x, z, s, large] of [
-    [-2.54, 6.38, 0.79],
-    [3.43, 4.42, 0.79],
-    [-5.96, 4.09, 0.96, true],
-    [-6.73, 5.18, 0.55],
-    [5.67, -3.98, 0.82, true],
-    [-1, -10.98, 0.64],
-    [3.76, -11.71, 0.65],
-  ]) {
-    const block = (dx, h, w, y, d, dz = 0, rot = 0) =>
-      put(group, frame, cream, x + dx * s, h * s, z + dz * s, w * s, y * s, d * s, rot)
-    block(0, 0.06, 1.28, 0.12, 0.96)
-    block(0, 0.326, 1.09, 0.53, 0.79)
-    for (const side of [-1, 1]) {
-      block(0, 0.733, 1.232, 0.09, 0.58, 0.21 * side, side * 0.533)
-      block(0.35 * side, 0.343, 0.19, 0.245, 0.034, 0.41)
-      block(0.35 * side, 0.345, 0.132, 0.19, 0.023, 0.431)
-      if (large) {
-        block(0.661 * side, 0.343, 0.384, 0.686, 0.85)
-        block(0.661 * side, 0.693, 0.428, 0.124, 0.896)
-        block(0.661 * side, 0.84, 0.315, 0.22, 0.707)
-      }
-    }
-    block(0.31, 0.876, 0.168, 0.388, 0.17, -0.136)
-    block(0, 0.283, 0.215, 0.355, 0.055, 0.419)
-    block(0, 0.121, 0.32, 0.088, 0.141, 0.461)
-    const sMesh = put(
-      group,
-      new T.PlaneGeometry(2.06 * s, 1.62 * s),
-      shadow,
-      x,
-      0.016,
-      z,
-      1,
-      1,
-      1,
-      -Math.PI / 2,
-    )
-    sMesh.castShadow = sMesh.receiveShadow = false
-  }
-  // Keep contact shadow UVs intact when batching the ivory mouldings.
-  const shadows = group.children.filter((m) => m.material === shadow)
-  group.remove(...shadows)
-  combine(group)
-  group.add(...shadows)
-}

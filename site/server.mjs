@@ -16,6 +16,7 @@ const mime = {
   jpg: 'image/jpeg',
   webmanifest: 'application/manifest+json',
   js: 'text/javascript',
+  mjs: 'text/javascript',
   css: 'text/css',
   woff2: 'font/woff2',
   txt: 'text/plain',
@@ -38,7 +39,7 @@ const assets = new Map(
     'touch.png',
     'risk.svg',
     'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.jpg',
-    'life/table.js', 'life/countryside.jpg', 'life/pieces.js',
+    'life/table.js', 'life/countryside.jpg', 'life/pieces.js', 'life/motion.mjs', 'life/countryside.js',
     'quiz.html',
     'categories/index.html',
     'categories/admin.html',
@@ -64,7 +65,7 @@ const lifeAssets = '/life/assets/' + encodeURIComponent(process.env.BUILD_SHA ||
 for (const page of ['/index.html', '/life/index.html']) {
   assets.set(page, Buffer.from(assets.get(page).toString().replaceAll('/life/assets/', lifeAssets)))
 }
-for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js', 'table.js', 'countryside.jpg']) {
+for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js', 'table.js', 'countryside.jpg', 'motion.mjs', 'countryside.js']) {
   assets.set(lifeAssets + file, assets.get('/life/' + file))
 }
 

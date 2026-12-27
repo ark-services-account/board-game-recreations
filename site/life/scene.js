@@ -1,5 +1,7 @@
 import { daylight, tabletop } from './table.js'
-import { dial, motor, buildings } from './pieces.js'
+import { spinMs, revealMs, duration, advance, progress } from './motion.mjs'
+import { countryside } from './countryside.js'
+import { dial, motor } from './pieces.js'
 import * as T from 'three'
 export const colours = ['#c31922', '#174bac', '#f8ac18', '#8340cd', '#0cbe94', '#fa669d']
 export const sectors = [
@@ -76,7 +78,7 @@ export function createScene(canvas, b, onTap) {
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 0.1, far: 50 })
   sun.shadow.camera.updateProjectionMatrix()
-  const resolution = lowPower ? 1024 : 2048
+  const resolution = lowPower || innerWidth < 600 ? 1024 : 2048
   sun.shadow.mapSize.set(resolution, resolution)
   sun.shadow.normalBias = 0.018
   sun.shadow.bias = -0.00023
@@ -97,7 +99,7 @@ export function createScene(canvas, b, onTap) {
     },
     lowPower,
   )
-  buildings(scene)
+  const village = countryside(scene, b, rand)
   const { wheel, housing } = dial(scene, texture(face(1024, true)), wx, wz, r, sectors)
   const cars = []
   const routeMarker = new T.Group()
@@ -193,88 +195,156 @@ export function createScene(canvas, b, onTap) {
     renderer.shadowMap.needsUpdate = true
     dirty = 5
   }
-  function centre(all = false) {
-    follow = true
-    overview = all
-    zoom = 1
-    tilt = all ? 1.43 : 0.92
-    angle = all ? 0 : -0.16
-    dirty = 30
+  let frameOffset = null,
+    fitRadius = 0
+  function fitBoard() {
+    const controls = document.querySelector('.views')
+    const sheet = document.querySelector('.turn')
+    if (!controls || !sheet) return
+    const sideways = innerHeight <= 520 && innerWidth > innerHeight
+    const top = sideways ? 76 : controls.getBoundingClientRect().bottom + 8
+    const bottom = sideways ? innerHeight - 83 : sheet.getBoundingClientRect().top - 8
+    const room = Math.max(0.24, (bottom - top) / innerHeight)
+    fitRadius = Math.max(39.5 / room, 36.8 / camera.aspect)
+    frameOffset = 0.5 - (top + bottom) / 2 / innerHeight
   }
-  function update(state, animate = false) {
+  function view(mode) {
+    if (mode === 'board') fitBoard()
+    if (mode === 'follow') {
+      frameOffset = null
+      fitRadius = 0
+    }
+    document.body.dataset.view = mode
+    follow = mode !== 'free'
+    overview = mode === 'board'
+  }
+  function centre(all = false) {
+    view(all ? 'board' : 'follow')
+    zoom = 1
+    tilt = all ? 1.535 : 1.01
+    angle = 0
+    dirty = 36
+  }
+  function update(state, animate = false, announce) {
+    const wasHome = home
     g = state
     home = !g || g.phase === 'lobby'
     place()
     if (home) {
+      turnWheel = null
       angle = -0.28
       tilt = 0.73
       zoom = 1
       follow = true
       overview = false
-    } else if (animate || !g.spin) {
+    } else if (wasHome || animate) {
+      turnWheel = null
       centre()
     }
-    if (animate && g.spin) {
-      const now = performance.now(),
-        end = ((g.spin.value - 1) * tau) / 10
-      turnWheel = { now, from: wheel.rotation.y, to: end + tau * 4, cut: true }
-      if (g.spin.path && !reduced) move = { start: now + 1140, path: g.spin.path, i: g.spin.player }
-    } else if (g?.spin && !turnWheel) wheel.rotation.y = ((g.spin.value - 1) * tau) / 10
-    dirty = 30
+    dirty = 35
+    if (animate && g.spin && !reduced) {
+      const spin = g.spin,
+        end = ((spin.value - 1) * tau) / 10
+      turnWheel = { now: performance.now(), from: wheel.rotation.y, to: end + tau * 4, cut: true }
+      return new Promise((resolve) => {
+        move = {
+          spin,
+          i: spin.player,
+          ms: 0,
+          last: performance.now(),
+          finish: duration(spin),
+          resolve,
+          announce,
+          count: -1,
+        }
+        announce(-1)
+      })
+    }
+    if (g?.spin) wheel.rotation.y = ((g.spin.value - 1) * tau) / 10
   }
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
+    if (overview) fitBoard()
     dirty = 20
   }
   window.addEventListener('resize', resize)
   const pointers = new Map()
-  function pinch() {
+  function gesture() {
     const [a, b] = [...pointers.values()]
-    return b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
+    return b
+      ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }
+      : { ...a, d: 0 }
+  }
+  // Intersect the board plane before and after a gesture. The same point stays under the fingers.
+  function under(x, y) {
+    ray.setFromCamera({ x: (x * 2) / innerWidth - 1, y: 1 - (y * 2) / innerHeight }, camera)
+    return ray.ray.at(Math.max(0, -ray.ray.origin.y / Math.min(-0.08, ray.ray.direction.y)), new V())
+  }
+  function carRadius() {
+    return Math.max(10.1, 7.85 / camera.aspect)
+  }
+  function mapRadius() {
+    return fitRadius || Math.max(49, 36.8 / camera.aspect)
+  }
+  function navigate(before, after, scale) {
+    if (home || move) return
+    const anchor = under(before.x, before.y)
+    const radius = camera.position.distanceTo(focus)
+    const next = clamp(radius * scale, Math.max(4, 3.7 / camera.aspect), mapRadius())
+    camera.position
+      .sub(focus)
+      .multiplyScalar(next / radius)
+      .add(focus)
+    camera.updateMatrixWorld()
+    const offset = anchor.sub(under(after.x, after.y))
+    view('free')
+    zoom = next / carRadius()
+    goal
+      .copy(focus)
+      .add(offset)
+      .clamp(new V(-10, 0, -13), new V(10, 1.4, 11))
+    camera.position.add(offset.subVectors(goal, focus))
+    focus.copy(goal)
+    camera.updateMatrixWorld()
+    dirty = 2
   }
   canvas.onpointerdown = (e) => {
+    if (move || pointers.size >= 2) return
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     dragged = pointers.size > 1
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
-    if (!p) return
+    if (!p || move) return
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y
     if (!dragged && Math.hypot(dx, dy) < 5) return
-    const old = pinch()
+    const start = gesture()
     p.x = e.clientX
     p.y = e.clientY
     dragged = true
-    if (old) {
-      zoom = clamp((zoom * old) / Math.max(1, pinch()), 0.36, 3.6)
-      angle -= dx * 0.005
-      tilt = clamp(tilt + dy * 0.004, 0.37, 1.48)
-    } else if (e.shiftKey || home) {
-      angle -= dx * 0.009
-      tilt = clamp(tilt + dy * 0.006, 0.37, 1.48)
-    } else {
-      const speed = (eye.distanceTo(focus) * 0.66) / innerHeight
-      goal.x = clamp(goal.x - (dx * Math.cos(angle) + dy * Math.sin(angle)) * speed, -11, 11)
-      goal.z = clamp(goal.z - (dy * Math.cos(angle) - dx * Math.sin(angle)) * speed, -13, 11)
-      follow = false
-    }
-    dirty = 20
+    const end = gesture()
+    const by = start.d ? start.d / Math.max(1, end.d) : 1
+    if (home) {
+      if (start.d) zoom = clamp(zoom * by, 0.55, 2)
+      else angle -= dx * 0.009
+      dirty = 22
+    } else navigate(start, end, by)
   }
   canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
   canvas.onpointerup = (e) => {
-    pointers.delete(e.pointerId)
-    if (dragged || turnWheel?.cut) return
+    if (!pointers.delete(e.pointerId)) return
+    if (dragged || move || turnWheel?.cut) return
     ray.setFromCamera({ x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight }, camera)
     const hit = ray.intersectObjects(
       [wheel, housing, surface, bridge, ...cars.filter((c) => c.group.visible).map((c) => c.group)],
       true,
     )[0]
     if (!hit) return
-    if (hit.object === surface || hit.object === bridge) {
+    if (hit.object.parent === surface || hit.object === bridge) {
       const id = space(hit.point)
       if (id >= 0) onTap('tile', id)
     } else if (hit.object.parent === wheel || hit.object.parent === housing) {
@@ -292,25 +362,39 @@ export function createScene(canvas, b, onTap) {
       )
   }
   function magnify(by) {
-    zoom = clamp(zoom * by, 0.36, 3.6)
-    dirty = 20
+    if (home) {
+      zoom = clamp(zoom * by, 0.55, 2)
+      dirty = 20
+      return
+    }
+    if (move) return
+    if (overview) {
+      view('free')
+      zoom = mapRadius() / carRadius()
+    }
+    zoom = clamp(zoom * by, 0.47, mapRadius() / carRadius())
+    dirty = 28
   }
   canvas.onwheel = (e) => {
     e.preventDefault()
-    magnify(Math.exp(e.deltaY * 0.001))
+    const by = Math.exp(e.deltaY * 0.0013)
+    if (home) magnify(by)
+    else navigate(e, e, by)
   }
   const spinCamera = camera.clone()
-  let slowFrames = 0,
+  let lastShadow = 0,
+    slowFrames = 0,
     economy = false
   let first = true,
     lastFrame = 0
   function frame(t) {
     requestAnimationFrame(frame)
     if (document.hidden) return
-    if (!move && !turnWheel && dirty <= 0) {
-      return
-    }
-    if (!economy && lastFrame && dirty > 0) {
+    // Keep the passive scenery from monopolising the GPU on slower browsers.
+    const resting = !move && !turnWheel && dirty <= 0
+    if (resting && (g?.phase === 'lobby' || document.querySelector('dialog[open]'))) return
+    if (resting && (reduced || t - lastFrame < (economy ? 440 : lowPower ? 105 : 64))) return
+    if (!economy && lastFrame && dirty > 0 && !reduced) {
       slowFrames = t - lastFrame > 108 ? slowFrames + 1 : 0
       if (slowFrames >= 4) {
         economy = true
@@ -323,43 +407,66 @@ export function createScene(canvas, b, onTap) {
     dirty--
     const landscape = innerHeight <= 520 && innerWidth > innerHeight
     const wide = landscape || (innerWidth > 780 && innerWidth / innerHeight > 1.03)
-    const closeup = turnWheel?.cut && t - turnWheel.now < 1190
+    if (move) {
+      const delta = Math.max(0, t - move.last)
+      move.ms = advance(move.ms, delta, (move.spin.path?.length || 1) - 1)
+      move.last = t
+      if (move.ms >= spinMs && move.count === -1) {
+        move.count = 0
+        move.announce(0)
+      }
+    }
+    const closeup = move && move.ms < spinMs + revealMs
     if (turnWheel) {
-      const v = reduced ? 1 : clamp((t - turnWheel.now) / 990, 0, 1)
+      const v = reduced ? 1 : clamp((move ? move.ms : t - turnWheel.now) / spinMs, 0, 1)
       wheel.rotation.y = T.MathUtils.lerp(turnWheel.from, turnWheel.to, 1 - (1 - v) ** 3)
-      if (v >= 1 && !closeup) {
-        renderer.shadowMap.needsUpdate = true
+      if (v >= 1) {
         wheel.rotation.y %= tau
         turnWheel = null
+        renderer.shadowMap.needsUpdate = true
       }
     }
     if (move) {
-      const { path, start, i } = move,
-        q = clamp((t - start) / 155, 0, path.length - 1)
-      const a = targets[path[Math.floor(q)]],
-        d = targets[path[Math.floor(q) + 1]]
-      if (d) {
+      const { spin, i, ms } = move,
+        path = spin.path
+      if (path?.length > 1) {
+        const { index, u, lift, landed } = progress(ms, path.length - 1)
+        const a = targets[path[index]],
+          d = targets[path[index + 1]]
         const c = cars[i].group
-        c.position.lerpVectors(a, d, q % 1)
-        c.rotation.y = -Math.atan2(d.z - a.z, d.x - a.x)
-        const id = path[Math.floor(q)]
-        seatCar(c, id >= 42 && id <= 45)
-        c.position.y += 0.062 * Math.sin((q % 1) * Math.PI)
-      } else {
+        c.position.lerpVectors(a, d, u * u * (3 - 2 * u))
+        const heading = -Math.atan2(d.z - a.z, d.x - a.x)
+        c.rotation.y +=
+          Math.atan2(Math.sin(heading - c.rotation.y), Math.cos(heading - c.rotation.y)) *
+          Math.min(1, dt / 92)
+        seatCar(c, path[index] >= 42 && path[index] <= 45)
+        c.position.y += 0.43 * lift
+        c.rotation.z += Math.sin(2 * Math.PI * u) * 0.1
+        if (landed !== move.count) {
+          move.count = landed
+          move.announce(landed)
+        }
+      }
+      if (ms >= move.finish) {
+        move.resolve()
         move = null
         place()
-        dirty = 40
+        dirty = 32
       }
     }
     if (follow) {
       if (home) goal.set(wide ? -2.43 : -0.102, 0.52, wide ? 3.59 : 3.58)
       else if (overview) goal.set(0, 0.1, -1)
-      else goal.copy(cars[move?.i ?? g.turn].group.position)
+      else {
+        goal.copy(cars[move?.i ?? g.turn].group.position)
+        if (move) goal.y = 0.16
+      }
     }
     routeMarker.visible = routeMarker.visible && !move
     if (!home) {
       ring.position.copy(cars[move?.i ?? g.turn].group.position)
       ring.position.y += 0.036
+      ring.visible = !move
     }
     const aspect = camera.aspect
     // Fit the physical spinner and the front car between the box title and the player slip.
@@ -368,15 +475,15 @@ export function createScene(canvas, b, onTap) {
     const bottom = slip ? slip.getBoundingClientRect().top : innerHeight
     const available = Math.max(0.26, (bottom - top) / innerHeight)
     const radius = Math.min(
-      140,
+      195,
       zoom *
         (home
           ? wide
             ? 15.68
             : Math.max(13, 10.76 / aspect, 9.95 / available)
           : overview
-            ? Math.max(45, 36 / aspect)
-            : Math.max(10.1, 7.85 / aspect)),
+            ? mapRadius()
+            : carRadius()),
     )
     const yaw = angle
     const k = first || reduced || economy ? 1 : 1 - Math.exp(-0.012 * Math.max(8, dt))
@@ -390,8 +497,13 @@ export function createScene(canvas, b, onTap) {
     camera.setViewOffset(
       innerWidth,
       innerHeight,
-      home && wide ? -innerWidth * (landscape ? 0.148 : 0.105) : 0,
-      innerHeight * (home ? (wide ? 0 : 0.516 - (top + bottom) / 2 / innerHeight) : wide ? 0.04 : 0.087),
+      home && wide ? -innerWidth * (landscape ? 0.148 : 0.105) : landscape && !home ? -innerWidth * 0.145 : 0,
+      innerHeight *
+        (home
+          ? wide
+            ? 0
+            : 0.516 - (top + bottom) / 2 / innerHeight
+          : (frameOffset ?? (wide ? 0.04 : 0.087))),
       innerWidth,
       innerHeight,
     )
@@ -408,7 +520,14 @@ export function createScene(canvas, b, onTap) {
       scene.fog.far = dist + 16
     }
     active.updateMatrixWorld()
-    if (turnWheel || move) renderer.shadowMap.needsUpdate = true
+    if (!reduced && !closeup) village(t * 0.001)
+    if (
+      (move?.spin.path && move.ms > spinMs + revealMs) ||
+      (!reduced && t - lastShadow > (turnWheel ? 100 : 650))
+    ) {
+      renderer.shadowMap.needsUpdate = true
+      lastShadow = t
+    }
     renderer.render(scene, active)
     if (first) renderer.shadowMap.needsUpdate = true
     if (reduced) dirty = first ? 1 : 0
@@ -422,14 +541,15 @@ export function createScene(canvas, b, onTap) {
     update,
     centre,
     magnify,
-    rotate() {
-      angle += Math.PI / 4
+    tilt() {
+      tilt = tilt > 1.3 ? 0.77 : tilt < 0.9 ? 1.05 : 1.535
       dirty = 25
     },
     peek(i) {
+      frameOffset = null
+      fitRadius = 0
       goal.copy(targets[i])
-      follow = false
-      overview = false
+      view('free')
       zoom = 0.72
       tilt = 1.13
       dirty = 35

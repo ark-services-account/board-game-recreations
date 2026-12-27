@@ -152,7 +152,7 @@ test('Life cover, style, modules and artwork share a release-specific cache key'
   assert.ok(home.includes('src="' + path + 'cover.jpg"'))
   assert.ok(game.includes('href="' + path + 'style.css"'))
   assert.ok(game.includes('src="' + path + 'play.js"'))
-  for (const name of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'table.js', 'pieces.js', 'countryside.jpg']) {
+  for (const name of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'table.js', 'pieces.js', 'countryside.jpg', 'motion.mjs', 'countryside.js']) {
     const response = await fetch(base + path + name)
     assert.equal(response.status, 200, name)
     assert.equal((await response.arrayBuffer()).byteLength > 0, true, name)

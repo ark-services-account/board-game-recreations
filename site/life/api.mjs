@@ -5,6 +5,7 @@ import { db, record } from '../records.mjs'
 import { profile } from '../avatars.mjs'
 import { read } from '../accounts.mjs'
 import portraits from '../portraits.json' with { type: 'json' }
+import { duration } from './motion.mjs'
 import { actor, begin, bot, check, choices, driver, play } from './game.mjs'
 
 const path =
@@ -138,7 +139,7 @@ export async function lifeRequest(req, user) {
   if (changed) {
     g.updated = now
     g.rev++
-    g.due = now + (g.spin?.id !== g.previousSpin ? 2350 : 850)
+    g.due = now + (g.spin && g.spin.id !== g.previousSpin ? duration(g.spin) + 1900 : 2150)
     g.previousSpin = g.spin?.id
     save.run(g.code, now, JSON.stringify(g))
     if (g.phase === 'finished' || (g.phase === 'opening' && !g.spin)) {
