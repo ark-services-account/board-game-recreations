@@ -20,6 +20,8 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 
 ## Gaps and decisions
 
+- The second research pack contains a red box photograph, an edition assessment, component and gameplay summaries, 27 external references and a separate game concept. Only the lid is pictured. Use its red, gold and paper lettering for the title, infield sign and deck backs. Keep the photograph out of the repository.
+- The summaries describe die movement, starting positions, a riderless horse, bookmaker display, betting slips, play money and disruption cards. The pack leaves the edition, space layout, timing, movement conditions, payouts and ties unresolved. The existing pace and points rules belong to the first pack.
 - The supplied overhead plan and coordinates describe a single 18-space circuit. The pack omits the commercial board and its movement rules. Keep that distinction explicit until an overhead board photo and matching rules are available. The new stables, stewards and grandstand provide access to existing information. They create no extra movement spaces.
 - Use the supplied waypoints as the common source for the track, numbered stops, touch areas and movement. A lap ends at the starting line. In portrait, turn the infield display towards the player while keeping all track positions fixed.
 

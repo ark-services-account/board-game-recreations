@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { paperLetters } from './lettering.js'
 import { point, regionAt } from './course.mjs'
 
 export const tau = Math.PI * 2
@@ -321,11 +322,16 @@ function printFace(board, portrait = false) {
       c.rotate(Math.PI / 2)
       c.scale(0.94, 1.22)
     }
-    text('Really Nasty', 0, -0.19, 'italic bold 57px Georgia', '#ffcf79')
-    text('HORSE RACING GAME', 0, 0.295, 'bold 38px Georgia')
+    c.fillStyle = '#842c1e'
+    c.fillRect(-2.22, -0.56, 4.44, 1.05)
+    c.strokeStyle = '#e7bd78'
+    c.lineWidth = 0.021
+    c.strokeRect(-2.22, -0.56, 4.44, 1.05)
+    paperLetters(c, 0, -0.21, 4.07)
+    text('Horse Racing Game', 0, 0.262, 'bold 41px Georgia', '#ffdc8e')
     for (const sign of [-1, 1]) {
-      line([2.03 * sign, -0.2], [3.25 * sign, -0.2], gold, 0.022)
-      line([2.15 * sign, -0.14], [3.1 * sign, -0.14], gold, 0.012)
+      line([2.29 * sign, -0.2], [3.25 * sign, -0.2], gold, 0.022)
+      line([2.4 * sign, -0.14], [3.1 * sign, -0.14], gold, 0.012)
       const x = sign * (portrait ? 2.33 : 3.12)
       c.beginPath()
       c.rect(x - 0.46, 0.47, 0.92, 1.25)

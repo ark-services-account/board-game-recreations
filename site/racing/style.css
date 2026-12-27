@@ -69,7 +69,7 @@ body:not(.home) #menu {
 #shade {
   pointer-events: none;
   background:
-    linear-gradient(90deg, #041f1cf7, #062923ed 25%, #062b2399 42%, transparent 63%),
+    linear-gradient(90deg, #48120ffa, #862c1ef7 21%, #6c1f19da 37%, transparent 62%),
     linear-gradient(#041f1c9e, transparent 36%, transparent 74%, #041e1bc9);
 }
 .waiting #shade {
@@ -213,51 +213,41 @@ h1 {
   line-height: 1;
   container-type: inline-size;
 }
-h1 em {
-  display: block;
-  font:
-    italic 400 16.25cqw/1.02 Display,
-    Georgia,
-    serif;
-  color: var(--gold);
-  letter-spacing: -0.055em;
+h1 canvas {
+  height: auto;
+  pointer-events: none;
+  margin: 0 auto 1.7cqw;
 }
 h1 strong,
 h1 span {
-  font:
-    700 19.2cqw/0.96 Barlow,
-    Impact,
-    sans-serif;
-  text-transform: uppercase;
   display: block;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
+  font:
+    700 15.5cqw/0.99 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.053em;
+  color: #f8d88e;
+  text-shadow:
+    0 0.55cqw #5a270e,
+    0 0.9cqw 1cqw #260503;
 }
 h1 span {
-  font-size: 9.2cqw;
-  letter-spacing: 0.34em;
-  padding-left: 0.34em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3cqw;
-  margin-top: 2.4cqw;
+  font-size: 15cqw;
 }
-h1 span:before,
-h1 span:after {
-  content: '';
-  height: 4px;
-  border-block: 1px solid #fbd084ad;
-  width: 25%;
-  transform: skew(-34deg);
+.home .tools button {
+  background: #481411dd;
 }
-h1 span:after {
-  margin-left: -0.34em;
+.home [data-do='join'] {
+  background: #822c22;
+  border-color: #fbc68575;
+}
+.home .primary {
+  color: #52180c;
 }
 .meta {
   justify-content: center;
   gap: 15px;
-  color: #b4d2c3;
+  color: #f5dabc;
   font-size: 14px;
   letter-spacing: 0.055em;
   margin: clamp(14px, 3.3vh, 31px) 0;
@@ -857,7 +847,14 @@ progress {
     bottom: 27%;
   }
   #shade {
-    background: linear-gradient(#05231ea6, transparent 20%, transparent 29%, #052921b5 47%, #052921 63%);
+    background: linear-gradient(
+      #32100e99,
+      transparent 20%,
+      transparent 30%,
+      #77261dcc 49%,
+      #852a20 61%,
+      #40110e
+    );
   }
   #bar {
     gap: 6px;

@@ -1,6 +1,8 @@
 import { destinations, regionAt } from './course.mjs'
+import { paperLetters } from './lettering.js'
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
 const el = (id) => document.getElementById(id)
+paperLetters(el('lettering').getContext('2d'), 600, 90, 1180)
 const [board, horses, tactics, config] = await Promise.all(
   ['board', 'horses', 'tactics', 'config'].map((name) =>
     fetch(new URL(name + '.json', import.meta.url)).then((r) => r.json()),
@@ -137,7 +139,7 @@ function home() {
   el('recent').innerHTML =
     recent && /^[A-Z0-9]{6}$/.test(recent) ? btn('resume', 'Resume ' + recent, 'link') : ''
   const [host, join, solo] = document.querySelectorAll('.menuButtons button')
-  for(const button of [host,join,solo]) button.disabled=false
+  for (const button of [host, join, solo]) button.disabled = false
   host.innerHTML = icon('add') + 'Create a room'
   join.innerHTML = icon('join') + 'Join a room'
   solo.innerHTML = icon('flag') + 'Solo practice'

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { paperLetters } from './lettering.js'
 import { point } from './course.mjs'
 import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
@@ -16,7 +17,7 @@ function dispose(group) {
 }
 function paper(card) {
   return ink(256, 356, (c, w, h) => {
-    c.fillStyle = card ? '#fff0ca' : '#12463e'
+    c.fillStyle = card ? '#fff0ca' : '#842c1e'
     c.fillRect(0, 0, w, h)
     c.strokeStyle = '#d9a45c'
     c.lineWidth = 6
@@ -30,7 +31,12 @@ function paper(card) {
     c.font = 'bold 86px Georgia'
     c.fillText(card?.symbol || '♞', 128, 180)
     c.font = 'bold 28px Georgia'
-    ;(card?.name || 'Race Club').split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
+    if (card) card.name.split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
+    else {
+      paperLetters(c, 128, 223, 196)
+      c.fillText('Horse Racing', 128, 272)
+      c.fillText('Game', 128, 304)
+    }
   })
 }
 export function makeTable(canvas, board, horses, cards, choose, settings) {
