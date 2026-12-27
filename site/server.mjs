@@ -38,7 +38,7 @@ const assets = new Map(
     'touch.png',
     'risk.svg',
     'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.jpg',
-    'life/landscape.js', 'life/heath.jpg', 'life/grove.js', 'life/pieces.js',
+    'life/table.js', 'life/countryside.jpg', 'life/pieces.js',
     'quiz.html',
     'categories/index.html',
     'categories/admin.html',

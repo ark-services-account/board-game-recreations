@@ -39,12 +39,7 @@ const button = (id, label, cls = '', symbol = '') =>
   '<button class="' + cls + '" data-ui="' + id + '">' + icon(symbol) + label + '</button>'
 const tool = (id, name, symbol = id) =>
   '<button aria-label="' + name + '" title="' + name + '" data-ui="' + id + '">' + icon(symbol) + '</button>'
-const title =
-  '<h1 class="title" aria-label="The Game of Life"><em>The Game of</em>' +
-  [...'LIFE']
-    .map((l, i) => '<b style="--paint:' + ['#c8262c', '#e88313', '#098361', '#185793'][i] + '">' + l + '</b>')
-    .join('') +
-  '</h1>'
+const title = '<h1 class="title"><span>The Game of</span> Life</h1>'
 const row = (...items) => '<div class="row">' + items.join('') + '</div>'
 const key = 'ark-life-',
   invite = new URLSearchParams(location.search).get('join')?.toUpperCase()

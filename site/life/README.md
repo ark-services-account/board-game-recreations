@@ -14,7 +14,7 @@ The server owns rolls, decks, legal options and turn order. A revision number gu
 
 ## Rendering
 
-The terrain, boats, trees, cars and spinner are generated in the browser. The terrain uses [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) from Poly Haven under [CC0](https://polyhaven.com/license). The miniature uses a cached planar reflection, a depth map for shoreline foam and a procedural sky for material reflections. Slow devices reduce resolution and suspend idle rendering. Reduced motion skips the camera tour and moving water.
+The client prints the edition road over an original AI-generated countryside illustration. It builds the folding board, timber surface, spinner, cars and buildings in Three.js. The straight from spaces 42 to 46 has a separate bridge deck so the final approach to retirement passes underneath it. Keep the bridge and the route data aligned if changing editions. Reduced motion skips animated turns. The renderer pauses between interactions.
 
 ## Table conventions
 

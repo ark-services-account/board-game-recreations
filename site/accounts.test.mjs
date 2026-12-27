@@ -158,8 +158,8 @@ test('Game Room offers six games and a standalone app with working icons', async
   }
   assert.ok(html.includes('href="/life/"'))
   for (const path of [
-    '/life/', '/life/play.js', '/life/scene.js', '/life/landscape.js', '/life/grove.js',
-    '/life/pieces.js', '/life/style.css', '/life/cover.jpg', '/life/heath.jpg', '/life/three/build/three.module.js',
+    '/life/', '/life/play.js', '/life/scene.js', '/life/table.js',
+    '/life/pieces.js', '/life/style.css', '/life/cover.jpg', '/life/countryside.jpg', '/life/three/build/three.module.js',
   ])
     assert.equal((await fetch(base + path)).status, 200)
   assert.ok(html.includes('href="/quiz.html"'))

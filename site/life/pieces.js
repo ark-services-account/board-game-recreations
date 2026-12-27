@@ -4,15 +4,9 @@ import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedB
 const tau = 2 * Math.PI
 const paint = (color, metalness = 0, roughness = 0.32) =>
   new T.MeshStandardMaterial({ color, metalness, roughness })
-const brass = paint('#ecb55e', 0.78, 0.23),
-  chrome = paint('#f1f4ef', 0.94, 0.16),
-  cream = paint('#fff3d7', 0.09, 0.27)
-const enamel = paint('#0c4541', 0.51, 0.22)
-const bronze = paint('#724029', 0.64, 0.34)
-const black = paint('#171717', 0.14, 0.59)
+const cream = paint('#fff0d6', 0, 0.29)
+const green = paint('#02734f', 0, 0.34)
 const sphere = new T.SphereGeometry(1, 16, 10)
-const pin = new T.SphereGeometry(1, 7, 5)
-const tyre = new T.TorusGeometry(0.106, 0.037, 10, 32)
 const drum = new T.CylinderGeometry(1, 1, 1, 16)
 const panel = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
 const frame = new RoundedBoxGeometry(1, 1, 1, 1, 0.11)
@@ -73,86 +67,281 @@ function contact() {
   })
 }
 const shadow = contact()
+
+function footprint(group, w, d) {
+  const s = put(group, new T.PlaneGeometry(w, d), shadow, 0, 0.011, 0, 1, 1, 1, -Math.PI / 2)
+  s.castShadow = s.receiveShadow = false
+  s.raycast = () => {}
+}
 export function motor(scene, color) {
   const group = new T.Group(),
     pegs = []
   scene.add(group)
-  const body = paint(color, 0.39, 0.2),
-    leather = paint('#612716', 0, 0.57),
-    glass = paint('#9bd2da', 0.54, 0.13)
-  const lamp = paint('#fff3bd', 0.35, 0.19)
-  lamp.emissive.set('#ffcb7b')
-  lamp.emissiveIntensity = 0.54
-  const part = (...args) => put(group, ...args)
-  part(panel, body, 0, 0.202, 0, 1.02, 0.19, 0.52)
-  part(panel, body, 0.324, 0.29, 0, 0.391, 0.16, 0.491)
-  part(panel, leather, -0.111, 0.304, 0, 0.57, 0.056, 0.422)
-  part(panel, chrome, 0.515, 0.165, 0, 0.063, 0.059, 0.55)
-  part(panel, chrome, -0.509, 0.154, 0, 0.068, 0.052, 0.546)
-  part(panel, black, 0.526, 0.264, 0, 0.015, 0.111, 0.243)
-  for (let j = -2; j <= 2; j++) part(frame, chrome, 0.537, 0.263, 0.042 * j, 0.014, 0.104, 0.009)
-  part(panel, chrome, 0.348, 0.369, 0, 0.32, 0.014, 0.015)
-  part(sphere, chrome, 0.467, 0.389, 0, 0.028, 0.021, 0.017)
-  part(panel, glass, 0.163, 0.421, 0, 0.021, 0.179, 0.424, 0, 0, 0.27)
-  part(panel, chrome, 0.14, 0.505, 0, 0.025, 0.019, 0.46)
-  for (let j = 0; j < 3; j++) {
-    part(panel, leather, 0.04 - j * 0.187, 0.344, 0, 0.162, 0.08, 0.403)
-    part(panel, cream, -0.042 - j * 0.187, 0.382, 0, 0.045, 0.109, 0.413, 0, 0, 0.19)
-  }
-  part(new T.TorusGeometry(0.053, 0.008, 6, 18), black, 0.117, 0.431, 0.112, 1, 1, 1, 0, 1.15)
+  const resin = paint(color, 0, 0.245),
+    dark = paint(new T.Color(color).multiplyScalar(0.105), 0, 0.59)
+  const box = (x, y, z, w, h, d) => put(group, panel, resin, x, y, z, w, h, d)
+  box(0, 0.172, 0, 1.04, 0.173, 0.51)
+  box(0.35, 0.293, 0, 0.34, 0.14, 0.526)
+  box(-0.48, 0.28, 0, 0.084, 0.153, 0.53)
+  box(0.158, 0.362, 0, 0.046, 0.23, 0.508).rotation.z = 0.18
   for (const side of [-1, 1]) {
-    const z = side * 0.249
-    part(panel, body, -0.139, 0.328, z, 0.716, 0.101, 0.05)
-    part(frame, chrome, -0.139, 0.378, z, 0.696, 0.013, 0.05)
-    part(frame, chrome, 0, 0.232, side * 0.265, 0.952, 0.018, 0.018)
-    part(panel, chrome, 0.164, 0.419, side * 0.219, 0.022, 0.19, 0.021, 0, 0, 0.255)
-    part(sphere, chrome, 0.123, 0.4, 0.291 * side, 0.021, 0.023, 0.032)
-    part(sphere, chrome, 0.502, 0.284, 0.172 * side, 0.042, 0.063, 0.062)
-    part(sphere, lamp, 0.526, 0.286, 0.172 * side, 0.026, 0.046, 0.046)
-    part(panel, brass, -0.515, 0.26, 0.174 * side, 0.04, 0.05, 0.086)
-    for (const end of [-1, 1]) {
-      const x = end * 0.313
-      part(new T.TorusGeometry(0.155, 0.032, 8, 22, Math.PI), body, x, 0.145, 0.233 * side, 1, 1, 1.55)
-      part(tyre, black, x, 0.144, 0.26 * side)
-      part(drum, cream, x, 0.144, 0.272 * side, 0.097, 0.055, 0.097, Math.PI / 2)
-      part(sphere, chrome, x, 0.144, 0.301 * side, 0.071, 0.071, 0.028)
-      part(sphere, brass, x, 0.144, 0.325 * side, 0.025, 0.025, 0.012)
+    box(-0.14, 0.267, 0.246 * side, 0.727, 0.123, 0.054)
+    box(0, 0.137, 0.26 * side, 1.019, 0.042, 0.037)
+    for (const x of [-0.337, 0.335]) {
+      const z = side * 0.248
+      put(group, drum, resin, x, 0.13, z, 0.136, 0.096, 0.136, Math.PI / 2)
+      put(group, drum, resin, x, 0.13, z * 1.19, 0.087, 0.02, 0.087, Math.PI / 2)
+      put(group, drum, resin, x, 0.13, z * 1.23, 0.039, 0.019, 0.039, Math.PI / 2)
     }
+    put(group, sphere, resin, 0.507, 0.281, 0.18 * side, 0.042, 0.057, 0.057)
+  }
+  box(0.525, 0.146, 0, 0.05, 0.059, 0.555)
+  for (let i = -3; i <= 3; i++) box(0.516, 0.258, 0.032 * i, 0.022, 0.12, 0.013)
+  const peg = [paint('#88bde7', 0, 0.265), paint('#f9aa99', 0, 0.27)]
+  for (let j = 0; j < 6; j++) {
+    const x = 0.045 - 0.189 * Math.floor(j / 2),
+      z = j % 2 ? -0.107 : 0.107
+    put(group, drum, dark, x, 0.262, z, 0.066, 0.01, 0.066)
+    put(group, new T.TorusGeometry(0.068, 0.008, 6, 18), resin, x, 0.267, z, 1, 1, 1, Math.PI / 2)
   }
   combine(group)
-  const contactMesh = part(new T.PlaneGeometry(1.32, 0.85), shadow, 0, 0.022, 0, 1, 1, 1, -Math.PI / 2)
-  contactMesh.castShadow = false
-  const peg = [paint('#3a9bde', 0.15, 0.22), paint('#ff8199', 0.12, 0.25)]
+  footprint(group, 1.61, 0.978)
   for (let j = 0; j < 6; j++) {
-    const x = 0.051 - 0.187 * Math.floor(j / 2),
-      z = j % 2 ? -0.104 : 0.104,
-      m = peg[j % 2]
-    const h = j < 2 ? 0.64 : 0.578
-    pegs.push([part(drum, m, x, 0.44, z, 0.059, 0.21, 0.059), part(sphere, m, x, h, z, 0.092, 0.095, 0.092)])
+    const x = 0.045 - 0.189 * Math.floor(j / 2),
+      z = j % 2 ? -0.107 : 0.107,
+      col = peg[j % 2]
+    pegs.push([
+      put(group, drum, col, x, 0.441, z, 0.054, 0.364, 0.054),
+      put(group, sphere, col, x, 0.677, z, 0.088, 0.09, 0.088),
+    ])
   }
   return { group, pegs }
 }
-
-export function dial(scene, face, x, z, r) {
+// Raised numerals are attached to the outside hoop, as on a one-piece moulded spinner.
+const strokes = [
+  [
+    [0, 0.5],
+    [0.26, 0.35],
+    [0.285, 0],
+    [0.26, -0.35],
+    [0, -0.5],
+    [-0.26, -0.35],
+    [-0.285, 0],
+    [-0.26, 0.35],
+    [0, 0.5],
+  ],
+  [
+    [-0.23, 0.31],
+    [0, 0.5],
+    [0, -0.5],
+  ],
+  [
+    [-0.27, 0.26],
+    [-0.14, 0.47],
+    [0.16, 0.455],
+    [0.26, 0.24],
+    [0.17, 0.04],
+    [-0.27, -0.46],
+    [0.28, -0.46],
+  ],
+  [
+    [-0.24, 0.4],
+    [0.04, 0.5],
+    [0.25, 0.34],
+    [0.21, 0.12],
+    [-0.03, 0.016],
+    [0.2, -0.07],
+    [0.27, -0.29],
+    [0.04, -0.49],
+    [-0.26, -0.39],
+  ],
+  [
+    [0.14, -0.5],
+    [0.14, 0.5],
+    [-0.34, -0.16],
+    [0.3, -0.16],
+  ],
+  [
+    [0.23, 0.46],
+    [-0.205, 0.46],
+    [-0.245, 0.02],
+    [0.023, 0.09],
+    [0.247, -0.04],
+    [0.246, -0.31],
+    [0.014, -0.488],
+    [-0.257, -0.397],
+  ],
+  [
+    [0.2, 0.49],
+    [-0.16, 0.223],
+    [-0.28, -0.123],
+    [-0.18, -0.425],
+    [0.12, -0.468],
+    [0.27, -0.23],
+    [0.185, 0.01],
+    [-0.066, 0.065],
+    [-0.24, -0.052],
+  ],
+  [
+    [-0.3, 0.47],
+    [0.27, 0.47],
+    [-0.165, -0.51],
+  ],
+  [
+    [0, 0.015],
+    [-0.247, 0.261],
+    [0, 0.5],
+    [0.247, 0.261],
+    [0, 0.015],
+    [-0.295, -0.26],
+    [0, -0.5],
+    [0.295, -0.26],
+    [0, 0.015],
+  ],
+  [
+    [-0.2, -0.49],
+    [0.16, -0.223],
+    [0.28, 0.123],
+    [0.18, 0.425],
+    [-0.12, 0.468],
+    [-0.27, 0.23],
+    [-0.185, -0.01],
+    [0.066, -0.065],
+    [0.24, 0.052],
+  ],
+]
+function numeral(group, num, angle, r) {
+  const digits = String(num)
+  for (let i = 0; i < digits.length; i++) {
+    const d = +digits[i]
+    const points = strokes[d].map(([x, y]) =>
+      new T.Vector3((x + (i - 0.59 * (digits.length - 1)) * 0.675) * 0.65, 0, -r - y * 0.65).applyAxisAngle(
+        new T.Vector3(0, 1, 0),
+        -angle,
+      ),
+    )
+    const path = new T.CurvePath()
+    if ([1, 4, 5, 7].includes(d)) {
+      const linear = d === 5 ? 2 : points.length - 1
+      for (let j = 0; j < linear; j++) path.add(new T.LineCurve3(points[j], points[j + 1]))
+      if (d === 5) path.add(new T.CatmullRomCurve3(points.slice(2)))
+    } else path.add(new T.CatmullRomCurve3(points))
+    put(group, new T.TubeGeometry(path, 56, 0.065, 8, false), cream, 0, 0.136, 0)
+    for (const pt of [points[0], points.at(-1)])
+      put(group, sphere, cream, pt.x, 0.136, pt.z, 0.065, 0.065, 0.065)
+  }
+}
+function shell(group, r) {
+  const vertices = [],
+    indices = []
+  const rings = [
+    [0.94, 0.26],
+    [0.966, 0.45],
+    [1, 0.48],
+    [1.04, 0.455],
+    [1.09, 0.36],
+    [1.126, 0.12],
+    [1.127, 0.015],
+    [1.142, 0],
+  ]
+  for (const [j, [scale, h]] of rings.entries()) {
+    for (let i = 0; i < 144; i++) {
+      const a = (i * tau) / 144
+      const pulse =
+        Math.sin(a * 9) + Math.sin(a * 21) * 0.38 + Math.cos(a * 34) * 0.26 + Math.cos(a * 6) * 0.65
+      const k = T.MathUtils.smoothstep(j, 1, 4)
+      const radius = scale * r + k * (pulse * 0.055 + 0.31 * Math.exp(-(Math.min(a, tau - a) ** 2) * 14))
+      vertices.push(radius * Math.sin(a), h + 0.055 * k * pulse * Math.sin(j * 0.46), -radius * Math.cos(a))
+      if (j) {
+        const v = j * 144 + i,
+          w = j * 144 + ((i + 1) % 144)
+        indices.push(v - 144, w - 144, v, v, w - 144, w)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  green.side = T.DoubleSide
+  put(group, g, green, 0, 0, 0)
+}
+export function dial(scene, face, x, z, r, sectors) {
   const wheel = new T.Group(),
     housing = new T.Group()
   scene.add(wheel, housing)
-  wheel.position.set(x, 0.565, z)
+  wheel.position.set(x, 0.504, z)
   housing.position.set(x, 0, z)
-  const disc = (mat, radius, y, h) =>
-    put(housing, new T.CylinderGeometry(radius, radius, h, 96), mat, 0, y, 0)
-  const rim = (group, mat, radius, y, tube) =>
-    put(group, new T.TorusGeometry(radius, tube, 10, 112), mat, 0, y, 0, 1, 1, 1, Math.PI / 2)
-  disc(enamel, r * 1.065, 0.025, 0.56)
-  rim(housing, brass, r * 1.051, 0.194, 0.038)
-  rim(housing, enamel, r * 1.009, 0.32, 0.126)
-  disc(bronze, r * 1.003, 0.428, 0.187)
-  rim(housing, brass, r, 0.498, 0.075)
-  rim(housing, cream, r * 0.959, 0.517, 0.034)
+  shell(housing, r)
+  put(housing, new T.CylinderGeometry(r, r, 0.36, 100), green, 0, 0.19, 0)
+  const arc = 1.88
+  const band = (mat, inside, outside, y) =>
+    put(
+      housing,
+      new T.RingGeometry(inside, outside, 96, 1, -Math.PI / 2 - arc / 2, arc),
+      mat,
+      0,
+      y,
+      0,
+      1,
+      1,
+      1,
+      -Math.PI / 2,
+    )
+  const strip = new T.Shape()
+  strip.absarc(0, 0, 3.87, -Math.PI / 2 - arc / 2, -Math.PI / 2 + arc / 2, false)
+  strip.absarc(0, 0, 2.54, -Math.PI / 2 + arc / 2, -Math.PI / 2 - arc / 2, true)
+  strip.closePath()
+  put(
+    housing,
+    new T.ExtrudeGeometry(strip, {
+      depth: 0.196,
+      bevelThickness: 0.083,
+      bevelSize: 0.086,
+      bevelSegments: 5,
+      curveSegments: 70,
+    }),
+    green,
+    0,
+    0.084,
+    0,
+    1,
+    1,
+    1,
+    -Math.PI / 2,
+  )
+  const ctx = document.createElement('canvas')
+  ctx.width = ctx.height = 1024
+  const c = ctx.getContext('2d')
+  c.translate(512, 512)
+  for (let i = 0; i < 10; i++) {
+    const a = ((i - 4.5) * arc) / 10
+    c.save()
+    c.rotate(a)
+    c.fillStyle = sectors[9 - i]
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.arc(0, 0, 515, Math.PI / 2 - arc / 20 - 0.003, Math.PI / 2 + arc / 20 + 0.003)
+    c.fill()
+    c.font = 'bold 38px Arial'
+    c.textAlign = 'center'
+    c.strokeStyle = '#392213'
+    c.lineWidth = 3
+    c.fillStyle = '#fff8dc'
+    c.strokeText(10 - i, 0, 487)
+    c.fillText(10 - i, 0, 487)
+    c.restore()
+    for (const s of [2.987, 3.69])
+      put(housing, drum, paintHole, -s * Math.sin(a), 0.37, s * Math.cos(a), 0.041, 0.005, 0.041)
+  }
+  const decal = new T.CanvasTexture(ctx)
+  decal.colorSpace = T.SRGBColorSpace
+  decal.anisotropy = 8
+  band(new T.MeshStandardMaterial({ map: decal, roughness: 0.42 }), 3.105, 3.572, 0.377)
   const surface = put(
     wheel,
-    new T.CircleGeometry(r * 0.949, 112),
-    new T.MeshStandardMaterial({ map: face, roughness: 0.31, metalness: 0.11 }),
+    new T.CircleGeometry(r * 0.957, 128),
+    new T.MeshStandardMaterial({ map: face, roughness: 0.41 }),
     0,
     0,
     0,
@@ -161,121 +350,77 @@ export function dial(scene, face, x, z, r) {
     1,
     -Math.PI / 2,
   )
-  for (let i = 0; i < 60; i++) {
-    const a = (tau * i) / 60
-    put(housing, pin, brass, r * 1.038 * Math.sin(a), 0.448, r * 1.038 * Math.cos(a), 0.025, 0.026, 0.025)
-  }
-  for (let j = 0; j < 10; j++) {
-    const a = (tau * (j + 0.5)) / 10
-    put(wheel, drum, brass, r * 0.906 * Math.sin(a), 0.087, -r * 0.906 * Math.cos(a), 0.044, 0.17, 0.044)
-    put(wheel, sphere, cream, r * 0.906 * Math.sin(a), 0.172, -r * 0.906 * Math.cos(a), 0.055, 0.055, 0.055)
-    put(
-      wheel,
-      frame,
-      brass,
-      r * 0.675 * Math.sin(a),
-      0.017,
-      -r * 0.675 * Math.cos(a),
-      0.022,
-      0.03,
-      r * 0.44,
-      0,
-      -a,
-    )
-  }
-  disc(brass, r * 0.478, 0.622, 0.126)
-  rim(housing, cream, r * 0.455, 0.692, 0.049)
-  disc(cream, r * 0.436, 0.708, 0.121)
-  rim(housing, brass, r * 0.394, 0.765, 0.016)
-  disc(enamel, r * 0.32, 0.836, 0.172)
-  rim(housing, brass, r * 0.316, 0.912, 0.039)
-  disc(brass, r * 0.289, 0.946, 0.064)
-  disc(enamel, r * 0.257, 0.984, 0.056)
-  const star = new T.Shape()
+  put(wheel, new T.CylinderGeometry(r * 0.969, r * 0.965, 0.194, 128), cream, 0, -0.105, 0)
+  put(wheel, new T.TorusGeometry(r * 0.955, 0.078, 12, 128), cream, 0, 0.099, 0, 1, 1, 1, Math.PI / 2)
+  put(wheel, new T.CylinderGeometry(1.48, 1.543, 0.137, 112), cream, 0, 0.172, 0)
+  put(wheel, new T.TorusGeometry(1.482, 0.033, 12, 112), cream, 0, 0.235, 0, 1, 1, 1, Math.PI / 2)
+  put(wheel, new T.CylinderGeometry(0.598, 0.705, 0.86, 10), cream, 0, 0.663, 0)
+  put(wheel, new T.TorusGeometry(0.58, 0.023, 10, 80), cream, 0, 1.091, 0, 1, 1, 1, Math.PI / 2)
+  put(wheel, drum, cream, 0, 1.099, 0, 0.045, 0.013, 0.045)
   for (let i = 0; i < 10; i++) {
     const a = (i * tau) / 10,
-      l = i % 2 ? 0.244 : 0.473
-    star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * l, Math.cos(a) * l)
+      b = a + tau / 20
+    numeral(wheel, i + 1, a, 2.025)
+    put(wheel, frame, cream, 2.405 * Math.sin(a), 0.144, -2.405 * Math.cos(a), 0.092, 0.111, 0.141, 0, -a)
+    put(wheel, frame, cream, 1.078 * Math.sin(a), 0.258, -1.078 * Math.cos(a), 0.104, 0.052, 0.587, 0, -a)
+    put(wheel, frame, cream, 2 * Math.sin(b), 0.108, -2 * Math.cos(b), 0.069, 0.114, 0.948, 0, -b)
+    put(wheel, frame, cream, 2.465 * Math.sin(b), 0.229, -2.465 * Math.cos(b), 0.065, 0.368, 0.111, 0, -b)
   }
-  put(
-    housing,
-    new T.ExtrudeGeometry(star, { depth: 0.028, bevelSize: 0.019, bevelThickness: 0.022, bevelSegments: 3 }),
-    brass,
-    0,
-    1.01,
-    0,
-    1,
-    1,
-    1,
-    -Math.PI / 2,
-  )
-  const arrow = new T.Shape()
-  arrow.moveTo(-0.205, 0)
-  arrow.lineTo(0.205, 0)
-  arrow.lineTo(0, -0.71)
-  arrow.closePath()
-  put(
-    housing,
-    new T.ExtrudeGeometry(arrow, { depth: 0.055, bevelSize: 0.03, bevelThickness: 0.028, bevelSegments: 3 }),
-    paint('#cf1e26', 0.22, 0.24),
-    0,
-    0.82,
-    -r * 1.084,
-    1,
-    1,
-    1,
-    -Math.PI / 2,
-  )
-  put(housing, drum, brass, 0, 0.686, -r * 1.078, 0.108, 0.487, 0.108)
+  put(housing, new T.CylinderGeometry(0.185, 0.274, 0.678, 20), green, 0, 0.344, -2.875)
+  put(housing, drum, cream, 0, 0.713, -2.875, 0.152, 0.142, 0.152)
+  put(housing, frame, cream, 0, 0.791, -2.5, 0.043, 0.042, 0.845)
   combine(housing)
+  combine(wheel)
+  footprint(housing, 8.84, 9.44)
   return { wheel, surface, housing }
 }
-
-// The menu car sits on a short timber jetty. The playable board keeps its original start tile.
-export function jetty(scene) {
+const paintHole = paint('#07211b')
+export function buildings(scene) {
   const group = new T.Group()
-  group.position.set(-0.18, 0, 6.47)
-  group.rotation.y = -0.72
-  const planks = ['#89532d', '#96603c', '#a96a3b', '#9c5c32'].map((c) => paint(c, 0, 0.77))
-  for (let i = 0; i < 17; i++) {
-    const x = (i - 8) * 0.184
-    put(group, frame, planks[(i * 7) % 4], x, 0.29, 0, 0.181, 0.102, 1.89)
+  scene.add(group)
+  for (const [x, z, s, large] of [
+    [-2.54, 6.38, 0.79],
+    [3.43, 4.42, 0.79],
+    [-5.96, 4.09, 0.96, true],
+    [-6.73, 5.18, 0.55],
+    [5.67, -3.98, 0.82, true],
+    [-1, -10.98, 0.64],
+    [3.76, -11.71, 0.65],
+  ]) {
+    const block = (dx, h, w, y, d, dz = 0, rot = 0) =>
+      put(group, frame, cream, x + dx * s, h * s, z + dz * s, w * s, y * s, d * s, rot)
+    block(0, 0.06, 1.28, 0.12, 0.96)
+    block(0, 0.326, 1.09, 0.53, 0.79)
     for (const side of [-1, 1]) {
-      put(group, drum, bronze, x, 0.344, side * 0.787, 0.019, 0.012, 0.019)
+      block(0, 0.733, 1.232, 0.09, 0.58, 0.21 * side, side * 0.533)
+      block(0.35 * side, 0.343, 0.19, 0.245, 0.034, 0.41)
+      block(0.35 * side, 0.345, 0.132, 0.19, 0.023, 0.431)
+      if (large) {
+        block(0.661 * side, 0.343, 0.384, 0.686, 0.85)
+        block(0.661 * side, 0.693, 0.428, 0.124, 0.896)
+        block(0.661 * side, 0.84, 0.315, 0.22, 0.707)
+      }
     }
+    block(0.31, 0.876, 0.168, 0.388, 0.17, -0.136)
+    block(0, 0.283, 0.215, 0.355, 0.055, 0.419)
+    block(0, 0.121, 0.32, 0.088, 0.141, 0.461)
+    const sMesh = put(
+      group,
+      new T.PlaneGeometry(2.06 * s, 1.62 * s),
+      shadow,
+      x,
+      0.016,
+      z,
+      1,
+      1,
+      1,
+      -Math.PI / 2,
+    )
+    sMesh.castShadow = sMesh.receiveShadow = false
   }
-  for (const side of [-1, 1]) {
-    put(group, frame, bronze, 0, 0.186, 0.819 * side, 3.156, 0.194, 0.13)
-    put(group, frame, brass, 0, 0.252, 0.894 * side, 3.121, 0.028, 0.025)
-    for (const end of [-1, 1]) {
-      put(group, drum, bronze, 1.435 * end, 0.027, 0.831 * side, 0.078, 0.86, 0.078)
-      put(group, drum, brass, 1.435 * end, 0.446, 0.831 * side, 0.081, 0.048, 0.081)
-    }
-  }
+  // Keep contact shadow UVs intact when batching the ivory mouldings.
+  const shadows = group.children.filter((m) => m.material === shadow)
+  group.remove(...shadows)
   combine(group)
-  scene.add(group)
-  return group
-}
-export function sailboat(scene, x, z, scale, angle) {
-  const group = new T.Group()
-  group.position.set(x, -0.135, z)
-  group.rotation.y = angle
-  group.scale.setScalar(scale)
-  put(group, sphere, enamel, 0, 0.022, 0, 0.486, 0.103, 0.164)
-  put(group, sphere, cream, 0, 0.057, 0, 0.483, 0.084, 0.161)
-  put(group, sphere, bronze, 0, 0.109, 0, 0.354, 0.034, 0.114)
-  put(group, drum, brass, -0.029, 0.574, 0, 0.012, 1, 0.012)
-  for (const sign of [-1, 1]) {
-    const shape = new T.Shape()
-    shape.moveTo(0, 0)
-    shape.lineTo(0, sign === 1 ? 0.704 : 0.81)
-    shape.quadraticCurveTo(0.12 * sign, 0.41, sign * 0.36, 0)
-    shape.closePath()
-    const sail = paint(sign === 1 ? '#c44024' : '#fff4d8', 0.02, 0.73)
-    sail.side = T.DoubleSide
-    put(group, new T.ShapeGeometry(shape), sail, sign * 0.032 - 0.029, 0.224, 0)
-  }
-  put(group, frame, paint('#c42b21'), -0.122, 1.038, 0, 0.183, 0.078, 0.012)
-  scene.add(group)
-  return group
+  group.add(...shadows)
 }
