@@ -1,0 +1,7 @@
+{
+"id":"/destination-london/",
+"name":"Destination London","short_name":"Destination London",
+"start_url":"/destination-london/","scope":"/destination-london/",
+"display":"standalone","theme_color":"#092f34","background_color":"#092f34",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]
+}

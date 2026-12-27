@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Destination London</title>
+    <meta name="apple-mobile-web-app-title" content="Destination London" />
+    <meta name="theme-color" content="#092f34" />
+    <meta property="og:title" content="Destination London" />
+    <meta
+      name="description"
+      content="Drive a miniature taxi across London in an eight-round tabletop game for two to six drivers."
+    />
+    <link rel="icon" href="/destination-london/assets/cab.svg" />
+    <link rel="apple-touch-icon" href="/destination-london/assets/icon-192.png" />
+    <link rel="manifest" href="/destination-london/app.webmanifest" />
+    <link rel="stylesheet" href="/destination-london/assets/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/destination-london/assets/three/build/three.module.js" } }
+    </script>
+    <script defer src="/account.js"></script>
+    <script type="module" src="/destination-london/assets/play.js"></script>
+  </head>
+  <body>
+    <div id="table"><div id="flat"></div></div>
+    <header></header>
+    <div id="ark-account" hidden></div>
+    <main></main>
+    <nav id="camera" aria-label="Board controls"></nav>
+    <div id="status" role="status"></div>
+    <div id="toast" role="status" hidden></div>
+    <dialog></dialog>
+  </body>
+</html>

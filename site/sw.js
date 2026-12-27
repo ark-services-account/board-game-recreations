@@ -1,8 +1,9 @@
 // Multiplayer state and accounts must always come from the server.
 self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate' || event.request.method !== 'GET') return
-  const title = /^\/racing(?:\/|$)/.test(new URL(event.request.url).pathname)
-    ? 'Really Nasty Horse Racing Game' : 'ARK Game Room'
+  const game = new URL(event.request.url).pathname.split('/')[1]
+  const title = game === 'racing' ? 'Really Nasty Horse Racing Game'
+    : game === 'destination-london' ? 'Destination London' : 'ARK Game Room'
   event.respondWith(
     fetch(event.request).catch(
       () =>

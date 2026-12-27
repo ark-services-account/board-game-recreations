@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "units": "stylised grid, not real geographic scale",
+  "nodes": [
+    {
+      "id": "paddington",
+      "label": "Paddington",
+      "x": 1,
+      "z": 1,
+      "district": "west"
+    },
+    {
+      "id": "marylebone",
+      "label": "Marylebone",
+      "x": 3,
+      "z": 1,
+      "district": "west"
+    },
+    {
+      "id": "euston",
+      "label": "Euston",
+      "x": 5,
+      "z": 1,
+      "district": "north"
+    },
+    {
+      "id": "kingscross",
+      "label": "King’s Cross",
+      "x": 7,
+      "z": 1,
+      "district": "north"
+    },
+    {
+      "id": "nottinghill",
+      "label": "Notting Hill",
+      "x": 1,
+      "z": 3,
+      "district": "west"
+    },
+    {
+      "id": "mayfair",
+      "label": "Mayfair",
+      "x": 3,
+      "z": 3,
+      "district": "west"
+    },
+    {
+      "id": "soho",
+      "label": "Soho",
+      "x": 5,
+      "z": 3,
+      "district": "central"
+    },
+    {
+      "id": "holborn",
+      "label": "Holborn",
+      "x": 7,
+      "z": 3,
+      "district": "central"
+    },
+    {
+      "id": "stpauls",
+      "label": "St Paul’s",
+      "x": 9,
+      "z": 3,
+      "district": "east"
+    },
+    {
+      "id": "tower",
+      "label": "Tower Hill",
+      "x": 11,
+      "z": 3,
+      "district": "east"
+    },
+    {
+      "id": "kensington",
+      "label": "Kensington",
+      "x": 1,
+      "z": 5,
+      "district": "west"
+    },
+    {
+      "id": "victoria",
+      "label": "Victoria",
+      "x": 3,
+      "z": 5,
+      "district": "southwest"
+    },
+    {
+      "id": "westminster",
+      "label": "Westminster",
+      "x": 5,
+      "z": 5,
+      "district": "central"
+    },
+    {
+      "id": "bank",
+      "label": "Bank",
+      "x": 9,
+      "z": 5,
+      "district": "east"
+    },
+    {
+      "id": "battersea",
+      "label": "Battersea",
+      "x": 3,
+      "z": 8,
+      "district": "south"
+    },
+    {
+      "id": "waterloo",
+      "label": "Waterloo",
+      "x": 5,
+      "z": 8,
+      "district": "south"
+    },
+    {
+      "id": "southbank",
+      "label": "South Bank",
+      "x": 7,
+      "z": 8,
+      "district": "south"
+    },
+    {
+      "id": "borough",
+      "label": "Borough",
+      "x": 9,
+      "z": 8,
+      "district": "south"
+    },
+    {
+      "id": "bermondsey",
+      "label": "Bermondsey",
+      "x": 11,
+      "z": 8,
+      "district": "south"
+    },
+    {
+      "id": "chelsea",
+      "label": "Chelsea",
+      "x": 1,
+      "z": 7,
+      "district": "southwest"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e01",
+      "a": "paddington",
+      "b": "marylebone",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e02",
+      "a": "marylebone",
+      "b": "euston",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e03",
+      "a": "euston",
+      "b": "kingscross",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e04",
+      "a": "paddington",
+      "b": "nottinghill",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e05",
+      "a": "marylebone",
+      "b": "mayfair",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e06",
+      "a": "euston",
+      "b": "soho",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e07",
+      "a": "kingscross",
+      "b": "holborn",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e08",
+      "a": "nottinghill",
+      "b": "mayfair",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e09",
+      "a": "mayfair",
+      "b": "soho",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e10",
+      "a": "soho",
+      "b": "holborn",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e11",
+      "a": "holborn",
+      "b": "stpauls",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e12",
+      "a": "stpauls",
+      "b": "tower",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e13",
+      "a": "nottinghill",
+      "b": "kensington",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e14",
+      "a": "mayfair",
+      "b": "victoria",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e15",
+      "a": "soho",
+      "b": "westminster",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e16",
+      "a": "stpauls",
+      "b": "bank",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e17",
+      "a": "tower",
+      "b": "bank",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e18",
+      "a": "kensington",
+      "b": "victoria",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e19",
+      "a": "victoria",
+      "b": "westminster",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e20",
+      "a": "kensington",
+      "b": "chelsea",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e21",
+      "a": "chelsea",
+      "b": "battersea",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e22",
+      "a": "victoria",
+      "b": "battersea",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e23",
+      "a": "westminster",
+      "b": "waterloo",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e24",
+      "a": "holborn",
+      "b": "southbank",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e25",
+      "a": "bank",
+      "b": "borough",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e26",
+      "a": "tower",
+      "b": "bermondsey",
+      "cost": 1,
+      "bridge": true
+    },
+    {
+      "id": "e27",
+      "a": "battersea",
+      "b": "waterloo",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e28",
+      "a": "waterloo",
+      "b": "southbank",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e29",
+      "a": "southbank",
+      "b": "borough",
+      "cost": 1,
+      "bridge": false
+    },
+    {
+      "id": "e30",
+      "a": "borough",
+      "b": "bermondsey",
+      "cost": 1,
+      "bridge": false
+    }
+  ],
+  "start_nodes": [
+    "paddington",
+    "kingscross",
+    "tower",
+    "waterloo",
+    "kensington",
+    "borough"
+  ]
+}

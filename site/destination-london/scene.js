@@ -1,0 +1,700 @@
+import * as T from 'three'
+import { city, taxi, mesh, print, lettering } from './models.js'
+import { pos, nodes, data, jobs, label, colours } from './common.js'
+const v = (x, y, z) => new T.Vector3(x, y, z)
+const clamp = T.MathUtils.clamp
+const gold = '#ffc552',
+  cream = '#fff2cb',
+  dark = '#123e40'
+const block = new T.BoxGeometry(),
+  disc = new T.CylinderGeometry(0.5, 0.5, 1, 32)
+const ring = new T.RingGeometry(0.56, 0.647, 48)
+const circle = new T.CircleGeometry(1, 36)
+const basic = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
+function card(id) {
+  const j = jobs[id],
+    event = data.conditions.find((c) => c.id === id)
+  const group = new T.Group()
+  group.name = id
+  const back = !(j || event)
+  mesh(group, block, back ? dark : cream, 0, 0, 0, 1.27, 0.047, 1.72)
+  print(
+    group,
+    1.27,
+    1.72,
+    0,
+    0.026,
+    0,
+    (ctx, w, h) => {
+      ctx.fillStyle = back ? dark : cream
+      ctx.fillRect(0, 0, w, h)
+      ctx.lineWidth = 0.018
+      ctx.strokeStyle = back ? gold : dark
+      ctx.strokeRect(0.06, 0.06, w - 0.12, h - 0.12)
+      if (back) {
+        lettering(ctx, 'DESTINATION', w / 2, 0.49, 0.136, cream)
+        lettering(ctx, 'LONDON', w / 2, 0.71, 0.218, gold)
+        lettering(ctx, id === 'pile' ? 'JOBS' : 'CITY', w / 2, 1.26, 0.16, cream)
+        for (let i = 0; i < 9; i++) {
+          ctx.fillStyle = gold
+          ctx.fillRect(0.188 + i * 0.1, 0.96 + (i % 2) * 0.079, 0.08, 0.08)
+        }
+      } else {
+        ctx.fillStyle = j ? dark : '#b9442c'
+        ctx.fillRect(0.083, 0.083, w - 0.166, 0.3)
+        lettering(ctx, j ? 'JOB ' + id : 'CITY ' + id, w / 2, 0.24, 0.124, cream)
+        if (j) {
+          lettering(ctx, label(j.pickup), w / 2, 0.64, 0.149, dark, 1.04)
+          lettering(ctx, '↓', w / 2, 0.86, 0.204, '#c76d28')
+          lettering(ctx, label(j.dropoff), w / 2, 1.07, 0.149, dark, 1.04)
+          lettering(ctx, '+' + j.credits + ' cr', w / 2, 1.398, 0.187, '#b9442c')
+        } else {
+          lettering(ctx, event.name, w / 2, 0.65, 0.169, dark, 1.05)
+          const words = event.text.split(' ')
+          for (let i = 0; i < words.length; i += 2)
+            lettering(ctx, words.slice(i, i + 2).join(' '), w / 2, 0.89 + (0.151 * i) / 2, 0.115, dark, 1.03)
+        }
+      }
+    },
+    256,
+  )
+  return group
+}
+export function build(table, onAction, artwork = false) {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' })
+  const canvas = renderer.domElement
+  canvas.setAttribute('aria-label', 'Destination London 3D tabletop')
+  table.append(canvas)
+  const scene = new T.Scene(),
+    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 140)
+  const surface = new T.Group()
+  scene.add(surface)
+  scene.add(new T.HemisphereLight(0xfffae5, 0xa1bdb7, 1.84))
+  const sun = new T.DirectionalLight(0xffedce, 2.26)
+  sun.position.set(-9, 17, 8)
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 0.1, far: 46 })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.00035
+  sun.shadow.normalBias = 0.017
+  sun.shadow.radius = 3
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  scene.add(sun)
+  const ground = mesh(
+    scene,
+    new T.PlaneGeometry(100, 100),
+    new T.ShadowMaterial({ opacity: 0.31 }),
+    0,
+    -0.65,
+    0,
+  )
+  ground.rotation.x = -Math.PI / 2
+  ground.castShadow = false
+  const signs = city(surface)
+  const cars = colours.map((_, i) => {
+    const car = taxi(i)
+    const shadow = mesh(
+      car,
+      circle,
+      new T.MeshBasicMaterial({ color: 0x000000, opacity: 0.21, transparent: true, depthWrite: false }),
+      0,
+      0.005,
+      0,
+      0.44,
+      0.24,
+      1,
+    )
+    shadow.rotation.x = -Math.PI / 2
+    surface.add(car)
+    return car
+  })
+  const tags = document.createElement('div')
+  tags.id = 'tags'
+  table.append(tags)
+  const stops = data.nodes.map((n) => {
+    const [x, z] = pos(n.id)
+    const glow = mesh(surface, ring, basic(gold), x, 0.365, z)
+    glow.rotation.x = -Math.PI / 2
+    glow.castShadow = false
+    const tag = document.createElement('span')
+    tag.dataset.node = n.id
+    tags.append(tag)
+    return { id: n.id, point: v(x, 0.39, z), glow, tag }
+  })
+  const cards = new Map()
+  function getCard(id) {
+    if (!cards.has(id)) {
+      const obj = card(id)
+      surface.add(obj)
+      cards.set(id, obj)
+    }
+    return cards.get(id)
+  }
+  const chips = Array.from({ length: 4 }, () => mesh(surface, disc, gold, 0, 0, 0, 0.43, 0.109, 0.43))
+  const stacks = ['pile', 'city', 'done', 'past'].map((name, i) => {
+    const group = new T.Group()
+    group.name = name
+    for (let j = 0; j < 5; j++) mesh(group, block, j % 2 ? cream : dark, 0, -0.03 * j, 0, 1.26, 0.03, 1.7)
+    surface.add(group)
+    return group
+  })
+  const counter = mesh(surface, disc, '#c53c28', 0, 0, 0, 0.4, 0.14, 0.4)
+  const rail = print(surface, 5, 0.54, 5.1, 0.14, 6.82, (p, w, h) => {
+    p.fillStyle = dark
+    p.beginPath()
+    p.roundRect(0, 0, w, h, 0.19)
+    p.fill()
+    for (let i = 0; i < 8; i++) lettering(p, String(i + 1), 0.39 + i * 0.6, 0.3, 0.33, cream)
+  })
+  const seats = colours.map((c, i) => {
+    const tray = mesh(surface, block, c, 0, -0.394, 0, 1.59, 0.18, 2.09)
+    tray.name = 'Seat ' + (i + 1)
+    const badge = print(
+      surface,
+      1.44,
+      1.88,
+      0,
+      -0.299,
+      0,
+      (ctx, w, h) => {
+        ctx.fillStyle = dark
+        ctx.fillRect(0, 0, w, h)
+        lettering(ctx, 'TAXI', w / 2, 0.55, 0.23, cream)
+        lettering(ctx, String(i + 1), w / 2, 1.18, 0.61, gold)
+      },
+      192,
+    )
+    return { tray, badge }
+  })
+  let g,
+    settings = {},
+    selected,
+    dragging,
+    bottom = 0,
+    mode = 'home',
+    lastTime = 0,
+    animating = false,
+    raf = 0,
+    slow = 0
+  const view = { yaw: 0, tilt: 0.92, zoom: 1, x: 0, z: 0 },
+    goal = { ...view }
+  const transitions = new Map(),
+    projected = new Map()
+  let shuffleStart = null
+  const reward = mesh(surface, disc, gold, 0, 0, 0, 0.55, 0.12, 0.55)
+  reward.visible = false
+  const roads = data.edges.map((e) => {
+    const [x, z] = pos(e.a),
+      [u, w] = pos(e.b)
+    const route = mesh(
+      surface,
+      block,
+      basic('#ffbf41'),
+      (x + u) / 2,
+      0.18,
+      (z + w) / 2,
+      0.19,
+      0.015,
+      Math.hypot(x - u, z - w) - 1.12,
+    )
+    route.rotation.y = Math.atan2(u - x, w - z)
+    route.castShadow = false
+    return { route, e }
+  })
+  let portraitView = innerHeight > innerWidth,
+    unit = 1,
+    frame = { x: 0, y: 0, w: 1, h: 1 }
+  const screen = (point) => {
+    const p = point.clone().project(camera)
+    return { x: ((p.x + 1) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 }
+  }
+  function invalidate() {
+    if (!raf) raf = requestAnimationFrame(draw)
+  }
+  function layout() {
+    const w = innerWidth,
+      h = innerHeight,
+      portrait = h > w,
+      compact = !portrait && h <= 590
+    if (portraitView !== portrait && mode === 'play' && !manual) goal.yaw = portrait ? -Math.PI / 2 : 0
+    portraitView = portrait
+    if (artwork) {
+      frame = { x: w * 0.5, y: h * 0.51, w: w * 0.9, h: h * 0.95 }
+      return
+    }
+    if (mode === 'home') {
+      if (portrait) {
+        const top = document.querySelector('.facts')?.getBoundingClientRect().bottom || h * 0.3
+        const end = document.querySelector('.hero .stack')?.getBoundingClientRect().top || h * 0.77
+        frame = { x: w * 0.5, y: (top + end) / 2, w: w * 1.2, h: Math.max(h * 0.34, (end - top) * 1.18) }
+      } else frame = { x: w * 0.744, y: h * 0.524, w: w * 0.755, h: h * 0.98 }
+    } else {
+      const top = portrait ? 119 : compact ? 52 : 68
+      const right = compact ? 273 : portrait ? 0 : 61
+      const left = compact ? 52 : 0
+      const end = h - (compact ? 0 : bottom)
+      const tight = portrait && h < 700
+      frame = {
+        x: (w + left - right) / 2 + (portrait ? 9 : 0),
+        y: (end + top) / 2,
+        w: w - right - left - (portrait ? 16 : 0),
+        h: Math.max(120, end - top),
+      }
+      if (tight) frame.y -= 2
+    }
+  }
+  function cameraPose() {
+    const { x, z, zoom, yaw, tilt } = view
+    const w = innerWidth,
+      h = innerHeight
+    const cs = Math.abs(Math.cos(yaw)),
+      sn = Math.abs(Math.sin(yaw))
+    const dw = mode === 'home' ? 21.5 : 24.9,
+      dh = mode === 'home' ? 15.4 : 18.1
+    unit =
+      Math.min(frame.w / (cs * dw + sn * dh), frame.h / ((sn * dw + cs * dh) * Math.sin(tilt) + 1.3)) * zoom
+    camera.position.set(
+      x + 42 * Math.cos(tilt) * Math.sin(yaw),
+      42 * Math.sin(tilt),
+      z + 42 * Math.cos(tilt) * Math.cos(yaw),
+    )
+    camera.lookAt(x, 0, z)
+    Object.assign(camera, {
+      left: -frame.x / unit,
+      right: (w - frame.x) / unit,
+      top: frame.y / unit,
+      bottom: (frame.y - h) / unit,
+    })
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+  }
+  function shift(obj, dest, kind, from) {
+    const old = transitions.get(obj)
+    if (!from && old?.dest.equals(dest)) return
+    if (from) obj.position.copy(from)
+    if (obj.position.distanceTo(dest) < 0.005) {
+      transitions.delete(obj)
+      return
+    }
+    if (settings.motion && kind) {
+      transitions.set(obj, {
+        start: performance.now(),
+        from: obj.position.clone(),
+        dest,
+        kind,
+        duration: kind === 'deal' ? 680 : 500,
+      })
+    } else {
+      obj.position.copy(dest)
+      transitions.delete(obj)
+      obj.rotation.x = 0
+    }
+  }
+  function refreshPieces(previous) {
+    const playing = mode === 'play'
+    const players = playing
+      ? g.players
+      : colours.map((_, i) => ({
+          colour: i,
+          node: ['westminster', 'victoria', 'bank', 'tower', 'waterloo', 'nottinghill'][i],
+        }))
+    const current = players[g?.actor]
+    const j = jobs[current?.job]
+    const target = j?.[current?.onboard ? 'dropoff' : 'pickup']
+    const legal = g?.options.filter((o) => o.to) || []
+    for (const { route, e } of roads) {
+      const to = e.a === current?.node ? e.b : e.b === current?.node ? e.a : null
+      const move = legal.find((o) => o.to === to)
+      route.visible = !!move
+      if (move) route.material.color.set(move.cost === 2 ? '#f88643' : gold)
+    }
+    projected.clear()
+    for (const [i, s] of stops.entries()) {
+      const move = legal.find((o) => o.to === s.id),
+        active = current?.node === s.id
+      s.glow.visible = playing && !!(move || active || s.id === target || s.id === selected)
+      s.glow.material.color.set(
+        s.id === selected ? '#ffffff' : s.id === target ? '#ff794f' : move ? gold : '#8effd8',
+      )
+      s.tag.textContent = (move ? move.cost + ' · ' : '') + label(s.id)
+      s.tag.className = move ? 'legal' : active ? 'here' : s.id === target ? 'target' : ''
+      signs[i].visible = !playing
+    }
+    tags.hidden = !playing
+    for (const car of cars) car.visible = false
+    for (const [i, p] of players.entries()) {
+      const car = cars[p.colour],
+        [x, z] = pos(p.node)
+      car.visible = true
+      const peers = players.filter((o) => o.node === p.node),
+        slot = peers.indexOf(p)
+      const many = peers.length > 1
+      const dx = many ? ((slot % 2) - 0.5) * 0.75 : 0
+      const dz = many ? (Math.floor(slot / 2) - (Math.ceil(peers.length / 2) - 1) / 2) * 0.49 : 0
+      const moved = previous?.players[i]?.node && previous.players[i].node !== p.node
+      const dest = v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
+      if (moved) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
+      else if (!previous?.round || !playing) car.rotation.y = [0.16, -0.24, 0.15, 1.26, 0.23, 1.57][p.colour]
+      car.scale.setScalar(many ? 0.91 : playing ? 1.43 : 1.93)
+      if (car !== dragging) shift(car, dest, playing && previous?.round ? 'drive' : null)
+      const { tray, badge } = seats[p.colour]
+      const tx = (i % 2 ? 1 : -1) * 11.43,
+        tz = -4.2 + Math.floor(i / 2) * 4.2
+      tray.position.set(tx, -0.394, tz)
+      badge.position.set(tx, -0.299, tz)
+    }
+    seats.forEach(({ tray, badge }, i) => (tray.visible = badge.visible = playing && cars[i].visible))
+    const shown = new Set()
+    function place(id, x, z, y, kind, act) {
+      const obj = getCard(id)
+      const incoming = !obj.visible || !obj.userData.at
+      shown.add(id)
+      obj.visible = true
+      obj.userData = { at: true, act }
+      shift(
+        obj,
+        v(x, y, z),
+        playing && (!incoming || kind) ? kind : null,
+        incoming && playing && kind ? v(kind === 'flip' ? 7.7 : -8, -0.24, -8.42) : null,
+      )
+      if (!playing) {
+        obj.position.set(x, y, z)
+        obj.rotation.y = id === 'pile' ? -0.16 : 0.17
+      } else obj.rotation.y = 0
+    }
+    if (playing) {
+      if (settings.motion && !previous?.round && g.round === 1) shuffleStart = performance.now()
+      if (settings.motion && previous?.done && previous.done.length < g.done.length) {
+        const driver = g.players[previous.actor],
+          [x, z] = pos(driver.node)
+        const dest = seats[driver.colour].tray.position
+        reward.visible = true
+        shift(reward, v(dest.x, 0.2, dest.z), 'reward', v(x, 0.94, z))
+      }
+      if (g.remaining) place('pile', -8, -8.49, -0.25, null, 'pile')
+      if (g.past.length) place(g.past.at(-1), -9.68, -8.49, -0.25, 'take', 'past')
+      stacks.forEach((obj, i) => {
+        obj.visible = !![g.remaining, 12 - g.round, g.done.length, g.past.length][i]
+        obj.position.set([-8, 7.8, 9.47, -9.68][i], -0.315, -8.49)
+        obj.scale.y = [g.remaining / 14, (12 - g.round) / 6, g.done.length / 14, g.past.length / 6][i]
+      })
+      place('city', 7.8, -8.49, -0.25, null, 'condition')
+      place(g.condition.id, 6.23, -8.49, -0.22, 'flip', 'condition')
+      g.market.forEach((id, i) =>
+        place(id, (i - (g.market.length - 1) / 2) * 1.59 - 0.66, -8.48, -0.23, 'deal', 'card:' + id),
+      )
+      g.players.forEach((p, i) => {
+        if (!p.job) return
+        const a = seats[p.colour].tray.position
+        place(p.job, a.x, a.z, -0.225, 'take', 'card:' + p.job)
+      })
+      if (g.done.length) place(g.done.at(-1), 9.47, -8.48, -0.27, 'take', 'done')
+    } else {
+      stacks.forEach((s) => (s.visible = false))
+      place('pile', -7.1, 6.9, 0.19)
+      place('city', -5.72, 7.14, 0.24)
+    }
+    for (const [id, obj] of cards)
+      if (!shown.has(id)) {
+        obj.visible = false
+        obj.userData.at = false
+        transitions.delete(obj)
+      }
+    counter.visible = rail.visible = playing
+    if (playing) shift(counter, v(2.99 + (g.round - 1) * 0.6, 0.24, 6.82), previous?.round ? 'take' : null)
+    chips.forEach((chip, i) => {
+      chip.visible = playing && g.phase === 'travel'
+      if (chip.visible) {
+        const p = seats[current.colour].tray.position
+        shift(
+          chip,
+          v(p.x + (i - 1.5) * 0.48, -0.18, p.z + (i < g.ap ? 1.47 : -1.47)),
+          previous?.round ? 'take' : null,
+        )
+      }
+    })
+    renderer.shadowMap.needsUpdate = true
+    invalidate()
+  }
+  function draw(now) {
+    raf = 0
+    if (settings.flat || document.hidden) return
+    const dt = Math.min(0.1, (now - lastTime) / 1000 || 0.016)
+    if (animating && dt > 0.043) slow++
+    if (slow > 15 && renderer.getPixelRatio() > 1) {
+      renderer.setPixelRatio(1)
+      slow = 0
+    }
+    lastTime = now
+    animating = false
+    for (const key of Object.keys(view)) {
+      if (!settings.motion || Math.abs(view[key] - goal[key]) < 0.0005) view[key] = goal[key]
+      else {
+        view[key] += (goal[key] - view[key]) * (1 - Math.exp(-dt * 11))
+        animating = true
+      }
+    }
+    for (const [obj, t] of transitions) {
+      const f = settings.motion ? clamp((now - t.start) / t.duration, 0, 1) : 1
+      const lift = Math.sin(f * Math.PI)
+      obj.position.lerpVectors(t.from, t.dest, f * f * (3 - 2 * f))
+      obj.position.y += lift * (t.kind === 'drive' ? 0.123 : 1.14)
+      if (t.kind === 'deal' || t.kind === 'flip') obj.rotation.x = Math.PI * (1 - f)
+      if (t.kind === 'deal') obj.rotation.z = 0.24 * Math.sin(4 * Math.PI * f) * lift
+      if (f >= 1) {
+        if (obj === reward) obj.visible = false
+        transitions.delete(obj)
+        renderer.shadowMap.needsUpdate = true
+      } else animating = true
+    }
+    if (shuffleStart !== null) {
+      const f = clamp((now - shuffleStart) / 600, 0, 1)
+      for (const deck of stacks.slice(0, 2)) {
+        deck.children.forEach((piece, i) => {
+          piece.position.x = (i % 2 ? 1 : -1) * 0.61 * Math.sin(f * 3 * Math.PI) * Math.sin(f * Math.PI)
+          piece.rotation.y = piece.position.x * 0.27
+        })
+      }
+      if (f === 1) shuffleStart = null
+      else animating = true
+    }
+    cameraPose()
+    if (mode === 'play') {
+      for (const s of stops) {
+        const p = screen(s.point)
+        projected.set(s.id, p)
+        const size = clamp(unit * 0.41, unit < 13 ? 10 : 12, 19)
+        const width = unit * 3.07
+        const shrink = Math.min(1, width / (s.tag.textContent.length * size * 0.494 + size * 0.6))
+        s.tag.style.cssText =
+          '--shrink:' +
+          shrink +
+          ';font-size:' +
+          size +
+          'px;left:' +
+          p.x +
+          'px;top:' +
+          (p.y + Math.max(10, unit * 0.52)) +
+          'px'
+      }
+    }
+    renderer.render(scene, camera)
+    if (animating) raf = requestAnimationFrame(draw)
+  }
+  function resize(height = bottom) {
+    bottom = height
+    layout()
+    if (
+      canvas.width !== Math.floor(innerWidth * renderer.getPixelRatio()) ||
+      canvas.height !== Math.floor(innerHeight * renderer.getPixelRatio())
+    )
+      renderer.setSize(innerWidth, innerHeight, false)
+    invalidate()
+  }
+  function control(action, id) {
+    if (action === 'reset')
+      Object.assign(goal, {
+        yaw: innerHeight > innerWidth ? -Math.PI / 2 : 0,
+        tilt: 1.015,
+        zoom: 1,
+        x: 0,
+        z: 0,
+      })
+    if (action === 'angle') goal.tilt = goal.tilt > 1.41 ? 0.87 : 1.57
+    if (action === 'rotate') goal.yaw += Math.PI / 4
+    if (action === 'zoomIn' || action === 'zoomOut')
+      goal.zoom = clamp(goal.zoom * (action === 'zoomIn' ? 1.35 : 1 / 1.35), 0.59, 5.8)
+    if (action === 'focus') {
+      const [x, z] = pos(id)
+      Object.assign(goal, { x, z, zoom: 2.35 })
+    }
+    invalidate()
+  }
+  const pointers = new Map()
+  let start,
+    held,
+    holdTimer,
+    manual = false,
+    followEnabled = false
+  function closest(x, y, allowedOnly = false) {
+    let best,
+      dist = Infinity
+    for (const [id, p] of projected) {
+      if (allowedOnly && !g.options.some((o) => o.to === id)) continue
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (d < dist && d < Math.max(22, unit * 0.85)) {
+        best = id
+        dist = d
+      }
+    }
+    return best
+  }
+  function hit(x, y) {
+    const ray = new T.Raycaster()
+    ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera)
+    for (const card of cards.values())
+      if (card.visible && ray.intersectObject(card, true).length) return card.userData.act
+    for (const p of g.players)
+      if (cars[p.colour] !== dragging && ray.intersectObject(cars[p.colour], true).length)
+        return 'stop:' + p.node
+    if (counter.visible && ray.intersectObject(counter).length) return 'players'
+    if (chips.some((chip) => chip.visible && ray.intersectObject(chip).length)) return 'players'
+    for (const [i, p] of g.players.entries())
+      if (ray.intersectObject(seats[p.colour].tray).length) return 'locate:' + i
+    const tag = stops.find((stop) => {
+      const r = stop.tag.getBoundingClientRect()
+      return r.left <= x && x < r.right && r.top <= y && y < r.bottom
+    })
+    const id = tag?.id || closest(x, y)
+    if (id) return 'stop:' + id
+  }
+  const point = (e) => ({ x: e.clientX, y: e.clientY })
+  function cancelDrag() {
+    if (dragging) {
+      dragging = null
+      refreshPieces(g)
+    }
+  }
+  function pan(dx, dy) {
+    const b = dy / Math.sin(view.tilt),
+      cs = Math.cos(view.yaw),
+      sn = Math.sin(view.yaw)
+    goal.x = clamp(goal.x - (dx * cs + b * sn) / unit, -13, 13)
+    goal.z = clamp(goal.z - (-dx * sn + b * cs) / unit, -11, 11)
+  }
+  canvas.oncontextmenu = (e) => e.preventDefault()
+  canvas.onpointerdown = (e) => {
+    if (mode !== 'play') return
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, point(e))
+    clearTimeout(holdTimer)
+    if (pointers.size > 1) {
+      start = null
+      cancelDrag()
+      manual = true
+      return
+    }
+    held = false
+    const act = hit(e.clientX, e.clientY)
+    start = { ...point(e), act, rev: g.rev, orbit: e.button === 2 || e.shiftKey }
+    if (act)
+      holdTimer = setTimeout(() => {
+        held = true
+        const [key, arg] = act.split(':')
+        onAction(key === 'stop' ? 'inspect' : key, arg)
+      }, 540)
+  }
+  canvas.onpointermove = (e) => {
+    const old = pointers.get(e.pointerId)
+    if (!old) return
+    const p = point(e),
+      dx = p.x - old.x,
+      dy = p.y - old.y
+    pointers.set(e.pointerId, p)
+    if (pointers.size === 2) {
+      const other = [...pointers.values()].find((o) => o !== p)
+      const dist = (q) => Math.hypot(q.x - other.x, q.y - other.y)
+      const angle = (q) => Math.atan2(q.y - other.y, q.x - other.x)
+      if (dist(old) > 15) {
+        goal.zoom = clamp((goal.zoom * dist(p)) / dist(old), 0.59, 5.8)
+        const a = angle(p) - angle(old)
+        goal.yaw += Math.atan2(Math.sin(a), Math.cos(a))
+      }
+      goal.tilt = clamp(goal.tilt + dy * 0.003, 0.44, 1.57)
+      invalidate()
+      return
+    }
+    if (!start || held || start.rev !== g.rev) return
+    if (!start.moved && Math.hypot(p.x - start.x, p.y - start.y) < 8) return
+    start.moved = true
+    clearTimeout(holdTimer)
+    const me = g.players[g.me]
+    if (start.orbit) {
+      goal.yaw -= dx * 0.008
+      goal.tilt = clamp(goal.tilt + dy * 0.009, 0.44, 1.57)
+    } else if (g.actor === g.me && me && start.act === 'stop:' + me.node && g.options.some((o) => o.to)) {
+      dragging = cars[me.colour]
+      transitions.delete(dragging)
+      const ray = new T.Raycaster()
+      ray.setFromCamera(new T.Vector2((p.x / innerWidth) * 2 - 1, 1 - (p.y / innerHeight) * 2), camera)
+      ray.ray.intersectPlane(new T.Plane(v(0, 1, 0), -0.73), dragging.position)
+    } else pan(dx, dy)
+    manual = true
+    invalidate()
+  }
+  function release(e) {
+    clearTimeout(holdTimer)
+    pointers.delete(e.pointerId)
+    if (e.type === 'pointerup' && start && start.rev === g.rev && !held && !start.orbit) {
+      if (dragging) {
+        const over = hit(e.clientX, e.clientY)
+        const id = over?.startsWith('stop:') ? over.slice(5) : null
+        const to = id ? (g.options.some((o) => o.to === id) ? id : null) : closest(e.clientX, e.clientY, true)
+        if (to) onAction('move', to)
+      } else if (!start.moved && start.act) onAction(...start.act.split(':'))
+    }
+    start = null
+    cancelDrag()
+  }
+  canvas.onpointerup = canvas.onpointercancel = release
+  canvas.onwheel = (e) => {
+    if (mode !== 'play') return
+    e.preventDefault()
+    goal.zoom = clamp(goal.zoom * Math.exp(-e.deltaY * 0.0015), 0.59, 5.8)
+    manual = true
+    invalidate()
+  }
+  document.addEventListener('visibilitychange', invalidate)
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 750 ? 1.65 : 1.6))
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    onAction('lost')
+  })
+  return {
+    resize,
+    control(action, id) {
+      manual = action !== 'reset'
+      control(action, id)
+    },
+    select(id) {
+      selected = id
+      refreshPieces(g)
+    },
+    update(next, prefs) {
+      const previous = g
+      if (g?.rev !== next?.rev) {
+        clearTimeout(holdTimer)
+        dragging = null
+      }
+      g = next
+      settings = prefs
+      if (prefs.follow !== followEnabled) {
+        manual = false
+        followEnabled = prefs.follow
+        if (followEnabled) goal.zoom = 1
+      }
+      const nextMode = g?.round ? 'play' : 'home'
+      if (mode !== nextMode || !previous) {
+        mode = nextMode
+        control('reset')
+        if (mode === 'home') {
+          Object.assign(goal, { yaw: -0.48, tilt: 0.72, zoom: innerHeight > innerWidth ? 1.05 : 1.06 })
+          Object.assign(view, goal)
+        }
+      }
+      if (
+        mode === 'play' &&
+        settings.follow &&
+        !manual &&
+        g.actor >= 0 &&
+        (g.rev !== previous?.rev || g.actor !== previous?.actor || goal.zoom === 1)
+      )
+        control('focus', g.players[g.actor].node)
+      refreshPieces(previous)
+      layout()
+    },
+  }
+}

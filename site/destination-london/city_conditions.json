@@ -1,0 +1,74 @@
+[
+  {
+    "id": "E01",
+    "name": "Clear roads",
+    "text": "No modifier",
+    "effect": "none"
+  },
+  {
+    "id": "E02",
+    "name": "Festival crowds",
+    "text": "Entering Soho costs one extra action",
+    "effect": "extra_soho"
+  },
+  {
+    "id": "E03",
+    "name": "Station rush",
+    "text": "Entering Euston costs one extra action",
+    "effect": "extra_euston"
+  },
+  {
+    "id": "E04",
+    "name": "Bridge repairs",
+    "text": "All bridge traversals cost one extra action",
+    "effect": "extra_bridges"
+  },
+  {
+    "id": "E05",
+    "name": "Sunny afternoon",
+    "text": "Each completed fare earns one bonus credit",
+    "effect": "bonus_credit"
+  },
+  {
+    "id": "E06",
+    "name": "Quiet streets",
+    "text": "No modifier",
+    "effect": "none"
+  },
+  {
+    "id": "E07",
+    "name": "Market day",
+    "text": "Entering Borough costs one extra action",
+    "effect": "extra_borough"
+  },
+  {
+    "id": "E08",
+    "name": "Museum opening",
+    "text": "Entering Kensington costs one extra action",
+    "effect": "extra_kensington"
+  },
+  {
+    "id": "E09",
+    "name": "City rush",
+    "text": "Entering Bank costs one extra action",
+    "effect": "extra_bank"
+  },
+  {
+    "id": "E10",
+    "name": "River festival",
+    "text": "Entering South Bank costs one extra action",
+    "effect": "extra_southbank"
+  },
+  {
+    "id": "E11",
+    "name": "Good service day",
+    "text": "Each completed fare earns one bonus credit",
+    "effect": "bonus_credit"
+  },
+  {
+    "id": "E12",
+    "name": "Evening lull",
+    "text": "No modifier",
+    "effect": "none"
+  }
+]

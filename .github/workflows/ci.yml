@@ -134,6 +134,7 @@ jobs:
       - run: npx --prefix site playwright install chromium
       - run: npm run --prefix site test:categories-browser
       - run: node --test site/racing/browser.mjs
+      - run: node --test site/destination-london/browser.mjs
 
   # On push to main, images.yml already builds and pushes the exact same images; only validate Docker builds on PRs/manual runs.
   docker:

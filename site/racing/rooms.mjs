@@ -202,6 +202,7 @@ function logError(e) {
 export function connectRaces(site) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
   site.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/racing/ws') return
     socket.on('error', () => socket.destroy())
     const ip =
       (process.env.TRUST_CLOUDFLARE === '1' && req.headers['cf-connecting-ip']) || req.socket.remoteAddress
@@ -209,8 +210,7 @@ export function connectRaces(site) {
       limit(ip + '/open', 150)
       const origin = req.headers.origin
       check(
-        req.url === '/racing/ws' &&
-          origin &&
+        origin &&
           (process.env.PUBLIC_ORIGIN
             ? origin === process.env.PUBLIC_ORIGIN
             : ['http://', 'https://'].some((s) => s + req.headers.host === origin)),

@@ -1,0 +1,23 @@
+# Destination London · development plan and inventory
+
+## Source review
+The archive supplies a complete original game definition. Only the working title is overridden. The retail identification note does not establish edition rules. The gallery and CSV index ten external photos without embedding them. No external photos, retail art or inferred retail mechanics will be used. Reviewed the overhead diagram, both model sheets, all 48 illustrated faces, quick start, rules, board notes, data, asset and multiplayer briefs, handoff and validation checklist.
+
+| Component | Build |
+| --- | --- |
+| 21 × 15 plinth | Rounded base, printed district detail, river under the playable roads, 20 labelled stops at the supplied grid coordinates |
+| 30 two-way links | 24 roads and six marked bridges. Use the data flags even near Chelsea where the diagram crosses water differently. |
+| 6 taxis | Numbered, distinct paint, windows, wheels and roof signs. Join order gives Paddington, King’s Cross, Tower Hill, Waterloo, Kensington, Borough. Shared stops must fit multiple cars. |
+| City | Miniature clock tower, dome, twin bridge towers and supporting landmarks, streetscape, lamps, buses, boats and trees |
+| 36 jobs | Draw pile, 3–7 public offers, up to one job per driver, completed pile. Pickup, drop-off, distance and credits from JSON. |
+| 12 conditions | Three neutral cards, two bonus cards, six entry surcharges and one bridge surcharge. Draw one per round and retire the previous card. |
+| 6 dashboards | Cab, position, held job, passenger state, four action indicators, credits, completions, score. Round track and initiative. No dice, spinner, spending or cash. |
+
+## Sequence and checks
+1. Validate the graph and data. Write deterministic shuffle, setup, rotating dispatch and travel, scoring, rejection and bot fixtures. Exercise every edge, condition, tie and deck exhaustion.
+2. Integrate the shared Node site, SQLite, accounts and WebSockets. Test private snapshots, identity, stale and repeated actions, expiry, spectators, pausing and reconnect.
+3. Make the whole game usable with a labelled flat map and keyboard. Then add the Three.js table, physical pieces, cards and gesture recognition. Let users override camera and motion.
+4. Check the entry screen, invitations, lobby, scoring, orientation and actual play in browsers. Register the game in the existing catalogue, install and history surfaces. Document production setup and remaining hardware checks.
+
+## Gaps
+The pack gives no seed algorithm, turn timeout length or session lifetime. Use a server seed, retain inactive matches for 30 days, and allow skipping only disconnected turns after a grace period. Never time out a connected player. The example names a job by route, not ID. Use the actual job data. Rating is constant with no specified scoring effect. Treat it as metadata. Bots use normal moves. Duration and balance have not been measured with people.

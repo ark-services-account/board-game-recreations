@@ -160,10 +160,10 @@ test('Life cover, style, modules and artwork share a release-specific cache key'
   assert.equal((await fetch(base + path + 'board')).status, 404)
 })
 
-test('Game Room offers seven games and a standalone app with working icons', async () => {
+test('Game Room offers eight games and a standalone app with working icons', async () => {
   const base = address(site)
   const html = await (await fetch(base)).text()
-  assert.equal(html.match(/class="card"/g).length, 7)
+  assert.equal(html.match(/class="card"/g).length, 8)
   assert.match(html, /href="\/racing\/"[^]*?Play Really Nasty Horse Racing Game/)
   assert.equal((await fetch(base + '/racing/healthz')).status,200)
   assert.equal((await fetch(base + '/racing/rooms.mjs')).status,404)
@@ -175,6 +175,7 @@ test('Game Room offers seven games and a standalone app with working icons', asy
     assert.equal(font.headers.get('content-type'), 'font/woff2')
     assert.equal(Buffer.from(await font.arrayBuffer()).toString('ascii', 0, 4), 'wOF2')
   }
+  assert.ok(html.includes('href="/destination-london/"'))
   assert.ok(html.includes('href="/life/"'))
   for (const path of [
     '/life/', '/life/play.js', '/life/scene.js', '/life/table.js',
@@ -237,4 +238,27 @@ test('shared avatars survive login, only accept a preset or 128-square RGB, and 
   assert.equal(changed.avatar.revision, custom.avatar.revision + 1)
   assert.deepEqual(await (await fetch(url + id)).arrayBuffer(), await (await fetch(url + 20)).arrayBuffer())
   assert.equal(db.prepare('SELECT picture FROM avatars WHERE id=?').get(id).picture, null)
+})
+
+test('Destination London title, install metadata and versioned client files', async () => {
+  const base = address(site) + '/destination-london/'
+  const path = base + 'assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
+  const response = await fetch(base)
+  const html = await response.text()
+  assert.ok(html.includes(new URL(path).pathname + 'account.js'))
+  assert.match(await (await fetch(path + 'account.js')).text(), /'destination-london': 'Destination London'/)
+  assert.match(html, /<title>Destination London<\/title>/)
+  const manifest = await (await fetch(base + 'app.webmanifest')).json()
+  assert.equal(manifest.name, 'Destination London')
+  assert.equal(manifest.short_name, manifest.name)
+  assert.equal(manifest.start_url, '/destination-london/')
+  assert.equal((await (await fetch(base + 'healthz')).json()).name, manifest.name)
+  for (const icon of manifest.icons) {
+    const bytes = Buffer.from(await (await fetch(base + icon.src)).arrayBuffer())
+    assert.equal(icon.sizes, bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20))
+  }
+  for (const name of ['play.js', 'common.js', 'scene.js', 'catalogue.js', 'models.js', 'cover.jpg', 'style.css', 'display.woff2', 'three/build/three.module.js'])
+    assert.equal((await fetch(path + name)).status, 200)
+  for (const name of ['game.mjs', 'rooms.mjs', 'browser.mjs'])
+    assert.equal((await fetch(path + name)).status, 404)
 })
