@@ -1,3 +1,6 @@
+import { daylight, landscape } from './landscape.js'
+import { grove } from './grove.js'
+import { dial, motor, jetty, sailboat } from './pieces.js'
 import * as T from '/life/three/build/three.module.js'
 import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -24,20 +27,28 @@ export function face(size = 1024) {
     r = size / 2
   c.translate(r, r)
   for (let i = 0; i < 10; i++) {
-    c.fillStyle = sectors[i]
+    const gradient = c.createRadialGradient(0, 0, r * 0.43, 0, 0, r)
+    gradient.addColorStop(0, '#' + new T.Color(sectors[i]).multiplyScalar(0.47).getHexString())
+    gradient.addColorStop(0.26, sectors[i])
+    gradient.addColorStop(0.88, '#' + new T.Color(sectors[i]).multiplyScalar(0.81).getHexString())
+    gradient.addColorStop(1, '#' + new T.Color(sectors[i]).multiplyScalar(0.32).getHexString())
+    c.fillStyle = gradient
     c.beginPath()
     c.moveTo(0, 0)
     c.arc(0, 0, r, -Math.PI * 0.6, -Math.PI * 0.4)
     c.fill()
     c.strokeStyle = '#fff6cf'
-    c.lineWidth = r * 0.016
+    c.lineWidth = r * 0.012
     c.stroke()
-    c.font = '1000 ' + r * 0.264 + 'px Arial'
+    c.font = '900 ' + r * 0.244 + 'px Georgia'
     c.textAlign = 'center'
     c.fillStyle = '#16235088'
     c.fillText(i + 1, 0, -r * 0.616)
-    c.fillStyle = '#fff'
-    c.fillText(i + 1, 0, -r * 0.64)
+    c.fillStyle = '#fff7d7'
+    c.fillText(i + 1, 0, -r * 0.643)
+    c.beginPath()
+    c.arc(0, -r * 0.902, r * 0.018, 0, tau)
+    c.fill()
     c.rotate(tau / 10)
   }
   return canvas
@@ -108,19 +119,21 @@ export function createScene(canvas, b, onTap) {
     alpha: false,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
+  const lowPower = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.23 : 1.72))
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(36, 1, 0.1, 310)
-  scene.background = new T.Color('#71d9f1')
-
-  const sun = new T.DirectionalLight(0xfff5da, 2.12)
-  sun.position.set(-8, 17, 7)
-  scene.add(new T.HemisphereLight(0xfffaff, 0xffdbeb, 1.52), sun)
+  daylight(renderer, scene)
+  const sun = new T.DirectionalLight(0xffe2b6, 3.16)
+  sun.position.set(-9, 14, -9)
+  scene.add(new T.HemisphereLight(0xe1edff, 0x957258, 0.56), sun)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 0.1, far: 50 })
-  sun.shadow.mapSize.set(2048, 2048)
+  const resolution = lowPower ? 1024 : 2048
+  sun.shadow.mapSize.set(resolution, resolution)
   sun.shadow.normalBias = 0.018
-  sun.shadow.bias = -0.00018
+  sun.shadow.bias = -0.00023
+  sun.shadow.radius = 2.3
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -130,26 +143,21 @@ export function createScene(canvas, b, onTap) {
   let seed = 4560
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const cube = new T.BoxGeometry(),
-    ball = new T.SphereGeometry(1, 12, 8),
+    ball = new T.SphereGeometry(1, 7, 5),
     gem = new T.DodecahedronGeometry(1, 0)
-  const cyl = new T.CylinderGeometry(1, 1, 1, 24),
+  const cyl = new T.CylinderGeometry(1, 1, 1, 10),
     cone = new T.ConeGeometry(1, 1, 9)
   const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
-  const base = (geo, col, x, y, z, w, h, d, ry = 0, rz = 0, rx = 0, group = null) => {
-    const obj = group
-      ? new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, roughness: 0.42 }))
-      : new T.Object3D()
+  // Partition scenery so the GPU only receives the visible neighbourhood.
+  const base = (geo, col, x, y, z, w, h, d, ry = 0, rz = 0, rx = 0) => {
+    const obj = new T.Object3D()
     obj.position.set(x, y, z)
     obj.scale.set(w, h, d)
     obj.rotation.set(rx, ry, rz, 'YXZ')
-    if (group) {
-      group.add(obj)
-      obj.receiveShadow = true
-      return obj
-    }
     obj.updateMatrix()
-    if (!batches.has(geo)) batches.set(geo, [])
-    batches.get(geo).push([obj.matrix, new T.Color(col)])
+    const key = geo.id + ':' + Math.floor(x / 6 + 0.5) + ':' + Math.floor(z / 6 + 0.5)
+    if (!batches.has(key)) batches.set(key, { geo, list: [] })
+    batches.get(key).list.push([obj.matrix, new T.Color(col)])
     return obj
   }
   const block = (...a) => base(cube, ...a),
@@ -164,75 +172,109 @@ export function createScene(canvas, b, onTap) {
     group.add(mesh)
     return mesh
   }
-  const water = '#28bcd8'
-  block(water, 0, -1.3, 0, 150, 0.1, 150)
-  for (let i = 0; i < 920; i++) {
-    const x = rand() * 58 - 29,
-      z = rand() * 58 - 29
-    if (Math.abs(x) > 10 || Math.abs(z) > 11)
-      oval(i % 4 ? '#5bdded' : '#b6ffff', x, -1.24, z, 0.1 + rand() * 0.53, 0.014, 0.018 + rand() * 0.042)
-  }
-  function island(w, d, r, y, h, col) {
-    const s = new T.Shape(),
-      a = w / 2 - r,
-      t = d / 2 - r
-    s.absarc(a, t, r, 0, tau / 4)
-    s.absarc(-a, t, r, tau / 4, tau / 2)
-    s.absarc(-a, -t, r, tau / 2, tau * 0.75)
-    s.absarc(a, -t, r, tau * 0.75, tau)
-    const geo = new T.ExtrudeGeometry(s, {
-      depth: h,
-      bevelSize: 0.13,
-      bevelThickness: 0.08,
-      bevelSegments: 3,
-    })
-    const m = flat(geo, new T.MeshStandardMaterial({ color: col }), 0, y, -0.8)
-    m.castShadow = true
-  }
-  island(22, 26.8, 3, -1.2, 0.22, '#ffdf90')
-  island(21.3, 26, 2.8, -1, 0.68, '#bd7647')
-  island(21.5, 26.2, 2.9, -0.38, 0.27, '#84cc52')
   const [wx, wz, r] = b.wheel
-  const lakes = [
-    [-6.13, 0.28, 2.38, 1.35],
-    [-7.25, 1.95, 1.33, 1.64],
-    [3.4, -10.75, 1.06, 1.57],
-    [7.74, 1.94, 1.9, 0.59],
-    [1, 11.35, 2.55, 0.68],
-    [-1.04, -9.99, 1.8, 0.7],
-  ]
-  for (const [x, z, w, d] of lakes) {
-    oval('#ffdf87', x, -0.049, z, w + 0.12, 0.054, d + 0.12)
-    oval('#22bde0', x, -0.03, z, w, 0.06, d)
-    for (let i = 0; i < 11; i++)
-      oval('#96edff', x + (rand() - 0.5) * w * 1.4, 0.03, z + (rand() - 0.5) * d * 1.2, 0.13, 0.006, 0.021)
-  }
+  const land = landscape({
+    scene,
+    renderer,
+    board: b,
+    random: rand,
+    refresh: () => {
+      dirty = 5
+    },
+  })
   function house(x, z, s, roof, style = 0) {
+    land.shadow(x, z, s * 1.26, s, 0.94)
+    const floor = land.ground(x, z)
+    if (floor < 0) block('#936c45', x, floor * 0.5, z, s * 1.32, 0.12 - floor, s * 1.01)
     const main = style === 2 ? '#fff1db' : '#fff1b0',
       h = style === 1 ? 1.1 : 0.7
     block(main, x, s * h * 0.5, z, s * 1.18, s * h, s * 0.89)
     block('#d4986f', x, s * 0.06, z, s * 1.27, s * 0.14, s * 0.98)
     for (const side of [-1, 1]) {
-      block(roof, x, s * (h + 0.18), z + side * 0.275 * s, s * 1.36, 0.12 * s, 0.73 * s, 0, 0, side * 0.61)
+      block(roof, x, s * (h + 0.166), z + side * 0.275 * s, s * 1.34, 0.086 * s, 0.73 * s, 0, 0, side * 0.61)
       block('#79d9eb', x + side * 0.37 * s, 0.42 * s, z + 0.453 * s, s * 0.23, s * 0.25, 0.025)
       block('#407291', x + side * 0.37 * s, 0.39 * s, z + 0.46 * s, s * 0.15, s * 0.17, 0.025)
       block('#5e899b', x + side * 0.597 * s, 0.36 * s, z, s * 0.025, s * 0.29, s * 0.32)
       if (style === 2) {
-        block('#fff3d6', x + side * 0.72 * s, s * 0.62, z, s * 0.43, 1.22 * s, s * 0.8)
+        const tx = x + side * 0.72 * s
+        post('#fff0cd', tx, 0.62 * s, z, 0.316 * s, 1.23 * s, 0.316 * s)
+        post('#cdb695', tx, 1.19 * s, z, 0.359 * s, 0.089 * s, 0.359 * s)
+        post('#b98f68', tx, 0.53 * s, z, 0.325 * s, 0.04 * s, 0.325 * s)
+        for (const y of [0.325, 0.832])
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3
+            block(
+              '#4f5f68',
+              tx + Math.sin(a) * s * 0.312,
+              y * s,
+              z + Math.cos(a) * s * 0.312,
+              0.109 * s,
+              0.223 * s,
+              0.035 * s,
+              a,
+            )
+          }
         base(cone, roof, x + side * 0.72 * s, s * 1.57, z, 0.45 * s, 0.81 * s, 0.45 * s)
         oval('#fbba30', x + side * 0.72 * s, 2 * s, z, 0.07 * s, 0.07 * s, 0.07 * s)
       }
     }
+    for (const side of [-1, 1]) {
+      // White sash windows with little stone sills, door surrounds and overlapping roof tiles.
+      const px = x + 0.37 * side * s
+      block('#fff5de', px, 0.245 * s, z + s * 0.484, 0.285 * s, 0.048 * s, 0.076 * s)
+      block('#ffefd0', px, 0.405 * s, z + s * 0.486, 0.022 * s, 0.268 * s, 0.024 * s)
+      block('#ffefd0', px, 0.405 * s, z + s * 0.486, 0.219 * s, 0.022 * s, 0.024 * s)
+      block('#fff4ce', x + 0.16 * s * side, s * 0.245, z + s * 0.466, 0.047 * s, 0.48 * s, 0.05 * s)
+      block('#f9e5bb', x, s * (h + 0.005), z + side * s * 0.504, s * 1.3, 0.058 * s, 0.08 * s)
+      for (let j = 0; j < 7; j++) {
+        const off = 0.036 + j * 0.077
+        block(
+          new T.Color(roof).multiplyScalar(j % 2 ? 0.78 : 0.96),
+          x,
+          (h + 0.425 - off * 0.7) * s,
+          z + side * s * off,
+          1.38 * s,
+          0.052 * s,
+          0.113 * s,
+          0,
+          0,
+          0.48 * side,
+        )
+      }
+      for (let j = 0; j < 6; j++)
+        block(
+          '#fff7d9',
+          x + side * 0.77 * s,
+          0.16 * s,
+          z + (j * 0.17 - 0.51) * s,
+          0.036 * s,
+          0.28 * s,
+          0.075 * s,
+        )
+      block('#ebd4bb', x + side * 0.77 * s, 0.208 * s, z - 0.09 * s, 0.045 * s, 0.04 * s, 0.98 * s)
+    }
+    block('#fff5db', x, 0.525 * s, z + s * 0.475, 0.365 * s, 0.07 * s, 0.071 * s)
+    block('#a58568', x, 0.048 * s, z + 0.55 * s, 0.42 * s, 0.096 * s, 0.225 * s)
     block('#895442', x, 0.27 * s, z + 0.47 * s, 0.24 * s, 0.42 * s, 0.05)
+    block('#714534', x + 0.38 * s, s * (h + 0.58), z - 0.13 * s, s * 0.245, 0.075 * s, 0.234 * s)
     block('#b65741', x + 0.38 * s, s * (h + 0.3), z - 0.13 * s, s * 0.18, s * 0.52, s * 0.17)
     if (style === 1) {
       block('#fff5d3', x, s * 1.21, z + 0.32 * s, 0.41 * s, 1.48 * s, 0.4 * s)
-      base(cone, roof, x, s * 2.2, z + 0.32 * s, 0.42 * s, 0.78 * s, 0.42 * s)
-      oval('#e4a445', x, 1.59 * s, z + 0.52 * s, 0.14 * s, 0.14 * s, 0.04 * s)
+      base(cone, roof, x, s * 2.355, z + 0.32 * s, 0.383 * s, 0.78 * s, 0.383 * s)
+      for (const [col, dist, radius] of [
+        ['#905932', 0.533, 0.152],
+        ['#fff0cf', 0.55, 0.125],
+      ])
+        base(cyl, col, x, 1.744 * s, z + dist * s, radius * s, 0.031 * s, radius * s, 0, 0, Math.PI / 2)
+      block('#483321', x, 1.769 * s, z + 0.569 * s, 0.02 * s, 0.086 * s, 0.013 * s)
+      block('#483321', x + 0.029 * s, 1.73 * s, z + 0.569 * s, 0.068 * s, 0.021 * s, 0.013 * s)
+      block('#eee3ce', x, 1.943 * s, z + 0.32 * s, 0.49 * s, 0.09 * s, 0.48 * s)
+      post('#cfab57', x, 2.59 * s, z + 0.32 * s, 0.016 * s, 0.23 * s, 0.016 * s)
+      oval('#e9bb59', x, 2.714 * s, z + 0.32 * s, 0.05 * s, 0.05 * s, 0.05 * s)
     }
   }
   const buildings = [
-    [-2.36, 6.22, 0.91, '#ef553a', 1],
+    [-2.57, 6.1, 0.83, '#ef553a', 1],
     [6.13, 2.49, 0.7, '#ff5858', 1],
     [-6.39, 4.15, 0.74, '#f27834'],
     [-4.73, 3.2, 1.08, '#5583ca', 2],
@@ -245,106 +287,37 @@ export function createScene(canvas, b, onTap) {
     [2.27, 8.56, 0.55, '#e39532'],
   ]
   buildings.forEach((a) => house(...a))
-  const hills = [
-    [7.17, 8.37, 2, 1.79],
-    [-8.4, -7.9, 1.46, 2.59],
-    [5.69, -10.33, 2.56, 1.57],
-  ]
-  for (const [x, z, w, d] of hills) {
-    oval('#409d51', x, -0.32, z, w, 1.05, d)
-    for (let i = 0; i < 12; i++) {
-      const a = (i * tau) / 12
-      const px = x + Math.sin(a) * w * 0.83,
-        pz = z + Math.cos(a) * d * 0.86
-      if (!b.nodes.some((n) => Math.hypot(n.x - px, n.z - pz) < 1.04))
-        rock(i % 2 ? '#389a59' : '#5eb74b', px, -0.1, pz, 0.59, 0.5 + rand() * 0.34, 0.58)
-    }
-  }
-  for (const [x, z] of [
-    [8.67, 9.3],
-    [8.99, 8.2],
-    [-9.35, -9.37],
-    [-9.45, -8.27],
-    [5.46, -11.66],
-    [4.68, -11.83],
-  ]) {
-    base(cone, '#638d86', x, 0.86, z, 0.97, 2.04, 0.97)
-    base(cone, '#fffdef', x, 1.59, z, 0.37, 0.73, 0.37)
-  }
-  function tree(x, z, s, pine) {
-    post('#97593b', x, s * 0.31, z, s * 0.085, s * 0.67, s * 0.085)
-    if (pine) {
-      for (let i = 0; i < 3; i++)
-        base(
-          cone,
-          ['#14745b', '#168959', '#32a560'][i],
-          x,
-          s * (0.6 + i * 0.23),
-          z,
-          s * (0.38 - i * 0.06),
-          s * 0.69,
-          s * (0.38 - i * 0.06),
-        )
-    } else {
-      rock(
-        ['#399f45', '#5dad36', '#97c62a', '#2c9955'][Math.floor(rand() * 4)],
-        x,
-        s * 0.75,
-        z,
-        s * 0.39,
-        s * 0.52,
-        s * 0.39,
-      )
-      rock('#8bc933', x - 0.16 * s, 0.97 * s, z + 0.08 * s, 0.23 * s, 0.23 * s, 0.23 * s)
-    }
-  }
-  const dist = (x, z, n) => Math.hypot(n.x - x, n.z - z)
-  const route = b.nodes.flatMap((n) => [
-    n,
-    ...n.next.map((id) => ({ x: (n.x + b.nodes[id].x) / 2, z: (n.z + b.nodes[id].z) / 2 })),
-  ])
-  function clear(x, z, gap) {
-    return (
-      Math.hypot(x - wx, z - wz) > r + 0.4 + gap &&
-      !route.some((n) => dist(x, z, n) < 0.59 + gap) &&
-      !buildings.some(([a, d, w]) => Math.hypot(a - x, d - z) < 0.77 * w + gap) &&
-      !lakes.some(([a, c, w, d]) => Math.hypot((x - a) / w, (z - c) / d) < 1.18)
-    )
-  }
-  for (let i = 0; i < 2050; i++) {
-    const x = rand() * 20.2 - 10.1,
-      z = rand() * 24.9 - 13.26
-    const s = 0.38 + rand() * 0.76
-    if (!clear(x, z, 0.08) || (Math.abs(x) > 9.2 && Math.abs(z + 0.8) > 11.6)) continue
-    if (i < 700 && clear(x, z, s * 0.42)) tree(x, z, s, i % 2)
-    else if (i % 5 === 0) {
-      for (let j = 0; j < 3; j++)
-        oval(
-          ['#fffadd', '#ffe150', '#ff6949'][i % 3],
-          x + rand() * 0.21,
-          0.06,
-          z + rand() * 0.18,
-          0.045,
-          0.052,
-          0.045,
-        )
-    } else oval(i % 2 ? '#6db841' : '#a1d656', x, -0.01, z, 0.07 + rand() * 0.18, 0.012, 0.08 + rand() * 0.13)
-  }
-  for (let i = 0; i < 105; i++) {
-    const sign = i % 2 ? 1 : -1,
-      side = i % 3 === 0
-    const x = side ? sign * (10.39 + rand() * 0.41) : rand() * 18.4 - 9.2,
-      z = side ? rand() * 22 - 11.8 : sign * (12.92 + rand() * 0.23) - 0.8
-    rock('#77bb39', x, -0.16, z, 0.39, 0.36, 0.45)
-    if (i % 4 === 0) tree(x, z, 1.06, true)
-  }
+  grove({ scene, land, b, buildings, random: rand, rock, post, oval, base, cone })
   // Bridge piers and rails follow the slope of the road.
-  for (let i = 0; i < 12; i++) {
-    const x = -7.79 + 0.295 * i,
-      y = 0.15 + 0.76 * Math.sin((Math.PI * i) / 11)
-    for (let side of [-1, 1]) block('#fff3ce', x, (y + 0.52) / 2, 0.25 + 0.53 * side, 0.092, y + 0.52, 0.1)
+  for (let side of [-1, 1]) {
+    const z = 0.24 + 0.53 * side
+    const height = (i) => 0.59 + 0.76 * Math.sin((Math.PI * i) / 15)
+    for (let i = 0; i <= 15; i++) {
+      const x = -7.88 + 0.22 * i,
+        y = height(i)
+      block('#815335', x, (y - 0.64) / 2, z, 0.06, y + 0.64, 0.06)
+      if (i % 3 === 0) {
+        block('#ad793c', x, y, z, 0.12, 0.11, 0.12)
+        oval('#d8af64', x, y + 0.09, z, 0.05, 0.064, 0.05)
+      }
+      if (i !== 15) {
+        const dy = height(i + 1) - y
+        for (const off of [0, -0.15])
+          block(
+            '#f0c08b',
+            x + 0.11,
+            y + dy / 2 + off,
+            z,
+            Math.hypot(0.22, dy) + 0.02,
+            0.049,
+            0.067,
+            0,
+            Math.atan2(dy, 0.22),
+          )
+      }
+    }
   }
-  const mat = new T.MeshStandardMaterial({ map: atlas(b.nodes), roughness: 0.55 })
+  const mat = new T.MeshStandardMaterial({ map: atlas(b.nodes), roughness: 0.44, metalness: 0.05 })
   const targets = [],
     tilePoints = [],
     uv = []
@@ -362,7 +335,7 @@ export function createScene(canvas, b, onTap) {
       const len = Math.hypot(dx, dz),
         slope = Math.atan2(q.y - n.y, len)
       block(
-        '#fff1b9',
+        '#bc8f54',
         n.x + dx / 2,
         (n.y + q.y) / 2 + 0.047 - Math.abs(q.y - n.y) * 0.38,
         n.z + dz / 2,
@@ -375,6 +348,21 @@ export function createScene(canvas, b, onTap) {
     }
     const angle = dir > Math.PI / 2 ? dir - Math.PI : dir < -Math.PI / 2 ? dir + Math.PI : dir
     const width = stop ? 1.03 : 1.01
+    if (n.y > 0.25 || land.ground(n.x, n.z) < -0.04) {
+      const foot = land.ground(n.x, n.z)
+      if (foot < h - 0.22) {
+        for (const side of [-1, 1])
+          post(
+            '#926741',
+            n.x - side * 0.32 * Math.sin(angle),
+            (foot + h - 0.09) * 0.5,
+            n.z + side * 0.32 * Math.cos(angle),
+            0.057,
+            h - 0.08 - foot,
+            0.057,
+          )
+      }
+    }
     base(bevel, stop ? '#ba2934' : '#eba22e', n.x, h - 0.078, n.z, width, 0.172, 0.92, -angle)
     const u = (n.id % 16) / 16,
       v = 1 - Math.floor(n.id / 16) / 16
@@ -404,59 +392,9 @@ export function createScene(canvas, b, onTap) {
   const surface = new T.Mesh(road, mat)
   surface.receiveShadow = true
   scene.add(surface)
-  const wheel = new T.Group()
-  scene.add(wheel)
-  wheel.position.set(wx, 0.57, wz)
-  for (const [size, y, col] of [
-    [1.085, 0.09, '#126459'],
-    [1.06, 0.24, '#169573'],
-    [1, 0.39, '#fff6d6'],
-    [0.975, 0.46, '#ffb330'],
-  ])
-    base(new T.CylinderGeometry(1, 1, 1, 80), col, wx, y, wz, r * size, 0.17, r * size)
-  flat(
-    new T.CircleGeometry(r * 0.937, 100),
-    new T.MeshStandardMaterial({ map: texture(face()) }),
-    0,
-    0,
-    0,
-    wheel,
-  )
-  for (let i = 0; i < 10; i++) {
-    const a = ((i + 0.5) * tau) / 10
-    base(
-      cyl,
-      '#ffe7ab',
-      Math.sin(a) * r * 0.9,
-      0.075,
-      -Math.cos(a) * r * 0.9,
-      0.06,
-      0.15,
-      0.06,
-      0,
-      0,
-      0,
-      wheel,
-    )
-  }
-  for (const [s, y, h, col] of [
-    [0.485, 0.6, 0.17, '#ffda7e'],
-    [0.44, 0.71, 0.16, '#fff8de'],
-    [0.305, 0.83, 0.18, '#ec7925'],
-    [0.275, 0.95, 0.2, '#ffaf22'],
-  ])
-    post(col, wx, y, wz, r * s, h, r * s)
-  const star = new T.Shape()
-  for (let i = 0; i < 10; i++) {
-    const a = (i * tau) / 10,
-      l = i % 2 ? 0.245 : 0.48
-    star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * l, Math.cos(a) * l)
-  }
-  flat(new T.ShapeGeometry(star), new T.MeshBasicMaterial({ color: '#fff8cf' }), wx, 1.06, wz)
-  base(cone, '#df2038', wx, 0.84, wz - r * 0.95, 0.31, 0.77, 0.24, 0, 0, Math.PI / 2)
-  post('#fff1cd', wx, 0.88, wz - r * 1.075, 0.15, 0.18, 0.15)
-  for (const [geo, list] of batches) {
-    const group = new T.InstancedMesh(geo, solid, list.length)
+  const { wheel, surface: faceMesh, housing } = dial(scene, texture(face()), wx, wz, r)
+  for (const { geo, list } of batches.values()) {
+    const group = new T.InstancedMesh(geo, geo.userData.material || solid, list.length)
     list.forEach(([matrix, c], i) => {
       group.setMatrixAt(i, matrix)
       group.setColorAt(i, c)
@@ -465,38 +403,14 @@ export function createScene(canvas, b, onTap) {
     scene.add(group)
   }
 
-  function car(i) {
-    const group = new T.Group(),
-      pegs = []
-    scene.add(group)
-    const part = (geo, col, x, y, z, w, h, d, rz = 0) => base(geo, col, x, y, z, w, h, d, 0, rz, 0, group)
-    const paint = colours[i]
-    part(bevel, paint, 0, 0.2, 0, 0.95, 0.22, 0.51)
-    part(bevel, paint, 0.32, 0.31, 0, 0.31, 0.13, 0.51)
-    part(bevel, '#492442', -0.085, 0.316, 0, 0.55, 0.03, 0.41)
-    part(bevel, '#bdefff', 0.18, 0.413, 0, 0.034, 0.17, 0.45, 0.2)
-    part(bevel, '#ffffed', 0.48, 0.165, 0, 0.072, 0.066, 0.48)
-    part(bevel, '#fdab3f', -0.431, 0.328, 0, 0.085, 0.1, 0.5)
-    for (const side of [-1, 1]) {
-      part(bevel, paint, -0.12, 0.34, side * 0.237, 0.62, 0.084, 0.052)
-      part(ball, '#fffbb3', 0.47, 0.28, 0.156 * side, 0.04, 0.06, 0.058)
-      for (const end of [-1, 1]) {
-        part(ball, '#17263b', 0.287 * end, 0.144, side * 0.252, 0.14, 0.14, 0.068)
-        part(ball, '#fff1ce', 0.287 * end, 0.144, side * 0.306, 0.079, 0.079, 0.024)
-      }
-    }
-    for (let j = 0; j < 6; j++) {
-      const x = 0.08 - 0.19 * Math.floor(j / 2),
-        z = j % 2 ? 0.105 : -0.105,
-        col = j % 2 ? '#ff94ac' : '#6ed9ff'
-      pegs.push([
-        part(cyl, col, x, 0.43, z, 0.059, 0.23, 0.059),
-        part(ball, col, x, 0.584, z, 0.094, 0.098, 0.094),
-      ])
-    }
-    return { group, pegs }
-  }
-  const cars = colours.map((_, i) => car(i))
+  const dock = jetty(scene)
+  const boats = [
+    sailboat(scene, 3.114, 3.42, 0.72, -0.41),
+    sailboat(scene, -3.61, 1.83, 0.67, 0.32),
+    sailboat(scene, -7.33, 2.29, 0.89, 0.84),
+    sailboat(scene, 6.8, 1.91, 0.57, -0.47),
+  ]
+  const cars = []
   const routeMarker = new T.Group()
   scene.add(routeMarker)
   for (let i = 0; i < 2; i++) {
@@ -534,6 +448,7 @@ export function createScene(canvas, b, onTap) {
   let dirty = 5
   function place() {
     const people = home ? [{ pos: 0, married: true, kids: 1 }] : g.players
+    while (cars.length < people.length) cars.push(motor(scene, colours[cars.length]))
     cars.forEach(({ group, pegs }, i) => {
       const p = people[i]
       group.visible = !!p
@@ -555,11 +470,12 @@ export function createScene(canvas, b, onTap) {
       }
       group.scale.setScalar(count > 1 ? 0.78 : 1.03)
       if (home) {
-        group.position.set(0.05, 0.19, 6.01)
-        group.scale.setScalar(2.45)
-        group.rotation.y = -0.48
+        group.position.set(-0.18, 0.331, 6.47)
+        group.scale.setScalar(2.49)
+        group.rotation.y = -0.72
       }
     })
+    dock.visible = home
     ring.visible = !home
     routeMarker.visible = !home && ['move', 'start', 'route'].includes(g.phase)
     if (routeMarker.visible) {
@@ -573,6 +489,7 @@ export function createScene(canvas, b, onTap) {
         obj.rotation.y = Math.atan2(dst.x - node.x, dst.z - node.z)
       })
     }
+    renderer.shadowMap.needsUpdate = true
     dirty = 5
   }
   function centre(all = false) {
@@ -588,8 +505,8 @@ export function createScene(canvas, b, onTap) {
     home = !g || g.phase === 'lobby'
     place()
     if (home) {
-      angle = -0.22
-      tilt = 0.79
+      angle = -0.21
+      tilt = 0.635
       zoom = 1
       follow = true
       overview = false
@@ -599,7 +516,7 @@ export function createScene(canvas, b, onTap) {
     if (animate && g.spin) {
       const now = performance.now(),
         end = ((g.spin.value - 1) * tau) / 10
-      turnWheel = { now, from: wheel.rotation.y, to: end + tau * 4 }
+      turnWheel = { now, from: wheel.rotation.y, to: end + tau * 4, cut: true }
       if (g.spin.path && !reduced) move = { start: now + 1140, path: g.spin.path, i: g.spin.player }
     } else if (g?.spin && !turnWheel) wheel.rotation.y = ((g.spin.value - 1) * tau) / 10
     dirty = 30
@@ -649,16 +566,21 @@ export function createScene(canvas, b, onTap) {
   canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId)
-    if (dragged) return
+    if (dragged || turnWheel?.cut) return
     ray.setFromCamera({ x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight }, camera)
     const hit = ray.intersectObjects(
-      [wheel.children[0], surface, ...cars.filter((c) => c.group.visible).map((c) => c.group)],
+      [faceMesh, housing, surface, ...cars.filter((c) => c.group.visible).map((c) => c.group)],
       true,
     )[0]
     if (!hit) return
     if (hit.object === surface) onTap('tile', Math.floor(hit.faceIndex / 2))
-    else if (hit.object === wheel.children[0]) {
-      if (home) turnWheel = { now: performance.now(), from: wheel.rotation.y, to: tau * (4 + rand()) }
+    else if (hit.object === faceMesh || hit.object.parent === housing) {
+      if (home)
+        turnWheel = {
+          now: performance.now(),
+          from: wheel.rotation.y,
+          to: wheel.rotation.y + tau * (4 + rand()),
+        }
       else onTap('wheel')
     } else
       onTap(
@@ -674,21 +596,34 @@ export function createScene(canvas, b, onTap) {
     e.preventDefault()
     magnify(Math.exp(e.deltaY * 0.001))
   }
+  const spinCamera = camera.clone()
+  let slowFrames = 0,
+    economy = false
   let first = true,
     lastFrame = 0
   function frame(t) {
     requestAnimationFrame(frame)
     if (document.hidden) return
     if (!move && !turnWheel && dirty <= 0) {
-      if (!home || reduced || t - lastFrame < 40) return
+      if (reduced || economy || t - lastFrame < (home ? 38 : 60)) return
     }
+    if (!economy && lastFrame && dirty > 0) {
+      slowFrames = t - lastFrame > 108 ? slowFrames + 1 : 0
+      if (slowFrames >= 4) {
+        economy = true
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15))
+        dirty = 2
+      }
+    }
+    const dt = t - lastFrame
     lastFrame = t
     dirty--
     const wide = innerWidth > 780 && innerWidth / innerHeight > 1.03
+    const closeup = turnWheel?.cut && t - turnWheel.now < 1190
     if (turnWheel) {
-      const v = reduced ? 1 : clamp((t - turnWheel.now) / 1200, 0, 1)
+      const v = reduced ? 1 : clamp((t - turnWheel.now) / 990, 0, 1)
       wheel.rotation.y = T.MathUtils.lerp(turnWheel.from, turnWheel.to, 1 - (1 - v) ** 3)
-      if (v >= 1) {
+      if (v >= 1 && !closeup) {
         wheel.rotation.y %= tau
         turnWheel = null
       }
@@ -710,7 +645,7 @@ export function createScene(canvas, b, onTap) {
       }
     }
     if (follow) {
-      if (home) goal.set(wide ? -2.1 : 0, 0.48, wide ? 2.83 : 2.97)
+      if (home) goal.set(wide ? -2.2 : -0.12, 0.52, wide ? 3.03 : 3.27)
       else if (overview) goal.set(0, 0.1, -0.2)
       else goal.copy(cars[move?.i ?? g.turn].group.position)
     }
@@ -725,14 +660,14 @@ export function createScene(canvas, b, onTap) {
       zoom *
         (home
           ? wide
-            ? 14.9
-            : Math.max(13, 10.4 / aspect)
+            ? 14.7
+            : Math.max(13, 10.55 / aspect)
           : overview
             ? Math.max(48, 37 / aspect)
             : Math.max(10.1, 7.85 / aspect)),
     )
-    const yaw = angle + (home && !reduced ? 0.043 * Math.sin(t / 3400) : 0)
-    const k = first || reduced ? 1 : 0.19
+    const yaw = angle + (home && !reduced && !economy ? 0.043 * Math.sin(t / 3400) : 0)
+    const k = first || reduced || economy ? 1 : 1 - Math.exp(-0.012 * Math.max(8, dt))
     focus.lerp(goal, k)
     eye
       .set(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt))
@@ -748,7 +683,32 @@ export function createScene(canvas, b, onTap) {
       innerWidth,
       innerHeight,
     )
-    renderer.render(scene, camera)
+    scene.fog.near = radius + 2.4
+    scene.fog.far = radius + (home ? 19 : 27)
+    const active = closeup ? spinCamera : camera
+    if (closeup) {
+      spinCamera.aspect = aspect
+      const dist = Math.max(10.3, 10.12 / aspect)
+      spinCamera.position.set(wx, 0.6 + dist * 0.866, wz + dist * 0.5)
+      spinCamera.lookAt(wx, 0.6, wz)
+      spinCamera.updateProjectionMatrix()
+      scene.fog.near = dist + 1.2
+      scene.fog.far = dist + 7
+    }
+    active.updateMatrixWorld()
+    const seconds = reduced ? 0 : t * 0.001
+    boats.forEach((boat, i) => {
+      boat.rotation.z = 0.055 * Math.sin(seconds * 1.7 + i)
+      boat.position.y = land.level + 0.011 * Math.cos(seconds * 2.2 + i)
+    })
+    if (!first) land.render(active, seconds, reduced || dirty === 0 || dirty === 4)
+    renderer.render(scene, active)
+    if (first) {
+      land.render(camera, 0, true)
+      dirty = 5
+    }
+    if (reduced) dirty = first ? 1 : 0
+    else if (economy && dirty > 1) dirty = 1
     first = false
   }
   resize()

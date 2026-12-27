@@ -11,10 +11,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="/install.js" defer></script>
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Lilita One";src:url(/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Nunito;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
 *{box-sizing:border-box}
 html{background:#07182f;color:#f7fbff;color-scheme:dark}
 body{min-height:100svh;margin:0;background:radial-gradient(ellipse at 50% 40%,#164873 0,transparent 66%),radial-gradient(circle at 0 20%,#07475366,transparent 36%);font:600 16px/1.5 Nunito,"Segoe UI",Arial,sans-serif}
@@ -137,7 +136,7 @@ footer{align-items:start;flex-direction:column;gap:12px}
 </div>
 </a>
 <a class="card" href="/life/">
-<div class="cover"><img src="/life/cover.svg" alt="" width="600" height="400"></div>
+<div class="cover"><img src="/life/cover.jpg" alt="" width="600" height="400"></div>
 <div class="copy">
 <h2>The Game of Life</h2>
 <span class="meta"><svg aria-hidden="true"><use href="#players"/></svg>2–6 players <i></i> Bots available</span>
@@ -174,6 +173,6 @@ const guide=document.querySelector('details');
 document.addEventListener('click',e=>{if(!guide.contains(e.target))guide.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&guide.open){guide.open=false;guide.querySelector('summary').focus()}});
 </script>
-<script src="/account.js"></script>
+<script defer src="/account.js"></script>
 </body>
 </html>

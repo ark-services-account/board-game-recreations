@@ -148,8 +148,19 @@ test('Game Room offers six games and a standalone app with working icons', async
   const base = address(site)
   const html = await (await fetch(base)).text()
   assert.equal(html.match(/class="card"/g).length, 6)
+  assert.doesNotMatch(html, /<link[^>]*rel="stylesheet"[^>]*https?:|fonts\.googleapis\.com/)
+  const fonts = [...html.matchAll(/url\((\/fonts\/[^)]+\.woff2)\)/g)]
+  assert.equal(fonts.length, 2)
+  for (const [, path] of fonts) {
+    const font = await fetch(base + path)
+    assert.equal(font.headers.get('content-type'), 'font/woff2')
+    assert.equal(Buffer.from(await font.arrayBuffer()).toString('ascii', 0, 4), 'wOF2')
+  }
   assert.ok(html.includes('href="/life/"'))
-  for (const path of ['/life/', '/life/play.js', '/life/scene.js', '/life/cover.svg', '/life/three/build/three.module.js'])
+  for (const path of [
+    '/life/', '/life/play.js', '/life/scene.js', '/life/landscape.js', '/life/grove.js',
+    '/life/pieces.js', '/life/style.css', '/life/cover.jpg', '/life/heath.jpg', '/life/three/build/three.module.js',
+  ])
     assert.equal((await fetch(base + path)).status, 200)
   assert.ok(html.includes('href="/quiz.html"'))
   assert.ok(html.includes('href="/categories/"'))

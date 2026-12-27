@@ -12,6 +12,10 @@ The edition defines a directed graph of road spaces with stable integer IDs, bra
 
 The server owns rolls, decks, legal options and turn order. A revision number guards each action. A polling client advances at most one due bot action. Three.js comes from the Game Room image’s existing dependency. No separate service or build is needed.
 
+## Rendering
+
+The terrain, boats, trees, cars and spinner are generated in the browser. The terrain uses [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) from Poly Haven under [CC0](https://polyhaven.com/license). The miniature uses a cached planar reflection, a depth map for shoreline foam and a procedural sky for material reflections. Slow devices reduce resolution and suspend idle rendering. Reduced motion skips the camera tour and moving water.
+
 ## Table conventions
 
 - Unseen cards and unclear sections are reconstructed. The printed £30,000 salary has £8,000 tax. Other salary pairs, job colours, a few events and asset prices are interpretations.

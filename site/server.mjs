@@ -17,10 +17,16 @@ const mime = {
   webmanifest: 'application/manifest+json',
   js: 'text/javascript',
   css: 'text/css',
+  woff2: 'font/woff2',
+  txt: 'text/plain',
 }
 const assets = new Map(
   [
     'index.html',
+    'fonts/lilita-one-latin-400-normal.woff2',
+    'fonts/nunito-latin-wght-normal.woff2',
+    'fonts/fontsource-lilita-one-6.0.0-LICENSE.txt',
+    'fonts/fontsource-variable-nunito-6.0.1-LICENSE.txt',
     'portraits.json',
     'favicon.svg',
     'slump.svg',
@@ -31,7 +37,8 @@ const assets = new Map(
     'icon-512.png',
     'touch.png',
     'risk.svg',
-    'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.svg',
+    'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.jpg',
+    'life/landscape.js', 'life/heath.jpg', 'life/grove.js', 'life/pieces.js',
     'quiz.html',
     'categories/index.html',
     'categories/admin.html',
@@ -86,7 +93,7 @@ export const site = createServer(async (req, res) => {
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
-      'Content-Type': mime[key.split('.').pop()] + (/\.(png|jpg)$/.test(key) ? '' : '; charset=utf-8'),
+      'Content-Type': mime[key.split('.').pop()] + (/\.(png|jpg|woff2)$/.test(key) ? '' : '; charset=utf-8'),
       'Cache-Control': 'no-cache',
     })
     res.end(assets.get(key))

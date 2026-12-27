@@ -42,7 +42,7 @@ const tool = (id, name, symbol = id) =>
 const title =
   '<h1 class="title" aria-label="The Game of Life"><em>The Game of</em>' +
   [...'LIFE']
-    .map((l, i) => '<b style="--paint:' + ['#f53749', '#ff9721', '#17b17b', '#247dee'][i] + '">' + l + '</b>')
+    .map((l, i) => '<b style="--paint:' + ['#c8262c', '#e88313', '#098361', '#185793'][i] + '">' + l + '</b>')
     .join('') +
   '</h1>'
 const row = (...items) => '<div class="row">' + items.join('') + '</div>'
@@ -487,6 +487,13 @@ function help() {
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 async function animate(spin) {
+  if (scene) {
+    document.body.classList.add('watch-spin')
+    await pause(1210)
+    document.body.classList.remove('watch-spin')
+    if (spin.path) await pause(155 * spin.path.length)
+    return
+  }
   const layer = $('#spin'),
     canvas = face()
   layer.hidden = false
@@ -796,13 +803,16 @@ async function init() {
   board = await res.json()
   if (!res.ok) throw Error(board.error)
   board.portraits = await portraits.json()
+  home()
+  // Let the menu paint before compiling shaders and building the board.
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
   try {
     scene = createScene($('#board'), board, tap)
+    if (state) scene.update(state)
   } catch (e) {
     console.error(e)
     say('3D is unavailable on this device. You can still play using the cards.')
   }
-  home()
   window.addEventListener('ark-user', home)
   window.addEventListener('ark-avatar', home)
   if (invite) {
