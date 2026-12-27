@@ -167,6 +167,8 @@ test(
     await click(a, 'close')
     await a.setViewportSize({ width: 360, height: 740 })
     await visible(a.locator('#flat [data-stop]').first())
+    assert.equal(await a.locator('#flat svg [data-stop]').count(), 20)
+    assert.equal(await a.locator('#flat svg rect[width="36"]').count(), 77)
     await b.reload()
     await visible(b.locator('.dock'))
     await watch.reload()
@@ -350,6 +352,9 @@ test('River shift · private destinations, roll recovery and finish', { timeout:
     await click(a, 'set:flat')
     await click(a, 'close')
   }
+  await visible(a.locator('#flat [data-stop=paddington]'))
+  assert.equal(await a.locator('#flat svg [data-stop]').count(), 20)
+  assert.equal(await a.locator('#flat svg rect[width="36"]').count(), 81)
   let moves = 0
   for (; moves < 500 && states[0].phase !== 'results'; moves++) {
     const s = states[0],

@@ -110,7 +110,7 @@ export function flatMap(g, selected, via = []) {
                 (y - 18) +
                 '" width="36" height="36" rx="6" fill="' +
                 (via.includes(id) ? '#fda816' : ends.has(id) ? '#56f5cd' : e.bridge ? '#f5c886' : '#fff8dc') +
-                '/>' +
+                '"/>' +
                 (g?.shift ? symbol(e, id, x, y) : '')
               )
             })
@@ -160,7 +160,13 @@ export function flatMap(g, selected, via = []) {
                 ? '#f26a43'
                 : '#123e41') +
           '" stroke="#fff" stroke-width="4"/><rect x="-73" y="32" width="146" height="34" rx="9" fill="#fff9e5"/><text y="56">' +
-          (g?.shift ? (shift.garages.includes(n.id) ? n.label + ' ⛽' : stopName(n.id)) : n.label) +
+          (g?.shift
+            ? shift.garages.includes(n.id)
+              ? n.label + ' ⛽'
+              : n.id === shift.home
+                ? 'Taxi rank'
+                : n.label
+            : n.label) +
           '</text>' +
           (move ? '<text y="8">' + move.cost + '</text>' : '') +
           cars
