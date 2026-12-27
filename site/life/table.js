@@ -58,11 +58,11 @@ export function roads(board) {
   const { nodes } = board
   // Give the two converging lanes separate space for their last captions.
   Object.assign(nodes[56], { x: -6.62, z: -11.35 })
-  Object.assign(nodes[63], { x: -5.84, z: -10.25 })
+  Object.assign(nodes[63], { x: -5.79, z: -10.35 })
   Object.assign(nodes[65], { x: -3.26, z: -10.32 })
-  Object.assign(nodes[66], { x: -3.42, z: -9.3 })
-  Object.assign(nodes[67], { x: -3.49, z: -8.28 })
-  Object.assign(nodes[75], { x: 3.86, z: -6.34 })
+  nodes[66].z = -9.3
+  nodes[67].z = -8.28
+  nodes[75].x = 3.86
   Object.assign(nodes[76], { x: 4.41, z: -6.99 })
   Object.assign(nodes[77], { x: 4.44, z: -9.17 })
   Object.assign(nodes[78], { x: 4.58, z: -10.16 })
@@ -71,6 +71,26 @@ export function roads(board) {
   Object.assign(nodes[115], { x: 1.53, z: -7.81 })
   Object.assign(nodes[124], { x: -1.96, z: -12.07 })
   Object.assign(nodes[126], { x: -4.66, z: -9.99 })
+  // Keep long rows on a common axis right up to the bend.
+  for (const [first, last, axis, value] of [
+    [48, 53, 'x', -8.35],
+    [66, 68, 'x', -3.45],
+    [69, 75, 'z', -6.36],
+    [97, 102, 'z', -4.1],
+    [103, 109, 'z', -5.28],
+    [126, 131, 'x', -4.66],
+    [133, 134, 'z', -2.88],
+    [153, 155, 'z', 8.1],
+    [157, 159, 'z', 6.29],
+  ])
+    for (let i = first; i <= last; i++) nodes[i][axis] = value
+  // Spread the two exits of each tight fork before laying down their borders.
+  nodes[48].z = -2.23
+  Object.assign(nodes[57], { x: -7.16, z: -3.89 })
+  Object.assign(nodes[58], { x: -6.39, z: -4.77 })
+  Object.assign(nodes[96], { x: -2.55, z: -3.09 })
+  nodes[103].x = -0.63
+  Object.assign(nodes[132], { x: -5.68, z: -3.51 })
   const decks = spans.map(([start, end]) => {
     const a = nodes[start],
       b = nodes[end],
@@ -87,23 +107,37 @@ export function roads(board) {
     }
     return { a, b, start, end, length, angle, along, arch }
   })
+  const point = (p) => new T.Vector2(p.x, p.z)
+  const links = nodes.map(() => [])
+  for (const p of nodes)
+    for (const id of p.next) {
+      links[p.id].push(nodes[id])
+      links[id].push(p)
+    }
+  // Keep the tangent parallel to a straight run. Otherwise bisect the bend
+  // using unit vectors so a longer neighbouring space cannot pull it sideways.
+  function control(p, q, deck) {
+    const v = point(p),
+      axis = point(q).sub(v),
+      length = axis.length()
+    axis.normalize()
+    if (deck || links[p.id].length !== 2) return v.addScaledVector(axis, length / 3)
+    const other = links[p.id].find((n) => n !== q)
+    const entering = v.clone().sub(point(other)).normalize()
+    const straight = (d) => Math.min(Math.abs(d.x), Math.abs(d.y)) < 0.0001
+    let tangent = axis.clone().add(entering).normalize()
+    if (straight(axis) !== straight(entering) && axis.dot(entering) > 0.26)
+      tangent = straight(axis) ? axis : entering
+    return v.addScaledVector(tangent, length * 0.36)
+  }
   const edges = [],
     paths = new Map(),
     samples = []
   for (const p of nodes)
     for (const id of p.next) {
-      const q = nodes[id],
-        prev = nodes.filter((n) => n.next.includes(p.id)),
-        incoming = nodes.filter((n) => n.next.includes(id))
+      const q = nodes[id]
       const deck = decks.find((s) => p.id >= s.start && p.id < s.end)
-      const a = deck || p.next.length > 1 || prev.length !== 1 ? p : prev[0]
-      const b = deck || incoming.length > 1 || q.next.length !== 1 ? q : nodes[q.next[0]]
-      const curve = new T.CubicBezierCurve(
-        new T.Vector2(p.x, p.z),
-        new T.Vector2(p.x + (q.x - a.x) * 0.16, p.z + (q.z - a.z) * 0.16),
-        new T.Vector2(q.x - (b.x - p.x) * 0.16, q.z - (b.z - p.z) * 0.16),
-        new T.Vector2(q.x, q.z),
-      )
+      const curve = new T.CubicBezierCurve(point(p), control(p, q, deck), control(q, p, deck), point(q))
       curve.arcLengthDivisions = 24
       const edge = { p, q, curve, deck }
       edges.push(edge)
@@ -125,7 +159,7 @@ export function roads(board) {
     const [wx, wz, r] = board.wheel
     return distance(wx, wz) > r + 0.31 && !samples.some((p) => distance(p.x, p.z) < 0.555)
   }
-  return { edges, decks, paths, clear }
+  return { edges, decks, paths, clear, links }
 }
 function caption(c, n, angle = 0) {
   const stop = stops.includes(n.kind)
@@ -154,6 +188,104 @@ function caption(c, n, angle = 0) {
   })
   c.restore()
 }
+// Clip both spaces against one shared line normal to the road halfway
+// along its arc. At a fork, divide any overlap between sibling lanes too.
+function cut(cell, origin, normal) {
+  const side = (v) => (v.x - origin.x) * normal.x + (v.y - origin.y) * normal.y
+  const out = []
+  for (let i = 0; i < cell.length; i++) {
+    const a = cell[i],
+      b = cell[(i + 1) % cell.length],
+      da = side(a),
+      db = side(b)
+    if (da <= 0) out.push(a)
+    if (da <= 0 !== db <= 0) out.push(a.clone().lerp(b, da / (da - db)))
+  }
+  return out
+}
+function paintSpaces(c, board, route) {
+  // Raised decks have their own printing. A space on a bridge must not
+  // subdivide the lower road, even if it shares a junction with it.
+  const flat = board.nodes.map(() => [])
+  for (const { p, q, deck } of route.edges)
+    if (!deck) {
+      flat[p.id].push(q)
+      flat[q.id].push(p)
+    }
+  const cells = board.nodes.map((n) => {
+    const v = new T.Vector2(n.x, n.z)
+    const adjacent = flat[n.id]
+    const neighbours = new Set([
+      ...adjacent,
+      ...adjacent.filter((q) => flat[q.id].length > 2).flatMap((q) => flat[q.id]),
+    ])
+    neighbours.delete(n)
+    let polygon = [
+      [-2, -2],
+      [2, -2],
+      [2, 2],
+      [-2, 2],
+    ].map(([x, z]) => new T.Vector2(x, z).add(v))
+    for (const q of neighbours) {
+      const forward = route.paths.get(n.id + ':' + q.id)
+      const edge = forward || route.paths.get(q.id + ':' + n.id)
+      // At a fork all three cuts must share the same intersection.
+      if (edge && flat[n.id].length <= 2 && flat[q.id].length <= 2) {
+        const { curve } = edge
+        polygon = cut(
+          polygon,
+          curve.getPointAt(0.5),
+          curve.getTangentAt(0.5).multiplyScalar(forward ? 1 : -1),
+        )
+      } else {
+        const sibling = new T.Vector2(q.x, q.z)
+        polygon = cut(polygon, v.clone().lerp(sibling, 0.5), sibling.sub(v))
+      }
+    }
+    const shape = new Path2D()
+    polygon.forEach((p) => shape.lineTo(p.x, p.y))
+    shape.closePath()
+    const lane = new Path2D()
+    lane.moveTo(n.x + 0.429, n.z)
+    lane.arc(n.x, n.z, 0.429, 0, Math.PI * 2)
+    return { shape, lane }
+  })
+  // Use the swept width of each branch as a local stencil. A nearby parallel
+  // road must never inherit the red ink or the lines from the next lane.
+  for (const { p, q, curve, deck } of route.edges) {
+    if (deck) continue
+    const strip = new Path2D(),
+      back = []
+    for (let j = 0; j <= 16; j++) {
+      const v = curve.getPoint(j / 16),
+        d = curve.getTangent(j / 16)
+      strip.lineTo(v.x + d.y * 0.429, v.y - d.x * 0.429)
+      back.push([v.x - d.y * 0.429, v.y + d.x * 0.429])
+    }
+    for (const pt of back.reverse()) strip.lineTo(...pt)
+    strip.closePath()
+    for (const n of [p, q]) {
+      cells[n.id].lane.addPath(strip)
+      // A sibling divider may cross the neighbouring strip before reaching
+      // the kerb. Share that stencil so there are no unprinted wedges.
+      if (flat[n.id].length > 2) for (const sibling of flat[n.id]) cells[sibling.id].lane.addPath(strip)
+    }
+  }
+  for (const n of board.nodes) {
+    if (route.decks.some((d) => n.id > d.start && n.id < d.end)) continue
+    const { shape, lane } = cells[n.id]
+    c.save()
+    c.clip(lane)
+    if (stops.includes(n.kind) || n.kind === 'tax') {
+      c.fillStyle = n.kind === 'tax' ? '#ef8f28' : '#b81522'
+      c.fill(shape)
+    }
+    c.strokeStyle = '#553514'
+    c.lineWidth = 0.016
+    c.stroke(shape)
+    c.restore()
+  }
+}
 // Draw the whole road in one pass per ink. Shared edges stay continuous through bends and forks.
 function print(c, board, route, image) {
   const { nodes } = board
@@ -163,10 +295,14 @@ function print(c, board, route, image) {
   c.fillStyle = '#688643'
   c.fillRect(-10.5, -13, 21, 24)
   if (image) c.drawImage(image, -10.5, -13, 21, 24)
+  // Keep the folding seam behind the ink so it cannot be mistaken for a divider.
+  c.fillStyle = '#291b1380'
+  c.fillRect(-10.5, mid - 0.029, 21, 0.045)
+  c.fillStyle = '#fff4ca70'
+  c.fillRect(-10.5, mid + 0.016, 21, 0.018)
   const line = new Path2D(),
     elevated = new Path2D(),
-    raised = [],
-    edges = []
+    raised = []
   for (const edge of route.edges) {
     const { p, q, curve, deck } = edge
     if (deck) {
@@ -179,7 +315,6 @@ function print(c, board, route, image) {
       }
       continue
     }
-    edges.push(edge)
     const up = p.y > 0 || q.y > 0
     line.moveTo(p.x, p.z)
     if (up) elevated.moveTo(p.x, p.z)
@@ -195,6 +330,11 @@ function print(c, board, route, image) {
       }
     }
   }
+  for (const n of nodes)
+    if (!route.links[n.id].length) {
+      line.moveTo(n.x - 0.17, n.z)
+      line.lineTo(n.x + 0.17, n.z)
+    }
   c.lineCap = c.lineJoin = 'round'
   for (const [path, ink, weight] of [
     [elevated, '#036344', 1.75],
@@ -207,55 +347,29 @@ function print(c, board, route, image) {
     c.lineWidth = weight
     c.stroke(path)
   }
-  for (const { p, q, curve } of edges) {
-    for (const [n, a, b] of [
-      [p, 0, 0.5],
-      [q, 0.5, 1],
-    ]) {
-      if (!stops.includes(n.kind) && n.kind !== 'tax') continue
-      c.beginPath()
-      for (let k = 0; k <= 7; k++) {
-        const pos = curve.getPoint(a + ((b - a) * k) / 7)
-        c.lineTo(pos.x, pos.y)
-      }
-      c.lineCap = 'butt'
-      c.lineWidth = 0.85
-      c.strokeStyle = n.kind === 'tax' ? '#ef8f28' : '#b81522'
-      c.stroke()
-      c.fillStyle = c.strokeStyle
-      c.beginPath()
-      c.arc(n.x, n.z, 0.425, 0, Math.PI * 2)
-      c.fill()
-    }
-    const m = curve.getPoint(0.5),
-      d = curve.getTangent(0.5)
-    c.strokeStyle = '#4d2c16'
-    c.lineWidth = 0.015
-    c.beginPath()
-    c.moveTo(m.x - d.y * 0.433, m.y + d.x * 0.433)
-    c.lineTo(m.x + d.y * 0.433, m.y - d.x * 0.433)
-    c.stroke()
-  }
+  paintSpaces(c, board, route)
   for (const n of nodes) {
     if (route.decks.some((d) => n.id > d.start && n.id < d.end)) continue
     const prev = nodes.find((v) => v.next.includes(n.id)) || n
     const next = nodes[n.next[0]] || n
     c.save()
     c.translate(n.x, n.z)
+    if (!route.links[n.id].length) {
+      c.fillStyle = '#b81522'
+      c.beginPath()
+      c.roundRect(-0.597, -0.427, 1.194, 0.854, 0.427)
+      c.fill()
+    }
     if (n.id === 134) c.translate(-0.075, -0.135)
     if (n.id === 65) c.translate(0.08, 0.085)
     if (n.id === 77) c.translate(0, -0.035)
     caption(c, n, [134, 65, 77].includes(n.id) ? 0 : Math.atan2(next.z - prev.z, next.x - prev.x))
     c.restore()
   }
-  // The bound edges, centre hinge and printed registration rules.
+  // The bound edges.
   c.strokeStyle = '#8a101b'
   c.lineWidth = 0.41
   c.strokeRect(-10.5, -13, 21, 24)
-  c.fillStyle = '#291b1380'
-  c.fillRect(-10.5, mid - 0.029, 21, 0.045)
-  c.fillStyle = '#fff4ca70'
-  c.fillRect(-10.5, mid + 0.016, 21, 0.018)
   c.restore()
   return raised
 }

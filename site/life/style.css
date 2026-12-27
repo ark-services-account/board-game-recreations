@@ -125,6 +125,7 @@ p {
   line-height: 1.4;
 }
 header,
+#camera > *,
 #display > * {
   position: fixed;
   z-index: 2;
@@ -505,6 +506,9 @@ dialog[open] {
 .hud .push {
   margin-left: auto;
 }
+html:not(.ark-playing) #camera {
+  display: none;
+}
 .views {
   left: 12px;
   top: calc(var(--top) + 66px);
@@ -525,16 +529,11 @@ dialog[open] {
   background: transparent;
   color: #fff8de;
   box-shadow: none;
-  gap: 6px;
-  padding: 6px 10px;
-  min-height: 42px;
+  padding: 6px 9px;
+  min-height: 44px;
+  white-space: nowrap;
 }
-.views svg {
-  width: 18px;
-  height: 18px;
-}
-body[data-view='follow'] [data-ui='centre'],
-body[data-view='board'] [data-ui='map'] {
+#camera button[aria-pressed='true'] {
   background: #f5e6bf;
   color: #13243c;
 }
@@ -905,19 +904,35 @@ body[data-view='board'] [data-ui='map'] {
     height: 19px;
   }
 }
-@media (max-width: 373px) {
+@media (max-width: 432px) {
+  .views {
+    left: 8px;
+  }
   .views button {
-    padding-inline: 7px;
+    padding-inline: 6px;
     font-size: 12px;
   }
-  .views svg {
-    display: none;
-  }
   .tools {
+    right: 8px;
     gap: 2px;
   }
 }
-
+@media (max-width: 370px) {
+  .views {
+    right: 60px;
+  }
+  .views button {
+    flex: 1;
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  .tools {
+    flex-direction: column;
+  }
+  .tools [data-ui='tilt'] {
+    order: -1;
+  }
+}
 .road-list {
   list-style: none;
   counter-reset: road;

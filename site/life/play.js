@@ -336,17 +336,6 @@ function table() {
     tool('bank', 'Cards and bank') +
     tool('menu', 'Game menu') +
     '</div>' +
-    (scene
-      ? '<div class="views" role="group" aria-label="Camera">' +
-        button('centre', 'Follow car', '', 'centre') +
-        button('map', 'Board', '', 'map') +
-        '</div>' +
-        '<div class="tools">' +
-        tool('plus', 'Zoom in') +
-        tool('minus', 'Zoom out') +
-        button('tilt', 'Tilt', '', 'tilt') +
-        '</div>'
-      : '') +
     '<section class="sheet turn stack" aria-live="polite"><div class="row"><div class="grow">' +
     '<small class="eyebrow"><i class="pip" style="--paint:' +
     colours[g.actor] +
@@ -507,7 +496,7 @@ function help() {
     'help',
     'How to play',
     '<h3>Finish with the most cash</h3><p>Play against a bot or host a room for 2–6 drivers. Highest spin starts with £3,000 each. Start work by picking a face-down career card or borrow £20,000 for university. Graduates pick from three hidden career cards and then choose from three salaries. Board shows the paper money at every seat. Tap the bank tray for remaining certificates and loans.</p>' +
-      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space or a landmark to read about it. At a junction, tap a sign to preview the next ten spaces before choosing. Drag to pan, pinch to zoom or use + and −. Board shows the whole route. Tilt changes the viewing angle. Follow car brings you back to the active driver.</p>' +
+      '<h3>On the road</h3><p>Collect salary automatically, choose at forks and spin. Red stops cancel unused steps. Pass occupied spaces. Tap a space or a landmark to read about it. At a junction, tap a sign to preview the next ten spaces before choosing. Free roam keeps your view through every turn. Drag to pan, pinch to zoom or use + and −. Tap Angle and drag to rotate or tilt, then tap Angle again to pan. You can also right-drag or Shift-drag. Full board shows the whole table. Follow car tracks the active driver and shows your spins up close. Move the camera at any time to return to Free roam.</p>' +
       '<h3>Cards & bank</h3><p>Career owners collect matching bills. Your own bill is free. Tax spins charge the matching career. Buy one policy per turn at the end for £25,000. Sell for £15,000 or collect £50,000 at retirement. Tap the bank for loans, sales and trades.</p>' +
       '<h3>Retirement</h3><p>Collect £25,000 per child. Loans cost £25,000 to repay early or £50,000 at retirement. The bridge pays £50,000 to the poorest driver. First to the Mansion gets £200,000. If you run out after retiring, head to the Cottage. Play the two-number bets until everyone arrives. Only cash counts.</p>' +
       '<details><summary>Edition & table rules</summary><p>Based on the supplied UK 4560GB set. Missing card faces and unclear spaces use reconstructed values. Tied starts spin again and tied winners share victory. Unowned tax colours pay nothing. A missed turn skips salary. The bank lends automatically, up to four cards per driver and twelve total. If credit runs out, pay available cash. Below £20,000 at the Mansion, play a free Cottage bet. At a tied bridge, the crosser takes priority, then seating order.</p></details>' +
@@ -640,6 +629,7 @@ async function send(action, body = {}) {
     const show = fresh && !matchMedia('(prefers-reduced-motion:reduce)').matches
     const motion = scene?.update(next, !!show, announce)
     if (show) await animate(next.spin, motion)
+    $('#camera').hidden = next.phase === 'finished'
     if (playing()) table()
     else lobby()
     if (keep) bank()
@@ -898,6 +888,9 @@ document.addEventListener('click', async (e) => {
       else flags = [...flags.slice(-1), i]
       table()
       break
+    case 'free':
+      scene?.free()
+      break
     case 'map':
       scene?.centre(true)
       break
@@ -909,7 +902,7 @@ document.addEventListener('click', async (e) => {
       scene?.magnify(cmd === 'plus' ? 0.75 : 1.333)
       break
     case 'tilt':
-      scene?.tilt()
+      if (scene?.tilt()) say('Drag sideways to rotate or up and down to tilt. Tap Angle again to pan.')
       break
     case 'peek':
       dialog.close()
@@ -927,6 +920,17 @@ async function init() {
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
   try {
     scene = createScene($('#board'), board, tap)
+    // The turn sheet becomes inert during a spin. Leave the camera available.
+    $('#camera').innerHTML =
+      '<div class="views" role="group" aria-label="Camera">' +
+      button('free', 'Free roam') +
+      button('map', 'Full board') +
+      button('centre', 'Follow car') +
+      '</div><div class="tools">' +
+      tool('plus', 'Zoom in') +
+      tool('minus', 'Zoom out') +
+      button('tilt', 'Angle', '', 'tilt') +
+      '</div>'
     if (state) scene.update(state)
   } catch (e) {
     console.error(e)

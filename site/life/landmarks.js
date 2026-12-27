@@ -482,7 +482,7 @@ export function signposts(scene, board) {
     }
     return { pole, paint, side }
   })
-  function frame(g, car, active, tilt) {
+  function frame(g, car, active, tilt, angle) {
     const options =
       active && ['start', 'route'].includes(g.phase) && g.me === g.actor ? roadOptions(g, board) : []
     for (const [i, sign] of signs.entries()) {
@@ -495,9 +495,16 @@ export function signposts(scene, board) {
         paint(o.label)
         pole.userData.label = o.label
       }
-      pole.position.set(car.x + side * 1.086, car.y + 0.024, car.z + 2.35)
+      // Keep both choices legible when looking back along the route.
+      const front = tilt > 1 ? 1.96 : 2.35
+      const x = side * 1.086
+      pole.position.set(
+        car.x + x * Math.cos(angle) + front * Math.sin(angle),
+        car.y + 0.024,
+        car.z + front * Math.cos(angle) - x * Math.sin(angle),
+      )
+      pole.rotation.y = angle
       pole.children[0].rotation.x = -tilt
-      if (tilt > 1) pole.position.z -= 0.39
     }
   }
   function hit(ray) {
