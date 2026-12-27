@@ -1,4 +1,5 @@
 import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
+import { board, lifeRequest } from './life/api.mjs'
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -30,6 +31,7 @@ const assets = new Map(
     'icon-512.png',
     'touch.png',
     'risk.svg',
+    'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.svg',
     'quiz.html',
     'categories/index.html',
     'categories/admin.html',
@@ -44,6 +46,10 @@ const assets = new Map(
     'account.css',
   ].map((file) => ['/' + file, readFileSync(new URL(file, import.meta.url))]),
 )
+
+for (const file of ['build/three.module.js','build/three.core.js','examples/jsm/geometries/RoundedBoxGeometry.js']) {
+  assets.set('/life/three/'+file,readFileSync(new URL('../games/risk/node_modules/three/'+file,import.meta.url)))
+}
 
 function json(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -63,6 +69,9 @@ export const site = createServer(async (req, res) => {
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
     if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024)))
     const user = identify(req)
+    if (path === '/life/healthz') return json(res,board ? 200 : 503,{ok:!!board,edition:board?.version,spaces:board?.nodes.length,version:process.env.BUILD_SHA||'local'})
+    if (path === '/life/board') return json(res,board ? 200 : 503,board || {error:'Edition unavailable.'})
+    if (path === '/api/life') return json(res,200,await lifeRequest(req,user))
     if (path === '/categories/healthz') {
       categoriesHealthy()
       return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
@@ -71,6 +80,7 @@ export const site = createServer(async (req, res) => {
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
     if (await risk(req, res, user?.name || null)) return
     const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
+      : path === '/life' || path === '/life/' ? '/life/index.html'
       : path === '/categories' || path === '/categories/' ? '/categories/index.html'
       : path === '/categories/admin' ? '/categories/admin.html' : path
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))

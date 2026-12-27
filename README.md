@@ -7,6 +7,7 @@ Board games, trivia and word games for phones. You open a link, share a room cod
 | Flutter | 2 to 8 | A stock-market dice game. Buy and sell shares in six companies while news cards move the prices. Has a TV screen mode at `/tv/<room code>`. | [`games/slump`](games/slump) |
 | Hotel Tycoon | 2 to 5 | Fly around a 3D board, bid for land and build hotels. Uses a separately supplied edition pack. | [`games/hotel-tycoon`](games/hotel-tycoon) |
 | Risk | 2 to 6 | Secret missions, world domination and quick conquest with a separately supplied UK edition pack. | [`games/risk`](games/risk) |
+| The Game of Life | 2 to 6 | A 3D road trip with a separate UK edition pack, solo bots and private rooms at `/life/`. | [Life](site/life/README.md) |
 | Quiz Master | 1–100 | Open `/quiz.html` to host, join or display a live quiz. The standalone file supports solo play. | [Quiz Master](site/quiz.html) |
 | 20 Categories (Town, Country) | 1–12 | Find words for a shared letter in private rooms or solo practice. Open `/categories/`. | [20 Categories](site/categories/README.md) |
 
@@ -18,7 +19,7 @@ If you hold rights to a game this resembles and want something changed or remove
 
 ## Hosting under a sub-path
 
-The Game Room server serves the landing page, accounts, Quiz Master, 20 Categories and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Flutter), `/hotel-tycoon`.
+The Game Room server serves the landing page, accounts, Quiz Master, 20 Categories, `/life/` and `/risk/`. Route the other two games under their own prefixes on the same origin. Build the image with `--build-arg BASE_PATH=/your-prefix`; the server reads the same `BASE_PATH` at run time. Without it, a game serves from `/`. The published images are built for `/flutter` (Flutter), `/hotel-tycoon`.
 
 ## Run Game Room and Risk
 

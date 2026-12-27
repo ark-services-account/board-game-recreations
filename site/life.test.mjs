@@ -1,0 +1,170 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { begin, bot, choices, driver, play } from './life/game.mjs'
+import { existsSync, readFileSync } from 'node:fs'
+
+const course = (...tiles) => ({
+  nodes: tiles.map(([kind, v, target], id) => ({ kind, v, target, id, next: [id + 1] })),
+  jobs: Array.from({ length: 10 }, (_, i) => ({ name: 'Job ' + i, degree: i < 3 })),
+  salaries: Array.from({ length: 10 }, (_, i) => ({ v: i + 10, tax: i + 1 })),
+  assets: [{ key: 'Boat', value: 40 }],
+  cottage: 8,
+})
+const room = (b) => {
+  const g = { players: [driver('A', {}), driver('B', {})] }
+  begin(g, b)
+  return g
+}
+const spin = (g, b, n, flags) => play(g, b, { key: 'spin', flags }, () => n)
+test('tied starts, tuition once, occupied squares and career stop', () => {
+  const b = course(['start'], ['cash', 1], ['cash', 1], ['degree'], ['cash', 1])
+  b.nodes[0].next = [1, 2]
+  const g = room(b)
+  for (const n of [5, 5, 9, 3]) spin(g, b, n)
+  assert.equal(g.turn, 0)
+  play(g, b, { key: '0' })
+  const p = g.players[0]
+  assert.deepEqual([p.cash, p.loans], [3, 1])
+  g.players[1].pos = 2
+  spin(g, b, 2)
+  assert.equal(p.pos, 3)
+  assert.equal(g.phase, 'career')
+  for (const deck of ['jobs', 'pay']) {
+    assert.equal(choices(g, b).length, 3)
+    play(g, b, { key: String(g[deck][2]) })
+    assert.equal(g[deck].length, 9)
+  }
+  assert.ok(p.degree)
+  assert.equal(g.phase, 'end')
+})
+test('job bills go to their owner, and the matching career pays tax', () => {
+  const b = course(['start'], ['cash', -8, '2'], ['tax'])
+  const g = room(b)
+  g.phase = 'move'
+  const [a, rival] = g.players
+  rival.salary = 6
+  rival.job = 2
+  spin(g, b, 1)
+  assert.deepEqual([a.cash, a.loans, rival.cash], [15, 1, 11])
+  g.phase = 'tax'
+  spin(g, b, 3)
+  assert.deepEqual([a.cash, rival.cash], [15, 4])
+})
+test('trade needs a buyer and a sale transfers exactly one card', () => {
+  const b = course(['start'])
+  const g = room(b)
+  g.phase = 'end'
+  const [a, rival] = g.players
+  a.assets.push(g.deck.shift())
+  assert.throws(() => play(g, b, { key: 'trade', asset: 0, price: 4, buyer: 1 }))
+  play(g, b, { key: 'trade', asset: 0, price: 2, buyer: 1 })
+  assert.equal(g.phase, 'trade')
+  play(g, b, { key: 'yes' })
+  assert.deepEqual([a.cash, a.assets, rival.cash, rival.assets], [5, [], 1, [0]])
+})
+test('marriage cancels movement and gifts are per rival', () => {
+  const b = course(['start'], ['wedding'], ['cash', 7])
+  const g = room(b)
+  g.players.push(driver('C', {}), driver('D', {}))
+  g.phase = 'move'
+  spin(g, b, 10)
+  assert.equal(g.phase, 'wedding')
+  spin(g, b, 5)
+  assert.deepEqual(
+    g.players.map((p) => p.cash),
+    [9, 1, 1, 1],
+  )
+})
+test('retirement, bridge, shield and immediate scoring', () => {
+  const b = course(['start'], ['retire'], ['bridge'], ['shield', 200, 'Boat'], ['mansion'])
+  const g = room(b)
+  const [a, rival] = g.players
+  Object.assign(a, { cash: 110, policies: 3, loans: 1, kids: 2, salary: 5, assets: [0] })
+  Object.assign(rival, { cash: 80, retired: true, finish: 'Cottage' })
+  for (const expected of [260, 210, 210, 410]) {
+    g.phase = 'move'
+    spin(g, b, 1)
+    if (g.phase === 'shield') play(g, b, { key: '0' })
+    assert.equal(a.cash, expected)
+  }
+  assert.equal(a.salary, null)
+  assert.equal(rival.cash, 130)
+  assert.equal(g.phase, 'finished')
+  assert.deepEqual(g.winners, [0])
+})
+test('casino needs two distinct flags and Mansion pays five times gross', () => {
+  const b = course(['start'], ['casino', 150])
+  const g = room(b)
+  const p = g.players[0]
+  g.phase = 'bet'
+  p.pos = 1
+  g.stake = 0
+  assert.throws(() => spin(structuredClone(g), b, 3, [3, 3]))
+  spin(g, b, 3, [2, 3])
+  assert.equal(p.cash, 153)
+  p.finish = 'Mansion'
+  g.phase = 'stake'
+  play(g, b, { key: '50' })
+  spin(g, b, 4, [4, 6])
+  assert.equal(p.cash, 353)
+})
+const file = process.env.LIFE_EDITION || 'data/life-4560.json'
+test('installed edition can finish with every seat count', { skip: !existsSync(file) }, () => {
+  const b = JSON.parse(readFileSync(file))
+  const reach = new Set([0, b.cottage])
+  for (const id of reach) for (const next of b.nodes[id].next) reach.add(next)
+  assert.equal(reach.size, b.nodes.length)
+  for (let i = 0; i < 100; i++) {
+    const g = { players: Array.from({ length: 2 + (i % 5) }, (_, j) => driver('Car ' + j, {}, true)) }
+    begin(g, b)
+    for (let step = 0; step < 1500 && g.phase !== 'finished'; step++) {
+      play(g, b, bot(g, b))
+      assert.ok(g.players.every((p) => Number.isInteger(p.cash) && p.cash >= 0 && p.loans <= 4))
+      assert.equal(g.deck.length + g.players.flatMap((p) => p.assets).length, b.assets.length)
+    }
+    assert.equal(g.phase, 'finished')
+    assert.ok(g.winners.length > 0)
+  }
+})
+
+test(
+  'room seats survive reload, reject stale actions and play through to results',
+  { skip: !existsSync(file) },
+  async (t) => {
+    process.env.DATABASE_PATH = ':memory:'
+    process.env.LIFE_EDITION = file
+    delete process.env.PUBLIC_ORIGIN
+    const { site } = await import('./server.mjs')
+    await new Promise((r) => site.listen(0, '127.0.0.1', r))
+    t.after(() => site.close())
+    const send = async (data, status = 200) => {
+      const res = await fetch('http://127.0.0.1:' + site.address().port + '/api/life', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-ark': '1' },
+        body: JSON.stringify(data),
+      })
+      const view = await res.json()
+      assert.equal(res.status, status, view.error)
+      return view
+    }
+    const a = await send({ action: 'create', name: 'First' })
+    const code = a.code
+    const b = await send({ action: 'join', name: 'Second', code })
+    assert.ok(!JSON.stringify(b).includes(a.token))
+    const tokens = [a.token, b.token]
+    await send({ code, action: 'start', token: b.token, rev: b.rev }, 400)
+    let view = await send({ code, action: 'start', token: a.token, rev: b.rev })
+    await send({ code, action: 'play', token: b.token, key: 'spin', rev: view.rev }, 400)
+    await send({ code, action: 'play', token: a.token, key: 'spin', rev: b.rev }, 400)
+    assert.equal((await send({ code, action: 'join', token: b.token })).me, 1)
+    for (let i = 0; i < 800 && view.phase !== 'finished'; i++) {
+      const token = tokens[view.actor]
+      if (view.actor !== view.me) view = await send({ code, action: 'poll', token })
+      assert.ok(!view.deck && !view.jobs && !view.pay)
+      const key = view.options[0].key
+      view = await send({ code, action: 'play', token, key, flags: [4, 5], rev: view.rev })
+    }
+    assert.equal(view.phase, 'finished')
+    assert.deepEqual((await send({ code, action: 'poll', token: b.token })).winners, view.winners)
+  },
+)

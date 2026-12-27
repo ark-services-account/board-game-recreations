@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0d3a53" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>The Game of Life · ARK Game Room</title>
+    <link rel="stylesheet" href="/life/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/life/three/build/three.module.js" } }
+    </script>
+    <script defer src="/account.js"></script>
+    <script type="module" src="/life/play.js"></script>
+  </head>
+  <body>
+    <canvas id="board" aria-label="3D game board"></canvas>
+    <header>
+      <a href="/"><img src="/favicon.svg" width="27" alt="" />Game Room</a>
+      <div id="ark-account"></div>
+      <button data-ui="help" aria-label="How to play">?</button>
+    </header>
+    <main id="display"><strong class="loading">Building your world…</strong></main>
+    <dialog id="dialog"></dialog>
+    <div id="spin" hidden></div>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

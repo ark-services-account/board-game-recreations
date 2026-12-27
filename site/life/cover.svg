@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#51cdea"/><stop offset="1" stop-color="#f4ffce"/></linearGradient>
+ <linearGradient id="paint" x2="0" y2="1"><stop stop-color="#ff6157"/><stop offset="1" stop-color="#af1644"/></linearGradient>
+ <g id="tree"><path d="M0 0V-60" stroke="#774335" stroke-width="12"/><path fill="#0d705a" d="M-42-18 0-95 42-18Z"/><path fill="#169458" d="M-32-48 0-116 32-48Z"/><path fill="#39b559" d="M-24-73 0-135 24-73Z"/></g>
+ <g id="tyre"><circle r="41" fill="#102842"/><circle r="26" fill="#fff5d7"/><circle r="16" fill="#86a9bd"/></g>
+ <g id="ray"><path d="M0 0-32-98Q0-108 32-98Z" fill="currentColor" stroke="#fff7df" stroke-width="4"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H600V400H0z"/>
+<circle fill="#fff6b5" cx="447" cy="72" r="54"/>
+<path fill="#edffff" d="M-20 90Q-5 55 30 62A48 48 0 0 1 122 58Q161 46 180 90M242 60Q260 32 290 40A40 40 0 0 1 366 37Q400 35 420 60"/>
+<path d="m0 237 142-180 149 185 97-130 212 141v150H0" fill="#438f95"/>
+<path fill="white" d="m92 120 50-63 55 68-42-17-13 28-22-27Z"/>
+<path d="M-10 194Q144 126 305 205T620 152V400H0Z" fill="#9ad64c"/>
+<use href="#tree" transform="translate(35 246) scale(1.35)"/><use href="#tree" transform="translate(112 220) scale(.72)"/>
+<g transform="translate(466 171) rotate(12)">
+<circle r="123" cy="10" fill="#075955"/><circle r="120" fill="#0b9478"/><circle r="111" fill="#ffb628"/>
+<g transform="rotate(0)"><use href="#ray" color="#fbb728"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">1</text></g>
+<g transform="rotate(36)"><use href="#ray" color="#f36821"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">2</text></g>
+<g transform="rotate(72)"><use href="#ray" color="#e03450"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">3</text></g>
+<g transform="rotate(108)"><use href="#ray" color="#f55796"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">4</text></g>
+<g transform="rotate(144)"><use href="#ray" color="#b42a72"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">5</text></g>
+<g transform="rotate(180)"><use href="#ray" color="#733cc4"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">6</text></g>
+<g transform="rotate(216)"><use href="#ray" color="#3551af"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">7</text></g>
+<g transform="rotate(252)"><use href="#ray" color="#14a7e3"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">8</text></g>
+<g transform="rotate(288)"><use href="#ray" color="#00a787"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">9</text></g>
+<g transform="rotate(324)"><use href="#ray" color="#8ec334"/><text y="-66" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" font-weight="bold" fill="white">10</text></g>
+<circle r="53" cy="5" fill="#f49b2c"/><circle r="53" fill="#fffde8"/><circle r="38" fill="#ffbd22"/><path fill="#fff9db" d="m0-25 7 16 19 1L12 5l5 18L0 14l-17 9 5-18-14-13 19-1Z"/>
+<path fill="#ef3a47" stroke="#fffbd5" stroke-width="4" d="M-17-126H17L0-91Z"/>
+</g>
+<path fill="none" stroke="#fff6d1" stroke-width="123" d="M-50 342Q206 238 660 349"/><path fill="none" stroke="#ffbf32" stroke-width="98" d="M-50 342Q206 238 660 349"/>
+<use href="#tree" transform="translate(572 309) scale(.94)"/>
+<g transform="translate(225 190) rotate(-8)">
+<ellipse cx="0" cy="116" rx="185" ry="29" fill="#422839" opacity=".26"/>
+<path d="M-130 27V-4Q-130-41-94-41H54L91 26" fill="#74384c"/>
+<path stroke="#58caf6" stroke-width="41" d="M-66-67v88"/><circle cx="-66" cy="-77" r="35" fill="#79e3ff"/>
+<path stroke="#ff729d" stroke-width="41" d="M15-74v92"/><circle cx="15" cy="-87" r="37" fill="#ffa2bb"/>
+<path fill="#a5f9ff" stroke="#ecfdff" stroke-width="8" d="M73 28 58-56 91-52 108 27Z"/>
+<path d="M-145-5H68L87 21H137Q171 24 176 58V84H-142Q-161 84-161 38Z" fill="url(#paint)" stroke="#982445" stroke-width="5"/>
+<rect x="-146" y="4" width="190" height="9" rx="5" fill="#ffbc87"/>
+<path d="M137 74h48" stroke="#fff1d5" stroke-width="17" stroke-linecap="round"/>
+<ellipse fill="#fff8c2" cx="153" cy="45" rx="18" ry="15"/>
+<use href="#tyre" x="-91" y="85"/><use href="#tyre" x="95" y="85"/>
+</g></svg>
