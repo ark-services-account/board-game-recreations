@@ -1,4 +1,4 @@
-import { colours, paints, nodes, jobs, label, esc, icon, flatMap, data } from './common.js'
+import { cityText, colours, paints, nodes, jobs, label, esc, icon, flatMap, data } from './common.js'
 const $ = (s) => document.querySelector(s)
 const main = $('main'),
   header = $('header'),
@@ -10,10 +10,29 @@ const storage = 'destination-london:'
 const get = (k) => localStorage.getItem(storage + k)
 const set = (k, v) => localStorage.setItem(storage + k, v)
 let travelling = false,
-  waypoint,
+  routeId,
   journey = Promise.resolve()
-const plan = () => g?.plans?.find((x) => x.to === waypoint) || g?.plans?.[0]
+const plan = () => g?.plans?.find((x) => x.id === routeId) || g?.plans?.[0]
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+async function animateRoll(roll) {
+  travelling = true
+  const timer = document.createElement('div')
+  timer.className = 'journey'
+  timer.role = 'status'
+  timer.textContent = g.players[roll.seat].name + ' rolls…'
+  $('.dock')?.append(timer)
+  try {
+    if (!flat()) scene?.rollDie(roll.die)
+    for (let i = 0; i < 4; i++) {
+      await sleep(215)
+      fx('tap')
+    }
+    await sleep(190)
+  } finally {
+    timer.remove()
+    travelling = false
+  }
+}
 async function animateRide(ride) {
   travelling = true
   const p = g.players[ride.seat]
@@ -30,16 +49,11 @@ async function animateRide(ride) {
     status.textContent = text
   }
   timer.replaceChildren(status)
-  show(p.name + ' rolls…')
+  show(p.name + ' sets off')
   if (j) timer.insertAdjacentHTML('beforeend', routeCard(j.id))
   try {
     if (!flat()) scene?.travel(ride)
-    for (let i = 0; i < 4; i++) {
-      await until(100 + i * 220)
-      fx('tap')
-    }
-    await until(940)
-    let delay = 1160
+    let delay = 0
     const count = (i) =>
       '⚀⚁⚂⚃⚄⚅'[ride.die - 1] +
       '  ' +
@@ -74,7 +88,7 @@ async function animateRide(ride) {
     } else if (ride.steps.length && nodes[ride.steps.at(-1)]) {
       show('Arrived at ' + label(ride.steps.at(-1)))
     }
-    if (!ride.steps.length && !ride.delivered) show('Traffic · Not enough pips for this square')
+
     await until(delay + 520)
   } finally {
     scene?.finishRide()
@@ -159,7 +173,7 @@ function modal(name, heading, body) {
 dialog.addEventListener('close', () => {
   selected = null
   scene?.select(null)
-  if (plan() && !travelling) scene?.showRoute(plan().via)
+  if (turn() && plan() && !travelling) scene?.showRoute(plan().via)
   if (flat()) drawMap()
 })
 let pressedBackdrop = false
@@ -218,12 +232,16 @@ function connect(input) {
     joined = true
     retry = 0
     const prev = g
-    const ride = m.state.ride
+    const { ride, roll } = m.state
+    if (prev && roll && roll.number !== prev.roll?.number && settings.motion && !document.hidden) {
+      await animateRoll(roll)
+      if (ws !== socket) return
+    }
     if (prev && ride && ride.number !== (prev.ride?.number || 0) && settings.motion && !document.hidden) {
       await animateRide(ride)
       if (ws !== socket) return
     }
-    if (m.state.rev !== prev?.rev) waypoint = undefined
+    if (roll?.number !== prev?.roll?.number) routeId = undefined
     g = m.state
     $('#status').textContent = ''
     active =
@@ -241,7 +259,7 @@ function connect(input) {
         if (!g.street || !settings.motion)
           notify(p.name + '  +' + (p.score - prev.players[prev.actor].score) + ' points')
       } else fx(p && p.node !== prev.players[prev.actor].node ? 'drive' : 'tap')
-      if (prev.phase !== g.phase || prev.actor !== g.actor) collapsed = false
+      if (prev.phase !== g.phase || prev.actor !== g.actor || g.roll) collapsed = false
       if (
         ['confirm', 'action'].includes(dialog.dataset.kind) ||
         (dialog.dataset.kind === 'card' &&
@@ -296,7 +314,7 @@ function home() {
   const code = /^[A-Z0-9]{6}$/.test(get('recent')) ? get('recent') : null
   main.innerHTML = `<section class="hero">
  <div class="crest"><i></i><img src="/destination-london/cab.svg" alt=""><i></i></div>
- <h1>Destination <span>London</span></h1>
+ <h1>Destination <span>London</span></h1><div class="strap">Where to Guv?</div>
  <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} 25–45 min</div>
  <div class="stack">${code ? btn('resume', 'Resume ' + esc(code), 'play', 'gold') : ''}
  ${btn('create', 'Create room', 'plus', code ? 'glass' : 'gold')}
@@ -392,6 +410,49 @@ function browse(step) {
   const i = g.market.indexOf(dialog.dataset.id)
   if (i >= 0) inspect(g.market[(i + step + g.market.length) % g.market.length])
 }
+function routeName(route) {
+  const legs = route.directions.map(label).join(' → ')
+  return (nodes[route.to] ? 'To ' : 'Towards ') + legs
+}
+function routeDetail(route) {
+  const count = route.via.length
+  const driver = g.players[g.actor],
+    job = jobs[driver.job]
+  const next = driver.onboard || driver.node === job?.pickup ? 'drop-off' : 'pickup'
+  const end =
+    route.remaining === 0
+      ? route.to === job?.pickup
+        ? ' · Pick up'
+        : ' · Drop off'
+      : route.remaining != null
+        ? ' · ' + route.remaining + ' to ' + next
+        : ''
+  return count + (count === 1 ? ' square' : ' squares') + end
+}
+function routeList(routes) {
+  return (
+    '<div class="routes">' +
+    routes
+      .map((o) =>
+        btn(
+          'via:' + o.id,
+          esc(routeName(o)) + '<small>' + routeDetail(o) + '</small>',
+          '',
+          plan()?.id === o.id ? 'gold' : 'secondary',
+        ),
+      )
+      .join('') +
+    '</div>'
+  )
+}
+function streetControls(p, chosen) {
+  if (!turn()) return '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>'
+  if (!chosen) return btn('roll', '<span>⚄</span> Roll die', '', 'gold dice')
+  return (
+    btn('route', 'Routes (' + g.plans.length + ')', 'map', 'secondary') +
+    btn('drive', 'Drive ' + chosen.via.length, 'right', 'gold')
+  )
+}
 function gameplay() {
   const p = g.players[g.actor],
     dispatch = g.phase === 'dispatch',
@@ -401,23 +462,23 @@ function gameplay() {
   const offer = dispatch && turn()
   const destination = job && label(p.onboard ? job.dropoff : job.pickup)
   const chosen = plan()
-  const instructions = chosen
-    ? (chosen.to === job?.dropoff
-        ? 'Drop off at '
-        : chosen.to === job?.pickup
-          ? 'Pick up at '
-          : 'Drive to ') +
-      label(chosen.to) +
-      ' · ' +
-      chosen.cost +
-      (chosen.cost === 1 ? ' pip' : ' pips')
-    : dispatch
-      ? 'Choose a job'
-      : service
-        ? (service.action === 'pickup' ? 'Pick up' : 'Drop off') + ' at ' + destination
-        : job
-          ? (p.onboard ? 'Drop off at ' : 'Pick up at ') + destination
-          : 'Move or end turn'
+  const instructions = g.roll
+    ? turn()
+      ? routeName(chosen)
+      : 'Choosing a route'
+    : g.street && g.phase === 'travel'
+      ? job
+        ? p.onboard || job.pickup === p.node
+          ? 'Take to ' + label(job.dropoff)
+          : 'Collect at ' + destination
+        : 'Roll to travel'
+      : dispatch
+        ? 'Choose a job'
+        : service
+          ? (service.action === 'pickup' ? 'Pick up' : 'Drop off') + ' at ' + destination
+          : job
+            ? (p.onboard ? 'Drop off at ' : 'Pick up at ') + destination
+            : 'Move or end turn'
   const condition = btn('condition', esc(g.condition.name), 'card', 'condition')
   header.innerHTML =
     '<div class="row">' +
@@ -431,7 +492,7 @@ function gameplay() {
     return
   }
   main.innerHTML = `<div class="dock">
- <div class="turn between">${face(p)}<div class="grow" aria-live="polite"><small>${turn() ? 'Your turn' : esc(p.name) + (p.online ? '' : ' · Offline')} · ${g.phase}</small><b>${instructions}</b></div>
+ <div class="turn between">${face(p)}<div class="grow" aria-live="polite"><small>${turn() ? 'Your turn' : esc(p.name) + (p.online ? '' : ' · Offline')} · ${g.roll ? 'Rolled ' + g.roll.die + (turn() && chosen.remaining === 0 ? (chosen.to === job?.pickup ? ' · Pick up' : ' · Drop off') : '') : g.phase}</small><b>${instructions}</b></div>
  ${dispatch || g.street ? '' : '<div class="ap">' + g.ap + ' AP<div>' + [1, 2, 3, 4].map((i) => '<i class="' + (i <= g.ap ? 'on' : '') + '"></i>').join('') + '</div></div>'}
  ${tool('collapse', collapsed ? 'Expand controls' : 'Collapse controls', collapsed ? 'up' : 'down')}</div>
  ${
@@ -443,7 +504,7 @@ function gameplay() {
      ? '<div class="offers">' + g.market.map(routeCard).join('') + '</div>'
      : g.street
        ? `<div class="moves street">
-       ${turn() ? btn('roll', '<span>⚄</span> Roll die', '', 'gold dice') + btn('route', 'Route', 'map', 'secondary') : '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>'}
+       ${streetControls(p, chosen)}
      </div>`
        : `
  ${job ? routeCard(p.job) : ''}
@@ -462,7 +523,7 @@ function gameplay() {
 }
 function drawMap(seat, node) {
   const game = node ? { ...g, players: g.players.map((p, i) => (i === seat ? { ...p, node } : p)) } : g
-  $('#flat').innerHTML = flatMap(g?.round ? game : null, selected, plan()?.via)
+  $('#flat').innerHTML = flatMap(g?.round ? game : null, selected, turn() ? plan()?.via : [])
 }
 function render() {
   main.dataset.revision = g?.rev || 0
@@ -483,8 +544,7 @@ function render() {
         tool('zoomOut', 'Zoom out', 'minus')
       : ''
   if (flat()) drawMap()
-  scene?.update(g, settings)
-  if (plan() && !travelling) scene?.showRoute(plan().via)
+  scene?.update(g, settings, turn() ? plan()?.via : undefined)
   fit()
 }
 function fit() {
@@ -535,7 +595,8 @@ function results() {
 }
 function showStop(id, inspectOnly = false) {
   if (!g?.round || !nodes[id]) return
-  const streetPlan = g.plans?.find((o) => o.to === id)
+  const matching = g.plans?.filter((o) => o.directions.includes(id)) || []
+  const streetPlan = matching[0]
   if (g.street) {
     selected = id
     scene?.select(id)
@@ -560,8 +621,12 @@ function showStop(id, inspectOnly = false) {
         links.join(' · ') +
         '</p>' +
         (streetPlan && turn()
-          ? btn('via:' + id, 'Route here · ' + streetPlan.cost + ' pips', 'pin', 'gold wide')
-          : '') +
+          ? routeList(matching)
+          : turn() && g.phase === 'travel'
+            ? '<p>' +
+              (g.roll ? 'No route towards this stop on this roll.' : 'Roll first to see your routes.') +
+              '</p>'
+            : '') +
         (cards.length ? '<div class="offers">' + cards.map(routeCard).join('') + '</div>' : '') +
         (!flat() ? btn('landmark:' + id, 'View building', 'focus', 'wide') : ''),
     )
@@ -620,7 +685,7 @@ function rules() {
    g && !g.street
      ? `<h3>2 · Travel</h3><p>Each driver gets four action points (AP). Tap a lit stop or drag your cab to it. Each direct link costs 1 AP, or 2 with a surcharge. Bridges have a gold stripe. Cabs can share stops.</p>
  <p>At the pickup, spend 1 AP to collect your passenger. At the destination, spend 1 AP to drop them off. You can move after delivery. You may end early and lose unused AP.</p>`
-     : `<h3>2 · Roll and drive</h3><p>Gold rings trace the route to your passenger or destination. Tap a stop or building to set a different waypoint, or choose Route. Tap the die on the board or Roll die. Your cab follows the cheapest route, one square per pip. This round’s city card can charge one extra pip to enter a busy stop or start crossing a bridge.</p><p>Your taxi collects automatically, including when starting at the pickup. Spare pips carry you towards your next stop. Delivery ends your turn. Without a fare you stop at your chosen stop. If the next square costs more than your remaining pips, you stop short. Tap your card to check both stops.</p>`
+     : `<h3>2 · Roll, choose, drive</h3><p>Tap the die or Roll die. Your taxi stays put while you choose. Check the orange preview, tap a highlighted square or stop, or open Routes. Pick a path, then tap Drive. Each pip moves your cab one square, including on bridges. Routes keep moving forward without revisiting a square.</p><p>Your cab stops at its pickup or destination, even with pips left. Extra pips expire. If you already start at the pickup, the passenger boards before you drive. Tap your fare card to check both stops.</p>`
  }
  <p>Your job stays with you until delivery. No swapping or second job this round. After round eight, unfinished jobs earn nothing.</p>
  <h3>3 · Score</h3><p>Add your credits, city bonuses and three points per delivery. Most deliveries breaks a tie. Still tied? Share the win.</p>
@@ -775,27 +840,34 @@ function handle(action, arg) {
     }
     case 'roll':
       if (travelling || pending) return
-      if (!turn() || !plan())
+      if (!turn() || g.phase !== 'travel')
         return notify(g.phase === 'dispatch' ? 'Choose fares before rolling.' : 'Wait for your turn.')
-      return send('roll', { to: plan().to })
+      if (g.roll) return handle('route')
+      return send('roll')
     case 'route':
-      if (!turn() || !plan()) return
+      if (!turn() || !plan() || travelling) return
       return modal(
         'action',
-        'Choose a route',
-        '<p>Tap a stop to route through it before rolling.</p><div class="routes">' +
-          g.plans
-            .map((o) =>
-              btn('via:' + o.to, label(o.to) + ' · ' + o.cost, '', plan().to === o.to ? 'gold' : 'secondary'),
-            )
-            .join('') +
-          '</div>',
+        'Rolled ' + g.roll.die + ' · Choose a route',
+        '<p>Preview a route, then tap Drive. Your taxi stops at pickup or drop-off.</p>' + routeList(g.plans),
       )
+    case 'square': {
+      if (!turn() || !plan() || travelling) return
+      const choices = g.plans.filter((o) => o.to === arg)
+      if (choices.length === 1) return handle('via', choices[0].id)
+      if (choices.length > 1) return modal('action', 'Choose a route', routeList(choices))
+      return
+    }
     case 'via':
-      waypoint = arg
+      if (!turn() || travelling || !g.plans.some((o) => o.id === arg)) return
+      routeId = arg
+      collapsed = false
       dialog.close()
       render()
       return
+    case 'drive':
+      if (!turn() || !plan() || pending || travelling) return
+      return send('drive', { id: plan().id })
     case 'condition':
       return modal(
         'condition',
@@ -803,7 +875,7 @@ function handle(action, arg) {
         '<article class="fare"><small>ROUND ' +
           g.round +
           ' ONLY</small><h3>' +
-          (g.street ? g.condition.text.replace('extra action', 'extra pip') : g.condition.text) +
+          cityText(g.condition, g.street) +
           '</h3></article>' +
           btn('close', 'Back to board', '', 'wide'),
       )
@@ -917,6 +989,8 @@ document.addEventListener('click', (e) => {
   handle(...el.dataset.ui.split(':'))
 })
 document.addEventListener('keydown', (e) => {
+  if (e.target.matches('[data-ui^="square:"]') && ['Enter', ' '].includes(e.key))
+    handle('square', e.target.dataset.ui.slice(7))
   if (e.target.dataset.stop && ['Enter', ' '].includes(e.key)) showStop(e.target.dataset.stop)
   if (dialog.open && dialog.dataset.kind === 'card' && ['ArrowLeft', 'ArrowRight'].includes(e.key))
     browse(e.key === 'ArrowRight' ? 1 : -1)

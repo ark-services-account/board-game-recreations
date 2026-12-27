@@ -1,7 +1,7 @@
 import data from './catalogue.js'
 export { data }
-export const colours = ['#00a996', '#ed583e', '#3891f4', '#a772e3', '#ffb91d', '#90bb36']
-export const paints = ['Teal', 'Vermilion', 'Blue', 'Violet', 'Gold', 'Lime']
+export const colours = ['#171a25', '#d93228', '#2964bd', '#a772e3', '#ffb91d', '#90bb36']
+export const paints = ['Black', 'Red', 'Blue', 'Violet', 'Gold', 'Lime']
 export const nodes = Object.fromEntries(data.nodes.map((n) => [n.id, n]))
 export const jobs = Object.fromEntries(data.jobs.map((j) => [j.id, j]))
 export const label = (id) => data.squares[id].label
@@ -38,7 +38,11 @@ const paths = {
 }
 export const icon = (k) =>
   k ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>' : ''
+export function cityText(card, street) {
+  return street && card.effect.startsWith('extra_') ? 'One square per pip. No extra cost.' : card.text
+}
 export function flatMap(g, selected, via = []) {
+  const ends = new Set(!g?.paused && g?.me === g?.actor ? g?.plans?.map((o) => o.to) : [])
   const coord = (id) => {
     const [x, z] = pos(id)
     return [500 + x * 47, 372 + z * 47]
@@ -60,12 +64,20 @@ export function flatMap(g, selected, via = []) {
             .map((id) => {
               const [x, y] = coord(id)
               return (
-                '<rect x="' +
+                '<rect ' +
+                (ends.has(id)
+                  ? 'role="button" tabindex="0" aria-label="Preview route to ' +
+                    label(id) +
+                    '" data-ui="square:' +
+                    id +
+                    '" stroke="#036052" stroke-width="5" '
+                  : '') +
+                'x="' +
                 (x - 18) +
                 '" y="' +
                 (y - 18) +
                 '" width="36" height="36" rx="6" fill="' +
-                (via.includes(id) ? '#fda816' : e.bridge ? '#f5c886' : '#fff8dc') +
+                (via.includes(id) ? '#fda816' : ends.has(id) ? '#56f5cd' : e.bridge ? '#f5c886' : '#fff8dc') +
                 '"/>'
               )
             })
@@ -107,7 +119,13 @@ export function flatMap(g, selected, via = []) {
           ' ' +
           y +
           ')"><circle r="32" fill="' +
-          (move ? '#ffbe39' : goal === n.id ? '#f26a43' : '#123e41') +
+          (move || via.includes(n.id)
+            ? '#ffbe39'
+            : ends.has(n.id)
+              ? '#56f5cd'
+              : goal === n.id
+                ? '#f26a43'
+                : '#123e41') +
           '" stroke="#fff" stroke-width="4"/><rect x="-73" y="32" width="146" height="34" rx="9" fill="#fff9e5"/><text y="56">' +
           n.label +
           '</text>' +

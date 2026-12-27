@@ -166,9 +166,9 @@ export const squares = Object.fromEntries(
   board.nodes.map((n) => [n.id, { at: centres[n.id], label: n.label }]),
 )
 const links = new Map()
-function link(from, to, edge) {
+function link(from, to, edge, toward) {
   if (!links.has(from)) links.set(from, [])
-  links.get(from).push({ to, edge })
+  links.get(from).push({ to, edge, toward })
 }
 export const streets = board.edges.map((edge) => {
   const ids = [
@@ -188,8 +188,8 @@ export const streets = board.edges.map((edge) => {
     edge.b,
   ]
   for (let i = 1; i < ids.length; i++) {
-    link(ids[i - 1], ids[i], edge)
-    link(ids[i], ids[i - 1], edge)
+    link(ids[i - 1], ids[i], edge, edge.b)
+    link(ids[i], ids[i - 1], edge, edge.a)
   }
   return { ...edge, ids }
 })
@@ -210,4 +210,28 @@ export function itinerary(from, to, effect = 'none') {
       queue.push({ node: next, via: [...here.via, { id: next, cost }], cost: here.cost + cost })
     }
   }
+}
+
+// A roll is at most six squares. Enumerate every forward branch, including
+// distinct paths that arrive at the same square via different junctions.
+export function drives(from, die, target) {
+  const result = []
+  function visit(node, via, directions) {
+    if (via.length === die || node === target) {
+      result.push({
+        id: via.join('.'),
+        via,
+        directions,
+        to: node,
+        remaining: target ? itinerary(node, target).cost : null,
+      })
+      return
+    }
+    for (const { to, toward } of links.get(node)) {
+      if (to === from || via.includes(to)) continue
+      visit(to, [...via, to], directions.at(-1) === toward ? directions : [...directions, toward])
+    }
+  }
+  visit(from, [], [])
+  return result.sort((a, b) => a.remaining - b.remaining || a.via.length - b.via.length)
 }

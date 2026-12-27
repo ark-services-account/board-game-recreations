@@ -5,7 +5,19 @@ import { db, record } from '../records.mjs'
 import { identify } from '../accounts.mjs'
 import { profile } from '../avatars.mjs'
 import portraits from '../portraits.json' with { type: 'json' }
-import { begin, bot, check, driver, options, play, rank, routes, streetPlans, fares } from './game.mjs'
+import {
+  begin,
+  bot,
+  check,
+  driver,
+  options,
+  play,
+  rank,
+  routes,
+  streetPlans,
+  fares,
+  skipOffline,
+} from './game.mjs'
 
 const game = 'destination-london',
   ttl = 30 * 86400000
@@ -44,8 +56,8 @@ function save(g, cmd, seat = 'server') {
   g.updated = Date.now()
   g.due =
     g.updated +
-    (cmd.action === 'roll'
-      ? 2100 + (g.ride.delivered ? 840 : 0) + g.ride.steps.length * 500 + (g.ride.pickup != null ? 650 : 0)
+    (cmd.action === 'drive'
+      ? 1050 + (g.ride.delivered ? 840 : 0) + g.ride.steps.length * 500 + (g.ride.pickup != null ? 650 : 0)
       : cmd.action === 'move'
         ? 840
         : 1250)
@@ -149,13 +161,14 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       phase,
       street: g.street,
       ride: g.ride,
+      roll: g.roll,
       estimates:
         g.street && phase === 'dispatch' && me >= 0
           ? Object.fromEntries(
               market.map((id) => {
                 const job = fares[id]
-                const pickup = itinerary(g.players[me].node, job.pickup, condition.effect).cost
-                const trip = itinerary(job.pickup, job.dropoff, condition.effect).cost
+                const pickup = itinerary(g.players[me].node, job.pickup).cost
+                const trip = itinerary(job.pickup, job.dropoff).cost
                 return [id, { pickup, trip }]
               }),
             )
@@ -181,7 +194,7 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       remaining: g.pile?.length,
       players: g.players.map(({ key, account, ...p }, i) => ({ ...p, online: online[i] })),
       options: me >= 0 && actor === me ? options(g) : [],
-      routes: phase === 'travel' ? routes(g.players[actor].node, condition) : [],
+      routes: !g.street && phase === 'travel' ? routes(g.players[actor].node, condition) : [],
     }
   }
   function broadcast(g) {
@@ -281,7 +294,7 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       g.paused = !g.paused
     } else if (action === 'skip') {
       check(host && snapshot(g, ws, presence(g)).skip, 'Wait one minute for the driver to reconnect.')
-      play(g, g.actor, { action: g.phase === 'travel' ? 'end' : 'pass' })
+      skipOffline(g)
     } else play(g, me, input)
     save(g, input, ws.key)
     send(ws, { ack: request, rev: g.rev })
