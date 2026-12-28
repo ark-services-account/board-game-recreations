@@ -30,6 +30,7 @@ test(
           .tap()
       await p.goto(url)
       await tap('solo')
+      await p.selectOption('#mode', 'pace')
       await p.fill('#nickname', 'Robin')
       await p.locator('[type=submit]').tap()
       for (const k of ['target:0', 'pick', 'target:1', 'forecast']) await tap(k)
@@ -96,6 +97,7 @@ for (const engine of [chromium, webkit, firefox]) {
         })
         await p.goto(url)
         await tap('solo')
+        await p.selectOption('#mode', 'pace')
         await p.fill('#nickname', 'Scout')
         await p.locator('[type=submit]').tap()
         await p.waitForSelector('[data-do=pick]')
@@ -147,6 +149,77 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.locator('[data-do="pace:hold"]').press('Enter')
         await p.locator('[data-do=lock]').press('Enter')
         await p.getByText('They’re off!').waitFor()
+        assert.deepEqual(errors, [])
+      } finally {
+        await browser.close()
+      }
+    },
+  )
+}
+for (const engine of [chromium, webkit, firefox]) {
+  test(
+    engine.name() + ' taps a private slip, checks the balance, rolls and resumes',
+    { timeout: 55000 },
+    async () => {
+      const browser = await engine.launch({
+        args: engine === chromium ? ['--enable-unsafe-swiftshader'] : [],
+      })
+      try {
+        const p = await browser.newPage({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          reducedMotion: 'reduce',
+          isMobile: engine !== firefox,
+        })
+        p.setDefaultTimeout(9000)
+        const errors = []
+        p.on('pageerror', (e) => errors.push(e.message))
+        let roll
+        p.on('websocket', (socket) =>
+          socket.on('framereceived', ({ payload }) => {
+            const g = JSON.parse(payload).state
+            if (g?.phase === 'ROUND_RESOLVE' && g.turn === 0) roll = g.last[0]
+          }),
+        )
+        const tap = (k) =>
+          p
+            .locator('[data-do="' + k + '"]:visible')
+            .first()
+            .tap()
+        await p.goto(url)
+        await tap('solo')
+        assert.equal(await p.inputValue('#mode'), 'cash')
+        await p.fill('#nickname', 'Scout')
+        await p.locator('button[type=submit]').tap()
+        for (const key of ['target:0', 'pick', 'target:2', 'stake:250']) await tap(key)
+        assert.match(await p.locator('#dock').innerText(), /£1,500/)
+        await tap('bet')
+        await tap('ledger')
+        const slip = await p.locator('#sheet').innerText()
+        assert.match(slip, /£750 available/)
+        assert.match(slip, /£250 reserved/)
+        await tap('close')
+        await p.reload()
+        await p.locator('[data-do=roll]').waitFor()
+        assert.match(await p.locator('#dock').innerText(), /£250 on #3/)
+        if (engine === chromium) {
+          await p.waitForTimeout(650)
+          const box = await p.locator('#table').boundingBox()
+          await p.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.495)
+        } else {
+          await p.setViewportSize({ width: 740, height: 360 })
+          await tap('roll')
+        }
+        await p.waitForFunction(
+          () =>
+            document.querySelector('.rolled') ||
+            document.querySelector('#dock')?.innerText.includes('Automated runner'),
+        )
+        assert.ok(roll?.die >= 1 && roll.die <= 6)
+        await tap('ledger')
+        await p.waitForTimeout(2050)
+        assert.ok(await p.locator('#sheet').isVisible())
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
         assert.deepEqual(errors, [])
       } finally {
         await browser.close()

@@ -119,6 +119,49 @@ test(
     const reveal = await d.state((s) => s.phase === 'ROUND_RESOLVE')
     assert.equal(reveal.last[1].pace, 'cruise')
     assert.equal(reveal.last[1].timeout, true)
+    // A separate room exercises the dice protocol with two seats and a spectator.
+    const owner = await connect(),
+      guest = await connect(),
+      viewer = await connect()
+    owner.send({ type: 'create_room', mode: 'cash', name: 'Jo' })
+    const ticket = await owner.wait((m) => m.token)
+    guest.send({ type: 'join_room', code: ticket.code, name: 'Ali' })
+    viewer.send({ type: 'watch', code: ticket.code })
+    guest.send(cmd('ready', await guest.state()))
+    owner.send(cmd('start_match', await owner.state((s) => s.players[1]?.ready)))
+    for (const seat of [owner, guest]) {
+      const deal = await seat.state((s) => s.phase === 'HORSE_SELECTION')
+      seat.send(cmd('select_horse', deal, { id: deal.own.candidates[0] }))
+    }
+    const betting = await owner.state((s) => s.phase === 'FORECAST')
+    owner.send(cmd('bet', betting, { stake: 250, target: 5 }))
+    const sealed = await guest.state((s) => s.phase === 'FORECAST' && s.players[0].ready)
+    assert.equal(sealed.players[0].score, 1000)
+    assert.ok(!JSON.stringify(sealed).includes('"stake"'))
+    guest.send(cmd('bet', betting, { stake: 0 }))
+    const turn = await viewer.state((s) => s.phase === 'ROUND_COMMIT')
+    assert.equal(turn.turn, 0)
+    assert.ok(!JSON.stringify(turn).includes('"stake"'))
+    guest.send(cmd('roll', turn))
+    assert.match(await guest.error(), /your turn/)
+    owner.socket.close()
+    const resumed = await connect()
+    resumed.send({ type: 'resume_seat', code: ticket.code, token: ticket.token })
+    assert.deepEqual((await resumed.state()).own.bet, { runner: 5, stake: 250 })
+    const attack = cmd('roll', turn, { die: 99, move: 18, score: 1e9 })
+    resumed.send(attack)
+    resumed.send(attack)
+    const rolled = await resumed.state((s) => s.phase === 'ROUND_RESOLVE')
+    assert.deepEqual(await resumed.state(), rolled)
+    const face = rolled.last[0].die
+    assert.ok(face >= 1 && face <= 6)
+    assert.ok(rolled.runners[0].pos <= face + 1)
+    assert.equal(rolled.players[0].score, 1000)
+    assert.equal((await viewer.state((s) => s.phase === 'ROUND_RESOLVE')).last[0].die, face)
+    assert.deepEqual(
+      replay(ticket.code),
+      JSON.parse(db.prepare('SELECT state FROM races WHERE code=?').get(ticket.code).state),
+    )
     const more = await Promise.all(Array.from({ length: 24 }, () => connect()))
     await Promise.all(
       more.map(async (spectator) => {

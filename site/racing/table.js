@@ -1,3 +1,5 @@
+import { rollMs, travelMs } from './book.mjs'
+import { bettingKit } from './betting.js'
 import * as T from 'three'
 import { paperLetters } from './lettering.js'
 import { point, laneOffset, jumpHeight } from './course.mjs'
@@ -84,6 +86,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     hand = [],
     stock,
     tray,
+    kit,
+    paid = 0,
     display,
     activeMove = '',
     motion = 0,
@@ -101,15 +105,24 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     frames = 0,
     slow = 0,
     last = 0
+  // Opening a longer betting slip or a rival list must not rotate a phone's board.
+  const portraitTable = () =>
+    state?.cash && state.runners.length && innerWidth <= 760 ? innerHeight > innerWidth : aspect < 0.84
   const reset = () => {
     if (state?.phase === 'HORSE_SELECTION' && state.own)
-      Object.assign(goal, { x: 0, z: 1.39, yaw: 0, angle: 0.33, zoom: (aspect < 0.84 ? 13.45 : 20.8) / 6.55 })
+      Object.assign(goal, {
+        x: 0,
+        z: 1.39,
+        yaw: 0,
+        angle: 0.33,
+        zoom: (portraitTable() ? 13.45 : 20.8) / 6.55,
+      })
     else
       Object.assign(goal, {
         x: 0,
         z: 0,
-        yaw: aspect < 0.84 ? -Math.PI / 2 : 0,
-        angle: aspect < 0.84 ? 1.22 : 1.04,
+        yaw: portraitTable() ? -Math.PI / 2 : 0,
+        angle: portraitTable() ? 1.22 : 1.04,
         zoom: 1,
       })
     dirty = true
@@ -283,6 +296,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     while (pieces.length) dispose(pieces.pop().root)
     if (deck) dispose(deck)
     deck = group(scene)
+    kit = null
     display = null
     hand = []
     counter.length = spent.length = 0
@@ -323,6 +337,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       }
     })
     tray = group(deck)
+    if (g.cash && !draft) kit = bettingKit(tray, g, targets)
     stock = group(tray, -3.12, 0.03, 1.07)
     for (let i = 0; i < 24 - g.players.length * 3; i++) {
       const o = makeCard(stock, null, 0, 0, i * 0.027)
@@ -344,19 +359,20 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         targets.push(o)
         hand.push(o)
       }
-      for (let i = 0; i < 5; i++) {
-        const chip = mesh(
-          tray,
-          new T.CylinderGeometry(0.145, 0.145, 0.078, 24),
-          new T.MeshStandardMaterial({ color: '#ffbc48', metalness: 0.35 }),
-          -0.75 + 0.375 * i,
-          0.07,
-          1.956,
-        )
-        chip.userData.hit = { i: g.me }
-        targets.push(chip)
-        counter.push(chip)
-      }
+      if (!g.cash)
+        for (let i = 0; i < 5; i++) {
+          const chip = mesh(
+            tray,
+            new T.CylinderGeometry(0.145, 0.145, 0.078, 24),
+            new T.MeshStandardMaterial({ color: '#ffbc48', metalness: 0.35 }),
+            -0.75 + 0.375 * i,
+            0.07,
+            1.956,
+          )
+          chip.userData.hit = { i: g.me }
+          targets.push(chip)
+          counter.push(chip)
+        }
     }
   }
   function focus(i) {
@@ -373,6 +389,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   }
   function update(g, sel) {
     const old = state
+    if (g?.cash && g.results.length > (old?.results.length ?? Infinity)) paid = performance.now()
     state = g
     selected = sel
     stops.forEach(({ ring }, i) => {
@@ -545,7 +562,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
     if (action === 'stables' || action === 'stewards' || action === 'grandstand') {
       const center = action === 'grandstand'
-      const vertical = center && aspect < 0.84
+      const vertical = center && portraitTable()
       Object.assign(goal, {
         x: vertical ? 2.55 : center ? 0 : action === 'stables' ? -4.56 : 4.56,
         z: vertical ? 0 : center ? -1.7 : -1.29,
@@ -596,8 +613,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const { x, z, yaw, angle, zoom } = look
     gantry.visible = angle < 1.14 && Math.abs(Math.sin(yaw)) > 0.38
     const racing = state.runners.length > 0
-    const vertical = racing && aspect < 0.84
-    alignPrint(vertical)
+    const vertical = racing && portraitTable()
+    alignPrint(vertical, racing && !!state.cash)
     stand.scale.setScalar(vertical ? 0.49 : racing ? 0.71 : 1)
     stand.position.set(vertical ? 1.51 : 0, 0, vertical ? 0 : racing ? -0.69 : 0)
     stand.rotation.y = vertical ? -Math.PI / 2 : 0
@@ -610,7 +627,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       stock.position.x = -pileX
     }
     numbers.forEach((n) => (n.rotation.z = yaw))
-    const wide = aspect >= 0.84
+    const wide = !portraitTable()
     // Keep the outer rail and sector tabs clear of the vertical camera strip.
     const gutter = racing && wide && innerWidth >= 960 && innerHeight >= 570 ? 56 : 0
     const h =
@@ -633,7 +650,16 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       z + 30 * Math.cos(yaw) * Math.cos(angle),
     )
     camera.lookAt(x, 0.28, z)
-    const u = !motion || reduced ? 1 : clamp((now - motion) / 1450, 0, 1),
+    const elapsed = motion && !reduced && state.phase === 'ROUND_RESOLVE' ? now - motion : Infinity
+    const bot = state.cash && state.runners[state.turn]?.bot
+    const settleT = paid && !reduced ? clamp((now - paid) / 790, 0, 1) : 1
+    if (settleT < 1) dirty = true
+    kit?.(state, elapsed, selected?.stake, settleT)
+    const u = state.cash
+        ? clamp((elapsed - rollMs(bot)) / travelMs(bot), 0, 1)
+        : !motion || reduced
+          ? 1
+          : clamp((now - motion) / 1450, 0, 1),
       f = u * u * (3 - 2 * u)
     if (u < 1) dirty = true
     else if (racing) updatePlaces(state)

@@ -53,6 +53,8 @@ function broadcast(room) {
   for (const ws of channels.get(g.code) || []) snapshot(ws, room)
 }
 function apply(room, event, key = null) {
+  if (room.g.cash && room.g.phase === 'ROUND_COMMIT' && ['roll', 'tick'].includes(event.type))
+    event.die = randomInt(1, 7)
   const g = transition(room.g, event)
   const auth = room.auth
   if (event.type === 'remove') delete auth[room.g.players[event.next].uid]
@@ -130,7 +132,12 @@ function enter(ws, a, account, ip) {
       uid = randomBytes(12).toString('hex')
       const secret = token()
       auth[uid] = { account, digest: hash(secret) }
-      apply(room, { type: 'seat', player: { uid, name, avatar }, now: Date.now() })
+      apply(room, {
+        type: 'seat',
+        cash: create && a.mode === 'cash',
+        player: { uid, name, avatar },
+        now: Date.now(),
+      })
       send(ws, { code, token: secret, reconnectToken: secret })
       if (g.solo) apply(room, { type: 'start_match', i: 0, seed: matchSeed(g), now: Date.now() })
     }
@@ -165,6 +172,8 @@ function command(ws, a) {
       'select_horse',
       'commit_forecast',
       'commit_round',
+      'bet',
+      'roll',
       'pause',
       'transfer',
       'claim',
@@ -192,6 +201,8 @@ function command(ws, a) {
   if (type === 'transfer' || type === 'remove') event.next = next
   if (type === 'select_horse') event.id = id
   if (type === 'commit_forecast') event.target = target
+  if (type === 'bet') Object.assign(event, { target, stake: a.stake })
+  if (type === 'roll') Object.assign(event, { target, tacticId })
   if (type === 'commit_round') Object.assign(event, { pace, target, tacticId })
   if (type === 'start_match') event.seed = matchSeed(g)
   apply(room, event, key)

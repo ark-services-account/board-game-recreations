@@ -1,3 +1,4 @@
+import { bank, descriptions, openBook, payout, stakes } from './book.mjs'
 import config from './config.json' with { type: 'json' }
 import { advance } from './course.mjs'
 import board from './board.json' with { type: 'json' }
@@ -10,8 +11,8 @@ export function check(ok, message = 'That action is unavailable.') {
   if (!ok) throw Object.assign(Error(message), { rule: true })
 }
 
-// Every transition is a function of the snapshot and a dated event. Randomness
-// only enters when the server provides a fresh seed at match start.
+// Every transition is a function of the snapshot and a dated event. The server
+// records each die result as well as the match seed for deterministic replay.
 function shuffle(g, values) {
   const a = values.slice()
   for (let i = a.length - 1; i > 0; i--) {
@@ -52,7 +53,9 @@ function deal(g) {
   )
   const deck = shuffle(
     g,
-    tactics.flatMap((t) => Array(t.copies).fill(t.id)),
+    g.cash
+      ? Object.keys(descriptions).flatMap((id) => Array(4).fill(id))
+      : tactics.flatMap((t) => Array(t.copies).fill(t.id)),
   )
   Object.assign(g, {
     phase: 'HORSE_SELECTION',
@@ -64,6 +67,11 @@ function deal(g) {
     discard: [],
     deadline: null,
   })
+  if (g.cash) {
+    g.turn = null
+    g.first = null
+    for (const p of g.players) delete p.bet
+  }
   for (const p of g.players)
     Object.assign(p, {
       candidates: stable.splice(0, 2),
@@ -80,7 +88,7 @@ function field(g) {
     g,
     horses.map((h) => h.id).filter((id) => !ids.includes(id)),
   )
-  while (ids.length < config.minimum_runners) ids.push(extras.pop())
+  while (ids.length < (g.cash ? board.track.lanes : config.minimum_runners)) ids.push(extras.pop())
   g.tie = shuffle(g, ids)
   g.runners = ids.map((id, i) => ({
     id,
@@ -89,7 +97,86 @@ function field(g) {
     stamina: config.stamina_max,
     used: false,
   }))
+  if (g.cash) openBook(g)
   g.phase = 'FORECAST'
+}
+function bet(g, p, a, now) {
+  check(p.bet === undefined, 'Your slip is already sealed.')
+  if (a.stake === 0) {
+    check(a.target == null, 'Pass without a runner.')
+    p.bet = null
+  } else {
+    check(Number.isInteger(a.target) && g.runners[a.target], 'Choose a runner.')
+    check(stakes.includes(a.stake) && a.stake <= p.score, 'Choose an affordable stake.')
+    p.bet = { runner: a.target, stake: a.stake }
+  }
+  if (g.players.every((player) => player.bet !== undefined)) nextTurn(g, now)
+}
+function nextTurn(g, now) {
+  const n = g.runners.length
+  let seat = g.round === 0 ? g.first : (g.turn + 1) % n
+  while (g.finish.includes(seat)) seat = (seat + 1) % n
+  g.turn = seat
+  g.round++
+  g.phase = 'ROUND_COMMIT'
+  g.deadline = now + (g.runners[seat].bot ? 250 : 30000)
+}
+function roll(g, i, a, now, automatic = false) {
+  const r = g.runners[i],
+    p = g.players[i]
+  check(i === g.turn && r && !g.finish.includes(i), 'Wait for your turn to roll.')
+  const { die, tacticId = null, target = null } = a
+  check(Number.isInteger(die) && die >= 1 && die <= 6, 'Invalid die.')
+  check(tacticId === null || p?.hand.includes(tacticId), 'That card is not in your hand.')
+  const effect = card[tacticId]?.effect
+  const notes = []
+  if (card[tacticId]?.type === 'rival') {
+    check(
+      Number.isInteger(target) && g.runners[target] && target !== i && !g.finish.includes(target),
+      'Choose an unfinished rival.',
+    )
+    const victim = g.runners[target]
+    if (effect === 'slow_1') victim.slow++
+    else victim.traffic++
+    notes.push(card[tacticId].name + ' → #' + (target + 1))
+  } else check(target === null, 'This roll takes no target.')
+  if (tacticId) {
+    p.hand.splice(p.hand.indexOf(tacticId), 1)
+    g.discard.push(tacticId)
+  }
+  let move = die
+  if (effect === 'shield') {
+    if (r.slow || r.traffic) notes.push('Penalties cleared')
+    else {
+      move++
+      notes.push('Clear Run +1')
+    }
+  } else {
+    const loss = r.slow + (die >= 4 ? 2 * r.traffic : 0)
+    move -= loss
+    if (loss) notes.push('Penalty −' + loss)
+    else if (r.traffic) notes.push('Traffic missed')
+  }
+  r.slow = r.traffic = 0
+  const bonus = advance(board, horse[r.id], r, { move: 0 }, null, null).bonus
+  if (bonus) {
+    move++
+    r.used = true
+    notes.push(bonus + ' +1')
+  }
+  if (['advance_1', 'late_advance', 'hold_advance'].includes(effect)) {
+    const extra =
+      effect === 'advance_1' ? 1 : effect === 'hold_advance' ? (die <= 2 ? 2 : 0) : r.pos >= 12 ? 2 : 0
+    move += extra
+    notes.push(card[tacticId].name + (extra ? ' +' + extra : ' missed'))
+  }
+  const from = r.pos
+  r.pos = Math.min(board.sectors, r.pos + Math.max(0, move))
+  if (r.pos === board.sectors) g.finish.push(i)
+  g.last = [{ i, from, move: r.pos - from, die, tacticId, target, notes, timeout: automatic && !r.bot }]
+  r.lastRoll = g.last[0]
+  g.phase = 'ROUND_RESOLVE'
+  g.deadline = now + (r.bot ? 1150 : 1700)
 }
 function choosing(g, now) {
   g.phase = 'ROUND_COMMIT'
@@ -203,6 +290,7 @@ export function champions(players) {
 }
 function settle(g) {
   const rows = g.players.map((p, i) => {
+    if (g.cash) return payout(g, p, g.finish.indexOf(i))
     const rank = g.finish.indexOf(i),
       predicted = g.finish.indexOf(p.forecast)
     const finish = config.scoring.finish[rank],
@@ -250,7 +338,8 @@ export function transition(state, { type, i, now, ...a }) {
       !g.players.some((other) => other.name.toLowerCase() === a.player.name.toLowerCase()),
       'That name is taken.',
     )
-    g.players.push({ ...a.player, ready: false, score: 0, correct: 0, wins: 0 })
+    if (!g.players.length && a.cash === true) g.cash = true
+    g.players.push({ ...a.player, ready: false, score: g.cash ? bank : 0, correct: 0, wins: 0 })
   } else if (type === 'transfer' || type === 'claim') {
     check(type === 'claim' || host, 'Only the host can pass control.')
     const next = type === 'claim' ? i : a.next
@@ -270,14 +359,16 @@ export function transition(state, { type, i, now, ...a }) {
     check(!g.paused, 'The race is paused.')
     if (type === 'tick') {
       check(due, 'Clock still running.')
-      if (g.phase === 'ROUND_COMMIT') resolve(g, now)
+      if (g.cash && g.phase === 'ROUND_COMMIT') roll(g, g.turn, { die: a.die }, now, true)
+      else if (g.phase === 'ROUND_COMMIT') resolve(g, now)
       else if (g.finish.length === g.runners.length) settle(g)
+      else if (g.cash) nextTurn(g, now)
       else choosing(g, now)
     } else if (type === 'ready' && inLobby) {
       p.ready = !p.ready
       simultaneous = true
     } else if (type === 'settings' && host && inLobby) {
-      check([config.heats, config.quick_heats].includes(a.heats))
+      check([config.heats, config.quick_heats].includes(a.heats) || (g.cash && a.heats === 6))
       g.heats = a.heats
       g.players.forEach((p) => (p.ready = false))
     } else if (type === 'remove' && host && inLobby) {
@@ -298,12 +389,17 @@ export function transition(state, { type, i, now, ...a }) {
       p.pick = a.id
       if (g.players.every((p) => p.pick)) field(g)
       simultaneous = true
-    } else if (type === 'commit_forecast' && g.phase === 'FORECAST') {
+    } else if (g.cash && type === 'bet' && g.phase === 'FORECAST') {
+      bet(g, p, a, now)
+      simultaneous = true
+    } else if (g.cash && type === 'roll' && g.phase === 'ROUND_COMMIT') {
+      roll(g, i, a, now)
+    } else if (!g.cash && type === 'commit_forecast' && g.phase === 'FORECAST') {
       check(p.forecast === null && Number.isInteger(a.target) && g.runners[a.target], 'Choose a runner once.')
       p.forecast = a.target
       if (g.players.every((p) => p.forecast !== null)) choosing(g, now)
       simultaneous = true
-    } else if (type === 'commit_round' && g.phase === 'ROUND_COMMIT') {
+    } else if (!g.cash && type === 'commit_round' && g.phase === 'ROUND_COMMIT') {
       commit(g, i, a, now)
       simultaneous = true
     } else if (type === 'next' && host && g.phase === 'HEAT_SETTLEMENT') deal(g)
@@ -312,11 +408,15 @@ export function transition(state, { type, i, now, ...a }) {
         name,
         avatar,
         uid,
-        score: 0,
+        score: g.cash ? bank : 0,
         correct: 0,
         wins: 0,
         ready: false,
       }))
+      if (g.cash) {
+        g.turn = null
+        g.first = null
+      }
       Object.assign(g, lobby(g.code, g.solo), {
         players,
         host: i,
@@ -353,21 +453,25 @@ export function project(g, i) {
     discard,
     winners,
   } = g
-  const players = g.players.map(({ name, avatar, ready, score, correct, wins, pick, forecast, choice }) => ({
-    name,
-    avatar,
-    score,
-    correct,
-    wins,
-    ready:
-      phase === 'HORSE_SELECTION'
-        ? !!pick
-        : phase === 'FORECAST'
-          ? forecast != null
-          : phase === 'ROUND_COMMIT'
-            ? !!choice
-            : ready,
-  }))
+  const players = g.players.map(
+    ({ name, avatar, ready, score, correct, wins, pick, forecast, choice, bet }) => ({
+      name,
+      avatar,
+      score,
+      correct,
+      wins,
+      ready:
+        phase === 'HORSE_SELECTION'
+          ? !!pick
+          : phase === 'FORECAST'
+            ? g.cash
+              ? bet !== undefined
+              : forecast != null
+            : phase === 'ROUND_COMMIT'
+              ? !!choice
+              : ready,
+    }),
+  )
   const p = g.players[i]
   // Keep the v1 contract available alongside Game Room's compact fields.
   return {
@@ -390,6 +494,7 @@ export function project(g, i) {
     discard,
     winners,
     players,
+    ...(g.cash ? { cash: true, turn: g.turn, first: g.first } : {}),
     me: i,
     roomId: code,
     deadlineUtc: deadline,
@@ -400,6 +505,7 @@ export function project(g, i) {
     revealedChoicesAfterLock: last,
     own: p
       ? {
+          ...(g.cash ? { bet: p.bet } : {}),
           seatId: i,
           horseCandidates: p.candidates,
           ownCommittedChoice: p.choice,

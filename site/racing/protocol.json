@@ -9,11 +9,15 @@
     "MATCH_END"
   ],
   "client_messages": [
+    "create_room",
+    "watch",
     "join_room",
     "resume_seat",
     "ready",
     "start_match",
     "select_horse",
+    "bet",
+    "roll",
     "commit_forecast",
     "commit_round",
     "request_snapshot"
@@ -36,10 +40,25 @@
     "seatId",
     "horseCandidates",
     "hand",
+    "bet",
     "forecast",
     "ownCommittedChoice",
     "reconnectToken"
   ],
+  "dice_mode": {
+    "create_room": { "mode": "cash" },
+    "public": ["cash", "first", "turn"],
+    "bet": {
+      "type": "bet",
+      "stake": 50,
+      "target": 2,
+      "expectedRevision": 6,
+      "idempotencyKey": "example-bet"
+    },
+    "pass": { "type": "bet", "stake": 0, "expectedRevision": 6, "idempotencyKey": "example-pass" },
+    "roll": { "type": "roll", "expectedRevision": 8, "idempotencyKey": "example-roll" },
+    "notes": "Targets are zero-based. Only the server generates die values. An optional tacticId may require a rival target. Only the owner receives own.bet before settlement."
+  },
   "round_commit_example": {
     "type": "commit_round",
     "expectedRevision": 42,

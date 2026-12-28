@@ -1,3 +1,4 @@
+import { bank, stakes, descriptions, money, rollMs, travelMs } from './book.mjs'
 import { destinations, regionAt } from './course.mjs'
 import { paperLetters } from './lettering.js'
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
@@ -100,18 +101,31 @@ function clickSound(hooves = false) {
   const b = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.085), audio.sampleRate)
   const d = b.getChannelData(0)
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-  for (const offset of hooves
-    ? [0, 0.083, 0.2, 0.35, 0.433, 0.55, 0.7, 0.783, 0.9, 1.05, 1.133, 1.25]
-    : [0]) {
+  const dice = hooves && g.cash
+  const automated = dice && g.runners[g.turn].bot
+  const rollTime = dice ? rollMs(automated) / 1000 : 0
+  const impacts = hooves ? [0, 0.083, 0.2, 0.35, 0.433, 0.55, 0.7, 0.783, 0.9, 1.05, 1.133, 1.25] : [0]
+  const beats = dice
+    ? [
+        rollTime * 0.5,
+        rollTime * 0.89,
+        rollTime,
+        ...(g.last[0].move
+          ? impacts.filter((t) => t < travelMs(automated) / 1000).map((t) => t + rollTime + 0.05)
+          : []),
+      ]
+    : impacts
+  for (const offset of beats) {
+    const clack = dice && offset <= rollTime
     const src = audio.createBufferSource(),
       filter = audio.createBiquadFilter(),
       vol = audio.createGain(),
       t = audio.currentTime + offset
     src.buffer = b
     filter.type = 'lowpass'
-    filter.frequency.value = hooves ? 480 + Math.random() * 270 : 1950
-    vol.gain.setValueAtTime(hooves ? 0.45 : 0.17, t)
-    vol.gain.exponentialRampToValueAtTime(0.001, t + 0.08)
+    filter.frequency.value = clack ? 4200 : hooves ? 480 + Math.random() * 270 : 1950
+    vol.gain.setValueAtTime(clack ? 0.18 : hooves ? 0.45 : 0.17, t)
+    vol.gain.exponentialRampToValueAtTime(0.001, t + (clack ? 0.033 : 0.08))
     src.connect(filter).connect(vol).connect(audio.destination)
     src.start(t)
   }
@@ -160,7 +174,8 @@ function entry(type, code = '') {
         : `<label>Your name<input id="nickname" required maxlength="20" autocomplete="nickname" placeholder="Display name" value="${esc(localStorage.raceName || '')}"></label>
       <div class="avatars">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-do="avatar:${i}" aria-label="Avatar ${i + 1}" aria-pressed="${avatarIndex === i}">${avatar({ preset: i })}</button>`).join('')}</div>`
     }
-    <p>${join ? 'Join as a player or watch from the stands.' : type === 'solo' ? 'Try two heats against three automated runners. Practice stays out of your match history.' : 'Share a private code with up to five friends. Choose the length in the lobby.'}</p>
+    ${join ? '' : '<label>Game mode<select id="mode"><option value="cash">Dice &amp; betting · £1,000 play money</option><option value="pace">Pace &amp; points</option></select></label>'}
+    <p>${join ? 'Join as a player or watch from the stands.' : type === 'solo' ? 'Try two heats against automated runners. Practice stays out of your match history.' : 'Share a private code with up to five friends. Choose the length in the lobby.'}</p>
     <button class="primary" type="submit">${join ? 'Join race' : type === 'solo' ? 'Start practice' : 'Create private room'}</button>
     ${join ? '<button type="button" data-do="watch">Watch as spectator</button>' : ''}
     <div role="alert" id="entryError"></div></form>`,
@@ -182,6 +197,7 @@ function enter(watch = false) {
     token: localStorage['race:' + code],
     avatar: avatarIndex,
     solo: type === 'solo',
+    mode: el('mode')?.value,
   })
 }
 sheet.onsubmit = (e) => {
@@ -266,11 +282,17 @@ function openRoom(input) {
       draft = {}
       actionKey = key
       folded = false
-      if (!['help', 'gear'].includes(panel)) sheet.close()
+      const inRace = g.cash && g.phase.startsWith('ROUND_') && before?.heat === g.heat
+      const reading = inRace && ['room', 'ledger', 'standings', 'result', 'discard'].includes(panel)
+      if (!reading && !['help', 'gear'].includes(panel)) sheet.close()
     }
     render()
-    if (sheet.open && panel === 'room') room()
-    if (sheet.open && panel === 'standings') standings()
+    if (sheet.open) {
+      const y = sheet.scrollTop
+      if (panel === 'room') room()
+      if (panel === 'standings') standings()
+      sheet.scrollTop = y
+    }
   }
   ws.onclose = (e) => {
     if (socket !== ws || !credentials) return
@@ -305,7 +327,150 @@ document.addEventListener('visibilitychange', () => {
   if (socket?.readyState === 1) socket.send(JSON.stringify({ type: 'request_snapshot' }))
   else openRoom(credentials)
 })
+function cashHelp() {
+  show(
+    'Dice & betting · House rules',
+    `<div class="rules">
+  <h3>Build your bank</h3><p>Start with ${money(bank)} in play money. The richest player after the last heat wins. Ties go to more winning bets, then more race wins, then a shared victory. No real money is involved.</p>
+  <h3>Back a horse</h3><p>Choose any runner, including an opponent or an automated horse. Select an affordable note or pass. Odds are fixed by the order of the first turn. The first two pay 4/1, the middle pair 5/1 and the last two 6/1. A £50 winner at 4/1 returns £250 including your stake. Slips stay private until settlement.</p>
+  <h3>Race clockwise</h3><p>The first lane to roll rotates each heat. On your turn, optionally play one tactic, then tap the red die. Advance the roll plus any modifiers. Each horse gains one space the first time it starts a turn in its preferred stretch. Hedges are automatic. Unused cards expire each heat. A 30-second timeout rolls without a card.</p>
+  <h3>Collect</h3><p>The first three across space 18 earn £300, £150 and £75. Automated horses can take a place. Bets on them pay as usual. Winnings, prizes and lost stakes are settled together. You can still race without money.</p>${btn('close', 'Got it', 'primary')}</div>`,
+    'help',
+  )
+}
+function balance(i) {
+  const p = g.players[i]
+  if (!p) return 'Automated'
+  return g.cash ? money(p.score) : p.score + ' pts'
+}
+const runnerName = (i) => horse[g.runners[i].id].name
+function reserved() {
+  return g.phase === 'FORECAST' || g.phase.startsWith('ROUND_') ? g.own?.bet?.stake || 0 : 0
+}
+function available() {
+  return money(g.players[g.me].score - reserved())
+}
+function ticket() {
+  if (g.results.length === g.heat && g.heat) return 'Heat settled'
+  const slip = g.own?.bet
+  return slip
+    ? `<b>${money(slip.stake)} on ${runnerName(slip.runner)}</b><small>${g.runners[slip.runner].odds}/1 · Returns ${money(slip.stake * (1 + g.runners[slip.runner].odds))} if first</small>`
+    : slip === null
+      ? 'No bet this heat'
+      : 'No bet placed yet'
+}
+function ledger() {
+  show(
+    'Bookmaker',
+    `<div class="slip">
+  ${g.own ? `<b>${available()} available</b>${reserved() ? '<small>' + money(reserved()) + ' reserved · Bank ' + balance(g.me) + '</small>' : ''}<p>${ticket()}</p>` : ''}
+  ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + '</b><strong>' + r.odds + '/1</strong>')).join('')}
+  </div><p>Prize money · £300 / £150 / £75</p>
+  ${btn('standings', 'Race order & accounts')}${btn('close', 'Back to race', 'primary')}`,
+    'ledger',
+  )
+}
+function betting() {
+  const i = draft.runner
+  const account = g.players[g.me].score
+  const runner = g.runners[i]
+  const header = `<div class="personal"><b>Win bet</b><b class="gold">${money(account)}</b>${btn('skipBet', 'Pass', 'small')}</div>`
+  if (!runner)
+    return (
+      header +
+      `<small>Private slip · Pick any winner or pass</small>
+    <div class="choices book">${g.runners.map((r, k) => btn('target:' + k, silk(r.id, k) + '<span>' + runnerName(k) + '</span><b>' + r.odds + '/1</b>')).join('')}</div>`
+    )
+  const stake = draft.stake || 0
+  return (
+    header +
+    `<div class="slip">
+    ${row(silk(runner.id, i) + '<b>' + runnerName(i) + ' · ' + runner.odds + '/1</b>' + btn('changeBet', 'Change', 'small'))}
+    <div class="notes">${stakes.map((n) => btn('stake:' + n, money(n), stake === n ? 'chosen' : '', n > account)).join('')}</div>
+    <small>${stake ? 'Returns ' + money(stake * (runner.odds + 1)) + ' including stake · Risk ' + money(stake) : 'Choose a stake in play money'}</small>
+    </div>${btn('bet', stake ? 'Place ' + money(stake) + ' bet' : 'Place bet', 'primary', !stake)}`
+  )
+}
+function moveLabel(m) {
+  return m.die
+    ? 'Rolled ' +
+        m.die +
+        (m.timeout ? ' · Auto' : '') +
+        ' · Moved ' +
+        m.move +
+        (m.notes.length ? ' · ' + m.notes.join(' · ') : '')
+    : cap(m.pace)
+}
+function rollDice() {
+  if (!canPlay()) return toast('Wait for your turn to roll.')
+  const rival = tactic()?.type === 'rival'
+  if (rival && draft.runner == null) return toast('Choose a rival first.')
+  send('roll', { tacticId: tactic()?.id, target: rival ? draft.runner : null })
+}
+function diceControls() {
+  const i = g.turn,
+    r = g.runners[i],
+    t = tactic(),
+    rival = t?.type === 'rival'
+  const me = g.me === i
+  const tickets = btn('ledger', g.own ? available() + ' left' : 'Odds', 'small')
+  const header = `<div class="personal">${silk(r.id, i)}<b>${me ? 'Your turn' : runnerName(i)}</b>${tickets}</div>`
+  const m = g.last[0]
+  const slip = g.own?.bet
+  const recap = slip
+    ? money(slip.stake) +
+      ' on #' +
+      (slip.runner + 1) +
+      ' · ' +
+      money(slip.stake * (g.runners[slip.runner].odds + 1)) +
+      ' if first'
+    : g.own
+      ? 'No bet · ' + available() + ' available'
+      : 'Odds & prizes'
+  const stub = btn('ledger', recap, 'recap')
+  if (g.phase === 'ROUND_RESOLVE')
+    return `<div class="rolled">${silk(r.id, i)} <b>${runnerName(i)}</b> <b class="pip">${'⚀⚁⚂⚃⚄⚅'[m.die - 1]}</b></div><small>${moveLabel(m)}</small>${stub}`
+  if (!me)
+    return (
+      header +
+      '<small>' +
+      esc(g.players[i]?.name || 'Automated runner') +
+      ' to roll · ' +
+      finishText(i) +
+      '</small>' +
+      stub
+    )
+  const risk = [r.slow ? '−' + r.slow + ' next roll' : '', r.traffic ? '−' + 2 * r.traffic + ' on 4+' : '']
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    header +
+    `<small>${runnerName(i)} · ${finishText(i)}${risk ? ' · ' + risk : ''}</small>
+    <div class="hand">${g.own.hand.map((id, j) => btn('card:' + j, '<b>' + cards[id].symbol + '</b> ' + cards[id].name, draft.card === j ? 'chosen' : '')).join('')}</div>
+    ${rival ? '<small>Choose a rival</small>' + targets() : ''}
+    ${t && warning(t) ? '<small class="warn">' + warning(t) + '</small>' : ''}
+    ${btn('roll', '<span class="pip">⚄</span> Roll die' + (t ? ' · ' + t.name : ''), 'primary', rival && draft.runner == null)}${stub}`
+  )
+}
+function accounts(result) {
+  return (
+    '<p>' +
+    horse[result.order[0]].name +
+    ' won · Play money</p>' +
+    result.rows
+      .map(
+        (r, i) =>
+          `<div class="slip">${row('<b>' + esc(g.players[i].name) + ' · #' + r.rank + '</b><strong>' + money(r.total) + '</strong>')}
+   <small>${horse[r.pick].name} · Prize ${money(r.prize)}</small>
+   <small>${r.tip ? money(r.stake) + ' on ' + horse[r.tip].name + ' at ' + r.odds + '/1 · ' + (r.returned ? 'Returned ' + money(r.returned) : 'Lost') : 'No bet'}</small>
+   <small>${money(r.opening)} − ${money(r.stake)} + ${money(r.returned)} + ${money(r.prize)} = ${money(r.total)}</small></div>`,
+      )
+      .join('')
+  )
+}
+
 function help() {
+  if (!g || g.cash) return cashHelp()
   show(
     'How to play',
     `<div class="rules">
@@ -390,11 +555,11 @@ function lobby() {
   const host = g.host === g.me,
     me = g.players[g.me]
   const ready = (g.players.length > 1 && g.players.every((p, i) => i === g.host || p.ready)) || g.solo
-  return `<div class="lobby"><small>Private room</small>
+  return `<div class="lobby"><small>Private room · ${g.cash ? 'Dice & betting' : 'Pace & points'}</small>
     <div class="code">${g.code} ${tool('copy', 'Share invitation', 'invite')}</div>
     ${g.players.map((p, i) => row(avatar(p.avatar) + `<strong>${esc(p.name)}${i === g.me ? ' · You' : ''}</strong><small>${!presence[i] ? 'Away' : i === g.host ? 'Host' : p.ready ? 'Ready' : 'Waiting'}</small>`)).join('')}
-    ${g.players.length < 4 ? '<p>Automated horses fill the field to four runners.</p>' : ''}
-    <div class="flex">${[2, 4].map((n) => btn('heats:' + n, n + ' heats', g.heats === n ? 'chosen' : '', !host)).join('')}</div>
+    ${g.cash ? '<p>Six runners · £1,000 each in play money</p>' : g.players.length < 4 ? '<p>Automated horses fill the field to four runners.</p>' : ''}
+    <div class="flex">${(g.cash ? [2, 4, 6] : [2, 4]).map((n) => btn('heats:' + n, n + ' heats', g.heats === n ? 'chosen' : '', !host)).join('')}</div>
     ${host ? btn('start', 'Start match', 'primary', !ready) : me ? btn('ready', me.ready ? 'Cancel ready' : 'Ready', 'primary') : 'Watching as spectator'}
     ${host && !ready ? '<small>' + (g.players.length < 2 ? 'Invite at least one other player.' : 'Waiting for everyone to be ready.') + '</small>' : ''}
     ${!g.solo ? btn('invite', 'Share invitation', 'link') : ''}
@@ -417,20 +582,21 @@ function standings() {
   const list = order()
     .map((i) => {
       const r = g.runners[i],
-        m = g.last.find((m) => m.i === i),
+        m = r.lastRoll ?? g.last.find((m) => m.i === i),
         p = g.players[i]
       return btn(
         'runner:' + i,
         silk(r.id, i) +
-          `<span>${horse[r.id].name} · ${esc(p?.name || 'Auto')}<small>${finishText(i)} · ${r.stamina} stamina · ${p ? p.score + ' pts' : 'Automated'}</small>
-      ${m ? `<small>${cap(m.pace)}${m.timeout ? ' (timeout)' : ''} ${m.tacticId ? ' · ' + cards[m.tacticId].name : ''}${m.target != null ? ' → #' + (m.target + 1) : ''} · +${m.move} ${m.notes.join(' · ')}</small>` : ''}</span>`,
+          `<span>${horse[r.id].name} · ${esc(p?.name || 'Auto')}<small>${finishText(i)} · ${g.cash ? r.odds + '/1' : r.stamina + ' stamina'} · ${balance(i)}</small>
+      ${m?.die ? '<small>' + moveLabel(m) + '</small>' : m ? `<small>${cap(m.pace)}${m.timeout ? ' (timeout)' : ''} ${m.tacticId ? ' · ' + cards[m.tacticId].name : ''}${m.target != null ? ' → #' + (m.target + 1) : ''} · +${m.move} ${m.notes.join(' · ')}</small>` : ''}</span>`,
         'field',
       )
     })
     .join('')
   show(
     'Race order',
-    list +
+    (g.cash && g.runners.length ? btn('ledger', 'Bookmaker & slip') : '') +
+      list +
       g.results.map((r, i) => btn('result:' + i, 'Heat ' + (i + 1) + ' results')).join('') +
       btn('close', 'Back to race', 'primary'),
     'standings',
@@ -442,8 +608,8 @@ function inspectRunner(i) {
   show(
     horse[r.id].name,
     `<p>${silk(r.id, i)} ${esc(g.players[i]?.name || 'Automated runner')} · ${finishText(i)}</p>
-    <p>Lane ${i + 1} · ${r.stamina} of 5 stamina · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
-    ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? 'Choose for forecast' : 'Target runner', 'primary') : ''}
+    <p>Lane ${i + 1} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
+    ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? (g.cash ? 'Back this horse' : 'Choose for forecast') : 'Target runner', 'primary') : ''}
     ${!settings.flat ? btn('focus:' + i, 'View close up') : ''}${btn('standings', 'All runners')}`,
     'runner',
   )
@@ -451,6 +617,7 @@ function inspectRunner(i) {
 function warning(t) {
   const r = g.runners[g.me]
   if (!r) return ''
+  if (g.cash) return t.effect === 'late_advance' && r.pos < 12 ? 'No bonus before sector 12.' : ''
   if (['hold_bonus', 'hold_advance'].includes(t.effect) && draft.pace !== 'hold')
     return 'Requires Hold for the bonus.'
   if (t.effect === 'late_advance' && r.pos < 12) return 'No bonus before sector 12.'
@@ -467,7 +634,7 @@ function inspectCard(i, discard) {
     noRival = t.type === 'rival' && !rivals().length
   show(
     discard ? 'Played tactic' : 'Your tactics',
-    `<div class="paper ${t.type}"><small>${t.type}</small><div class="symbol">${t.symbol}</div><h2>${t.name}</h2><p>${t.description}</p></div>
+    `<div class="paper ${t.type}"><small>${t.type}</small><div class="symbol">${t.symbol}</div><h2>${t.name}</h2><p>${g.cash ? descriptions[t.id] : t.description}</p></div>
     ${!discard && hand.length > 1 ? row(btn('prev', '‹', 'arrow') + (cardIndex + 1) + ' / ' + hand.length + btn('nextCard', '›', 'arrow')) : ''}
     ${play ? `<p>${noRival ? 'All rivals have finished.' : warning(t)}</p>${btn('use', draft.card === cardIndex ? 'Put back' : t.type === 'rival' ? 'Select a rival' : 'Choose card', 'primary', noRival)}` : ''}`,
     discard ? 'discard' : 'hand',
@@ -484,7 +651,14 @@ sheet.addEventListener(
   { passive: true },
 )
 function canPlay() {
-  return g.me >= 0 && g.phase === 'ROUND_COMMIT' && !g.own.choice && !g.finish.includes(g.me) && !g.paused
+  return (
+    (!g.cash || g.turn === g.me) &&
+    g.me >= 0 &&
+    g.phase === 'ROUND_COMMIT' &&
+    !g.own.choice &&
+    !g.finish.includes(g.me) &&
+    !g.paused
+  )
 }
 function rivals() {
   return g.runners.flatMap((_, i) => (i !== g.me && !g.finish.includes(i) ? [i] : []))
@@ -495,11 +669,12 @@ function tactic() {
 function legal() {
   if (!g?.own || g.paused) return []
   if (g.phase === 'HORSE_SELECTION' && !g.own.pick) return [0, 1]
-  if (g.phase === 'FORECAST' && g.own.forecast == null) return g.runners.map((_, i) => i)
+  if (g.phase === 'FORECAST' && (g.cash ? g.own.bet === undefined : g.own.forecast == null))
+    return g.runners.map((_, i) => i)
   return canPlay() && tactic()?.type === 'rival' ? rivals() : []
 }
 function previews() {
-  if (!canPlay()) return []
+  if (g.cash || !canPlay()) return []
   const runner = g.runners[g.me]
   return destinations(board, config, horse[runner.id], runner, tactic()?.effect)
 }
@@ -536,7 +711,7 @@ function inspectSpace(sector) {
       (runners || '<p>No runners here.</p>') +
       (moves.length
         ? choices + '<small>Projected before rival tactics. Confirm with Lock in.</small>'
-        : canPlay()
+        : !g.cash && canPlay()
           ? '<p>No available pace reaches this space. Tap a ring on the track to preview a move.</p>'
           : '') +
       btn('close', 'Back to race'),
@@ -560,8 +735,8 @@ function visit(place) {
               ' bonus ' +
               (r.used ? 'used' : 'available') +
               ' · ' +
-              r.stamina +
-              ' stamina</small></span>',
+              (g.cash ? r.odds + '/1' : r.stamina) +
+              (g.cash ? ' odds</small></span>' : ' stamina</small></span>'),
             'field',
           ),
         )
@@ -569,8 +744,12 @@ function visit(place) {
     ],
     stewards: [
       'Stewards’ pavilion',
-      '<p>First place earns 8 points, second earns 5, third earns 3 and all other places earn 1. A correct forecast earns 5.</p><p>When horses cross together, distance past the line decides. Stamina breaks a tie, followed by the draw.</p>' +
-        btn('help', 'Race rules'),
+      g.cash
+        ? '<p>First across wins £300, second £150 and third £75 in play money.</p>' +
+          btn('ledger', 'Bookmaker') +
+          btn('help', 'Race rules')
+        : '<p>First place earns 8 points, second earns 5, third earns 3 and all other places earn 1. A correct forecast earns 5.</p><p>When horses cross together, distance past the line decides. Stamina breaks a tie, followed by the draw.</p>' +
+          btn('help', 'Race rules'),
     ],
   }[place]
   show(title, content + btn('visit:' + place, 'View close up'), 'building')
@@ -579,6 +758,17 @@ function choose(hit, long = false) {
   if (!g || g.paused) return
   tap()
   if (hit.sector != null) return inspectSpace(hit.sector)
+  if (hit.ledger) return ledger()
+  if (hit.die) return long || g.phase === 'FORECAST' ? cashHelp() : rollDice()
+  if (hit.money) {
+    if (g.phase === 'FORECAST' && g.own && g.own.bet === undefined && draft.runner != null) {
+      if (hit.money > g.players[g.me].score) return toast('Not enough play money.')
+      draft.stake = hit.money
+      render()
+      return
+    }
+    return ledger()
+  }
   if (hit.results) return standings()
   if (hit.place) return long ? table.view(hit.place) : visit(hit.place)
   if (hit.pile)
@@ -656,6 +846,7 @@ function controls() {
 }
 function summary(index) {
   const result = g.results[index]
+  if (g.cash) return accounts(result)
   return (
     `<p>${horse[result.order[0]].name} won in a field of ${result.order.length}.</p>` +
     result.rows
@@ -675,8 +866,8 @@ function results() {
     .slice()
     .sort((a, b) => b.score - a.score || b.correct - a.correct || b.wins - a.wins)
   return `<h2>${end ? g.winners.map((i) => esc(g.players[i].name)).join(' & ') + (g.winners.length === 1 ? ' wins!' : ' share victory!') : 'Heat ' + g.heat + ' results'}</h2>
-    ${players.map((p) => row(avatar(p.avatar) + `<b>${esc(p.name)}</b><small>${p.correct} tips · ${p.wins} wins</small><strong>${p.score} pts</strong>`)).join('')}
-    ${btn('result:' + (g.heat - 1), 'Heat breakdown')}
+    ${players.map((p) => row(avatar(p.avatar) + `<b>${esc(p.name)}</b><small>${p.correct} ${g.cash ? 'bets won' : 'tips'} · ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}</small><strong>${g.cash ? money(p.score) : p.score + ' pts'}</strong>`)).join('')}
+    ${g.cash ? accounts(g.results[g.heat - 1]) : btn('result:' + (g.heat - 1), 'Heat breakdown')}
     ${host ? btn(end ? 'rematch' : 'next', end ? 'Rematch' : 'Next heat', 'primary') : '<small>Waiting for the host</small>'}
     ${end ? btn('leave', 'Back to title', 'link') : ''}`
 }
@@ -686,6 +877,20 @@ function dockContent() {
     return `<h2>Race paused</h2>${g.host === g.me ? btn('pause', 'Resume race', 'primary') : 'Waiting for the host'}`
   if (g.phase === 'LOBBY') return lobby()
   if (['HEAT_SETTLEMENT', 'MATCH_END'].includes(g.phase)) return results()
+  if (g.cash && ['ROUND_COMMIT', 'ROUND_RESOLVE'].includes(g.phase)) return diceControls()
+  if (g.cash && g.phase === 'FORECAST') {
+    if (g.own?.bet === undefined && g.own) return betting()
+    return (
+      '<h2>Betting open</h2>' +
+      (g.own ? ticket() : '') +
+      '<small>' +
+      n +
+      ' of ' +
+      g.players.length +
+      ' slips sealed</small>' +
+      btn('ledger', 'Bookmaker')
+    )
+  }
   if (g.phase === 'ROUND_RESOLVE')
     return `<h2>They’re off!</h2><small>${g.last.map((m) => '#' + (m.i + 1) + ' ' + cap(m.pace) + ' +' + m.move).join(' · ')}</small>`
   if (g.me < 0) return `<h2>Watching the race</h2>${n} of ${g.players.length} ready`
@@ -705,7 +910,7 @@ function flatTrack() {
     .map((r, i) =>
       btn(
         'target:' + i,
-        `${silk(r.id, i)}<span>${horse[r.id].name} · ${r.stamina} ⚡<progress max="18" value="${r.pos}"></progress></span><b>${r.pos}/18</b>`,
+        `${silk(r.id, i)}<span>${horse[r.id].name} · ${g.cash ? (r.odds ? r.odds + '/1' : '') : r.stamina + ' ⚡'}<progress max="18" value="${r.pos}"></progress></span><b>${r.pos}/18</b>`,
         'lane ' + (draft.runner === i ? 'chosen' : ''),
       ),
     )
@@ -725,13 +930,19 @@ function raceCard() {
           '</span><small>' +
           finishText(i) +
           '</small><b>' +
-          (p ? p.score : '—') +
+          (p ? (g.cash ? money(p.score) : p.score) : '—') +
           '</b>',
         'classRow',
       )
     })
     .join('')
-  return '<div class="classList"><small>Race order <span>Pts</span></small>' + rows + '</div>'
+  return (
+    '<div class="classList"><small>Race order <span>' +
+    (g.cash ? 'Bank' : 'Pts') +
+    '</span></small>' +
+    rows +
+    '</div>'
+  )
 }
 function render() {
   const lobbyMode = g.phase === 'LOBBY'
@@ -739,7 +950,7 @@ function render() {
     (lobbyMode ? 'waiting' : 'playing') + (folded ? ' folded' : '') + (settings.flat ? ' simple' : '')
   const active = document.activeElement?.dataset.do
   el('bar').innerHTML = `${tool('menu', 'Room controls', 'room')}
-    <b class="phase">${lobbyMode ? 'Race lobby' : 'Heat ' + g.heat + '/' + g.heats + (g.round ? ' · R' + g.round : '')}</b>
+    <b class="phase">${lobbyMode ? 'Race lobby' : 'Heat ' + g.heat + '/' + g.heats + (g.round ? (g.cash ? ' · T' : ' · R') + g.round : '')}</b>
     <b id="time"></b>
     ${
       g.runners.length
@@ -768,13 +979,14 @@ function render() {
           .map(([k, l]) => tool(k, l, 'view:' + k))
           .join('') + tool('camera', 'Toggle camera controls')
   const heading =
-    g.phase === 'ROUND_COMMIT' && g.last.length
+    !g.cash && g.phase === 'ROUND_COMMIT' && g.last.length
       ? btn(
           'standings',
           'Last round · ' + g.last.map((m) => '#' + (m.i + 1) + ' +' + m.move).join('  '),
           'recap',
         )
       : ''
+  dock.classList.toggle('rolling', !!g.cash && g.phase.startsWith('ROUND_') && !g.paused && !folded)
   dock.innerHTML =
     (lobbyMode ? '' : tool(folded ? 'open' : 'fold', folded ? 'Show controls' : 'Hide controls', 'fold')) +
     (folded ? '' : raceCard() + heading + dockContent())
@@ -784,11 +996,12 @@ function render() {
   canvas.hidden = settings.flat
   if (settings.flat) flatTrack()
   table?.update(g, {
-    runner: draft.runner ?? (g.runners.length && g.me >= 0 ? g.me : null),
+    runner: draft.runner ?? (g.cash && g.turn != null ? g.turn : g.runners.length && g.me >= 0 ? g.me : null),
     card: draft.card,
     legal: legal(),
     moves: previews(),
     pace: draft.pace,
+    stake: draft.stake || reserved(),
   })
   tick()
 }
@@ -796,7 +1009,11 @@ function tick() {
   const time = el('time')
   if (!time) return
   const left = Math.max(0, Math.ceil((g.deadline - skew - Date.now()) / 1000))
-  time.textContent = g.paused ? 'Paused' : g.phase === 'ROUND_COMMIT' ? left + 's' : ''
+  time.textContent = g.paused
+    ? 'Paused'
+    : g.phase === 'ROUND_COMMIT' && !(g.cash && g.runners[g.turn].bot)
+      ? left + 's'
+      : ''
   time.classList.toggle('warn', left <= 7)
   const claim = sheet.querySelector('[data-do=claim]')
   if (claim && claimAt) claim.disabled = claimAt > Date.now() + skew
@@ -889,6 +1106,20 @@ document.addEventListener('click', (e) => {
       return choose({ i })
     case 'pick':
       return send('select_horse', { id: g.own.candidates[draft.runner] })
+    case 'ledger':
+      return ledger()
+    case 'changeBet':
+      draft.runner = null
+      break
+    case 'stake':
+      draft.stake = i
+      break
+    case 'bet':
+      return send('bet', { stake: draft.stake, target: draft.runner })
+    case 'skipBet':
+      return send('bet', { stake: 0 })
+    case 'roll':
+      return rollDice()
     case 'forecast':
       return send('commit_forecast', { target: draft.runner })
     case 'fold':

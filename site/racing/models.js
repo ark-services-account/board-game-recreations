@@ -225,7 +225,7 @@ const inks = ['#f9c467', '#99dbb6', '#b2d8ff']
 const width = 20,
   depth = 12.7
 
-function printFace(board, portrait = false) {
+function printFace(board, portrait = false, cash = false) {
   const { sectors, track, regions } = board
   const half = track.width / 2
   return ink(2048, 1300, (c, w, h) => {
@@ -381,8 +381,10 @@ function printFace(board, portrait = false) {
     c.strokeStyle = '#e7bd78'
     c.lineWidth = 0.021
     c.strokeRect(-2.22, -0.56, 4.44, 1.05)
-    paperLetters(c, 0, -0.21, 4.07)
-    text('Horse Racing Game', 0, 0.262, 'bold 41px Georgia', '#ffdc8e')
+    if (!cash) {
+      paperLetters(c, 0, -0.21, 4.07)
+      text('Horse Racing Game', 0, 0.262, 'bold 41px Georgia', '#ffdc8e')
+    }
     for (const sign of [-1, 1]) {
       line([2.29 * sign, -0.2], [(portrait ? 2.48 : 3.25) * sign, -0.2], gold, 0.022)
       line([2.4 * sign, -0.14], [(portrait ? 2.46 : 3.1) * sign, -0.14], gold, 0.012)
@@ -392,11 +394,12 @@ function printFace(board, portrait = false) {
       stroke('#dac38c', 0.018)
       text(sign === 1 ? 'DISCARD' : 'TACTICS', x, 1.9, 'bold 17px Georgia', '#f1d295')
     }
-    for (let i = 0; i < 5; i++) {
-      c.beginPath()
-      c.arc(-0.75 + i * 0.375, 1.956, 0.168, 0, tau)
-      stroke('#c4a969', 0.018)
-    }
+    if (!cash)
+      for (let i = 0; i < 5; i++) {
+        c.beginPath()
+        c.arc(-0.75 + i * 0.375, 1.956, 0.168, 0, tau)
+        stroke('#c4a969', 0.018)
+      }
     regions.forEach(({ name, start, end }, j) => {
       const x = (j - 1) * 1.92
       text(name.toUpperCase(), x, portrait ? 2.425 : 2.28, 'bold 18px Georgia', inks[j])
@@ -529,12 +532,14 @@ export function course(parent, board) {
     0,
   )
   face.receiveShadow = true
-  let vertical = false
-  function alignPrint(portrait) {
-    if (portrait === vertical) return
+  let vertical = false,
+    book = false
+  function alignPrint(portrait, cash = false) {
+    if (portrait === vertical && book === cash) return
+    book = cash
     vertical = portrait
     face.material.map.dispose()
-    face.material.map = printFace(board, portrait)
+    face.material.map = printFace(board, portrait, cash)
   }
   const stables = clubhouse(scene, -1),
     stewards = clubhouse(scene, 1)
