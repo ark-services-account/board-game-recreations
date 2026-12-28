@@ -45,3 +45,7 @@ Version new dice rooms separately. Use six shuffled purse cards, a private grade
 ## Lane movement
 
 Use the original 18-space course with a new version flag on meeting creation. Resolve the die and modifiers once. Enumerate legal routes, offer distinct endpoints to the active seat and validate the choice on the server. Spend one step per forward or lateral move, allow a single inward step on a natural six and prevent reversals, collisions and jumps through runners. Show the path, blocking opportunities and a lane picker. Preserve the pending roll across snapshots and animate each segment in order. Test forced moves, boxed runners, deadlines, replay and old rooms.
+
+## Full course
+
+Use the supplied overhead and eight detail views to measure the grid, the six obstacles including water, the three marked acceleration areas, the odds matrix, the book, places, six silk panels, red deck and eight illustrated denominations. Keep source photos and baked art outside source control. Build a shared graph with one to six cells on each quarter turn. Use it for occupancy across laps, route legality, forced turns, path previews, jumps, finishing, progress and replay. The opening and final straight share physical cells. Preserve earlier saves. Test every lane, transitions between unequal arcs, bonuses, blocking, odds, reconnect, phone controls and multiplayer results. The card faces and race prize cards are missing, so retain existing effects and purses.

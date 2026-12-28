@@ -162,8 +162,8 @@ test(
       replay(ticket.code),
       JSON.parse(db.prepare('SELECT state FROM races WHERE code=?').get(ticket.code).state),
     )
-    // Seed 16 draws lane one and an opening bonus so even a 1 allows a choice.
-    process.env.RACING_PRACTICE_SEED = '16'
+    // Seed 69 draws lane one and a +1 card so even a 1 allows a choice.
+    process.env.RACING_PRACTICE_SEED = '69'
     const solo = await connect()
     solo.send({ type: 'create_room', name: 'Rider', mode: 'meeting', solo: true })
     const invite = await solo.wait((m) => m.token)
@@ -172,7 +172,7 @@ test(
     const field = await solo.state((s) => s.phase === 'FORECAST')
     solo.send(cmd('bet', field, { stake: 0 }))
     const readyToRoll = await solo.state((s) => s.phase === 'ROUND_COMMIT')
-    solo.send(cmd('roll', readyToRoll, { die: 99 }))
+    solo.send(cmd('roll', readyToRoll, { die: 99, tacticId: 'tactic_03' }))
     const preview = await solo.state((s) => s.phase === 'ROUND_ROUTE')
     assert.equal(preview.runners[0].pos, 0)
     assert.equal(preview.runners[0].lane, 1)

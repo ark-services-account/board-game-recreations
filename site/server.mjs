@@ -71,11 +71,14 @@ for(const [family,face] of [['dm-serif-display','400-italic'],['barlow-condensed
   assets.set(raceAssets+name,readFileSync(new URL('./node_modules/@fontsource/'+family+'/files/'+name,import.meta.url)))
   assets.set(raceAssets+family+'-license.txt',readFileSync(new URL('./node_modules/@fontsource/'+family+'/LICENSE',import.meta.url)))
 }
-for(const file of ['index.html','play.js','table.js','models.js','lettering.js','course.mjs','book.mjs','betting.js','style.css','cover.jpg','horses.json','board.json','tactics.json','config.json']){
+for(const file of ['index.html','play.js','table.js','models.js','lettering.js','course.mjs','circuit.mjs','printed.js','book.mjs','betting.js','style.css','cover.jpg','horses.json','board.json','tactics.json','config.json']){
   const bytes=readFileSync(new URL('./racing/'+file,import.meta.url))
   if(file==='index.html') assets.set('/racing/index.html',Buffer.from(bytes.toString().replaceAll('/racing/assets/',raceAssets)))
   else assets.set(raceAssets+file,bytes)
 }
+const racingPrint = process.env.RACING_PRINT || '/data/racing-print.jpg'
+if(existsSync(racingPrint))assets.set(raceAssets+'printed.jpg',readFileSync(racingPrint))
+assets.set(raceAssets+'print.js', Buffer.from('export default '+assets.has(raceAssets+'printed.jpg')))
 assets.set('/index.html',Buffer.from(assets.get('/index.html').toString().replaceAll('/racing/assets/',raceAssets)))
 // The CDN gives scripts and images a four-hour browser TTL. Keep relative
 // module imports in the same release directory as the entry point.

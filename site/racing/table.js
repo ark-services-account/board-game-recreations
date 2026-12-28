@@ -1,7 +1,8 @@
+import { colours, completed } from './circuit.mjs'
+import { printTable, printedPoint, printedField, trackSample } from './printed.js'
 import { rollMs, travelMs } from './book.mjs'
 import { bettingKit } from './betting.js'
 import * as T from 'three'
-import { paperLetters } from './lettering.js'
 import { point, laneOffset, jumpHeight, traceRoute } from './course.mjs'
 import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
@@ -19,26 +20,36 @@ function dispose(group) {
 }
 function paper(card) {
   return ink(256, 356, (c, w, h) => {
-    c.fillStyle = card ? '#fff0ca' : '#842c1e'
+    if (!card) {
+      c.fillStyle = '#151316'
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = '#a12024'
+      c.beginPath()
+      c.roundRect(12, 12, w - 24, h - 24, 10)
+      c.fill()
+      c.textAlign = 'center'
+      c.fillStyle = '#fff8ee'
+      ;['A', 'Really', 'Nasty', 'Card'].forEach((word, i) => {
+        c.font = 'italic bold ' + (i ? 56 : 35) + 'px Georgia'
+        c.fillText(word, 128, 86 + i * 57)
+      })
+      return
+    }
+    c.fillStyle = '#fff0ca'
     c.fillRect(0, 0, w, h)
     c.strokeStyle = '#d9a45c'
     c.lineWidth = 6
     c.strokeRect(12, 12, w - 24, h - 24)
     c.lineWidth = 2
     c.strokeRect(22, 22, w - 44, h - 44)
-    c.fillStyle = card ? '#143932' : '#edc582'
+    c.fillStyle = '#143932'
     c.textAlign = 'center'
     c.font = 'bold 18px Arial'
     c.fillText(card?.type.toUpperCase() || 'TACTICS', 128, 64)
     c.font = 'bold 86px Georgia'
     c.fillText(card?.symbol || '♞', 128, 180)
     c.font = 'bold 28px Georgia'
-    if (card) card.name.split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
-    else {
-      paperLetters(c, 128, 223, 196)
-      c.fillText('Horse Racing', 128, 272)
-      c.fillText('Game', 128, 304)
-    }
+    card.name.split(' ').forEach((s, i) => c.fillText(s, 128, 233 + i * 34))
   })
 }
 export function makeTable(canvas, board, horses, cards, choose, settings) {
@@ -63,10 +74,13 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   const rim = new T.DirectionalLight('#ffe2a4', 1.25)
   rim.position.set(1, 4, -7)
   scene.add(sun, rim, new T.HemisphereLight('#fffdf1', '#dfad85', 1.45))
-  const { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles } = course(
-    scene,
+  const oldTable = group(scene)
+  const printed = printTable(scene, () => (dirty = true))
+  const { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles, wood } = course(
+    oldTable,
     board,
   )
+  scene.attach(wood)
   const [finishX, finishZ] = point(board, board.sectors)
   const targets = [],
     pieces = [],
@@ -148,7 +162,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   new ResizeObserver(resize).observe(canvas)
   resize()
   const pawn = (h, i) => {
-    const m = miniature(scene, h, horses.indexOf(h), i + 1)
+    const m = miniature(
+      scene,
+      state?.circuit ? { ...h, color: colours[state.phase === 'HORSE_SELECTION' ? state.me : i] } : h,
+      horses.indexOf(h),
+      i + 1,
+    )
     m.root.userData.hit = { i }
     targets.push(m.root)
     const ring = mesh(
@@ -265,6 +284,21 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     if (!display) return
     for (let i = display.placed; i < Math.min(g.finish.length, 3); i++) {
       const seat = g.finish[i]
+      if (g.circuit) {
+        const m = miniature(
+          deck,
+          { ...horses.find((h) => h.id === g.runners[seat].id), color: colours[seat] },
+          seat,
+          seat + 1,
+        )
+        m.root.scale.setScalar(0.47)
+        m.root.rotation.y = -Math.PI / 2
+        m.root.position.set(-1.59 + i * 0.9, 0.02, i === 1 ? 1.03 : 1.26)
+        m.root.userData.hit = { results: true }
+        targets.push(m.root)
+        display.placed++
+        continue
+      }
       const coin = group(display.placings, 0.32, 0.082, -0.38 + i * 0.56)
       const color = horses.find((h) => h.id === g.runners[seat].id).color
       mesh(coin, new T.CylinderGeometry(0.235, 0.235, 0.074, 24), new T.MeshStandardMaterial({ color }))
@@ -298,20 +332,22 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     if (deck) dispose(deck)
     deck = group(scene)
     kit = null
+    stock = null
     display = null
     hand = []
     counter.length = spent.length = 0
     if (!g || g.phase === 'LOBBY') return intro()
     const draft = g.phase === 'HORSE_SELECTION'
-    if (!draft) targets.push(stand, stables, stewards, gantry, ...numbers, ...stops.map((s) => s.target))
-    if (!draft) display = infield(g)
+    if (!draft && !g.circuit)
+      targets.push(stand, stables, stewards, gantry, ...numbers, ...stops.map((s) => s.target))
+    if (!draft) display = g.circuit ? printedField(deck, g, targets) : infield(g)
     const field = draft ? (g.own?.candidates || []).map((id) => ({ id })) : g.runners
     field.forEach(({ id }, i) => {
       const m = pawn(
         horses.find((h) => h.id === id),
         i,
       )
-      m.root.scale.setScalar(draft ? 1.4 : 0.615)
+      m.root.scale.setScalar(draft ? 1.4 : g.circuit ? 0.49 : 0.615)
       if (draft) {
         m.root.position.set(i ? 1.5 : -1.5, 0, 1.42)
         m.root.rotation.y = i ? Math.PI - 0.24 : 0.24
@@ -320,12 +356,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         const badge = ink(96, 96, (c) => {
           c.beginPath()
           c.arc(48, 48, 44, 0, tau)
-          c.fillStyle = horses.find((h) => h.id === id).color
+          c.fillStyle = g.circuit ? colours[i] : horses.find((h) => h.id === id).color
           c.fill()
           c.lineWidth = 7
           c.strokeStyle = i === g.me ? '#ffdd77' : '#fff6dc'
           c.stroke()
-          c.fillStyle = '#102e27'
+          c.fillStyle = g.circuit && [0, 2, 4].includes(i) ? '#ffffff' : '#102e27'
           c.font = 'bold 70px Arial'
           c.textAlign = 'center'
           c.fillText(i + 1, 48, 73)
@@ -337,8 +373,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         targets.push(m.badge)
       }
     })
+    if (draft && g.circuit) return
     tray = group(deck)
-    if (g.cash && !draft) kit = bettingKit(tray, g, targets)
+    if (g.cash && !draft) kit = bettingKit(tray, g, targets, printed)
     stock = group(tray, -3.12, 0.03, 1.07)
     for (let i = 0; i < 24 - g.players.length * 3; i++) {
       const o = makeCard(stock, null, 0, 0, i * 0.027)
@@ -379,7 +416,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   function focus(i) {
     const m = pieces[i]
     if (!m) return
-    const pos = m.to ? point(board, m.to.pos, m.to.d) : [m.root.position.x, m.root.position.z]
+    const pos =
+      m.to && state.circuit
+        ? printedPoint(state.runners[i])
+        : m.to
+          ? point(board, m.to.pos, m.to.d)
+          : [m.root.position.x, m.root.position.z]
     Object.assign(goal, {
       x: pos[0],
       z: pos[1],
@@ -394,7 +436,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   const trail = new T.InstancedMesh(
     new T.CircleGeometry(0.059, 10),
     new T.MeshBasicMaterial({ color: '#ffe27a' }),
-    160,
+    180,
   )
   trail.frustumCulled = false
   trail.count = 0
@@ -408,9 +450,10 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     for (let k = 1; k < path.length; k++) {
       const steps = path[k - 1].lane === path[k].lane ? 10 : 3
       for (let j = 1; j <= steps; j++) {
-        const v = traceRoute(board, path, (k - 1 + j / steps) / (path.length - 1))
-        const [x, z] = point(board, v.pos, v.d)
-        trail.setMatrixAt(trail.count++, matrix.setPosition(x, 0.081, z))
+        const time = (k - 1 + j / steps) / (path.length - 1)
+        const v = state.circuit ? null : traceRoute(board, path, time)
+        const [x, z, , lift = 0] = state.circuit ? trackSample(path, time) : point(board, v.pos, v.d)
+        trail.setMatrixAt(trail.count++, matrix.setPosition(x, 0.081 + lift, z))
       }
     }
     trail.instanceMatrix.needsUpdate = true
@@ -425,9 +468,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         markers.push(hit)
       }
       const hit = markers[i]
-      const [x, z] = point(board, pos, laneOffset(board, lane - 1))
+      const [x, z, , rise = 0] = state.circuit
+        ? trackSample([{ pos, lane }], 0)
+        : point(board, pos, laneOffset(board, lane - 1))
       hit.visible = true
-      hit.position.set(x, 0.095, z)
+      hit.position.set(x, 0.095 + rise, z)
       hit.children[1].material.color.set(i === selected ? '#ffcb48' : blocks >= 0 ? '#ff9173' : '#ecfffb')
       hit.children[2].visible = i === selected
     })
@@ -436,6 +481,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const old = state
     if (g?.cash && g.results.length > (old?.results.length ?? Infinity)) paid = performance.now()
     state = g
+    const full = !!(g?.circuit && g.phase !== 'LOBBY')
+    oldTable.visible = !full
+    printed.show(full)
     selected = sel
     markRoutes(sel?.routes, sel?.route)
     stops.forEach(({ ring }, i) => {
@@ -453,7 +501,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const draft = g?.phase === 'HORSE_SELECTION'
     const id =
       g && g.phase !== 'LOBBY'
-        ? [g.match, g.heat, draft, g.discard.length, g.own?.hand.join()].join('/')
+        ? [g.code, g.match, g.heat, draft, g.discard.length, g.own?.hand.join()].join('/')
         : 'intro'
     const key = g?.phase === 'ROUND_RESOLVE' ? [g.match, g.heat, g.round].join('/') : null
     // When only bots remain, each reveal goes straight to the next reveal.
@@ -670,17 +718,22 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     gantry.visible = angle < 1.14 && Math.abs(Math.sin(yaw)) > 0.38
     const racing = state.runners.length > 0
     const vertical = racing && portraitTable()
-    alignPrint(vertical, racing && !!state.cash)
+    if (!state.circuit) alignPrint(vertical, racing && !!state.cash)
     stand.scale.setScalar(vertical ? 0.49 : racing ? 0.71 : 1)
     stand.position.set(vertical ? 1.51 : 0, 0, vertical ? 0 : racing ? -0.69 : 0)
     stand.rotation.y = vertical ? -Math.PI / 2 : 0
-    const pileX = vertical ? 2.19 : 3.12
+    const full = !!state.circuit
+    const apron = full ? (vertical ? -10.78 : -8.08) : 1.11
+    const pileX = full ? 5.6 : vertical ? 2.19 : 3.12
     if (racing) {
-      display.silkRack.rotation.y = display.placings.rotation.y = stand.rotation.y
-      display.silkRack.position.z = display.placings.position.z = vertical ? 0.78 : 0.86
+      if (!full) {
+        display.silkRack.rotation.y = display.placings.rotation.y = stand.rotation.y
+        display.silkRack.position.z = display.placings.position.z = vertical ? 0.78 : 0.86
+      }
       tray.rotation.y = stand.rotation.y
-      tray.position.x = vertical ? -0.23 : 0
+      tray.position.x = full ? 0 : vertical ? -0.23 : 0
       stock.position.x = -pileX
+      stock.position.z = apron
     }
     numbers.forEach((n) => (n.rotation.z = yaw))
     const wide = !portraitTable()
@@ -688,8 +741,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const gutter = racing && wide && innerWidth >= 960 && innerHeight >= 570 ? 56 : 0
     const h =
       Math.max(
-        (wide ? 13.3 : 20.8) * Math.sin(angle) + 2.95 * Math.cos(angle),
-        ((wide ? 20.8 : 13.45) * height) / (width - gutter),
+        (full ? (wide ? 17.7 : 23.0) : wide ? 13.3 : 20.8) * Math.sin(angle) + 2.95 * Math.cos(angle),
+        ((full ? (wide ? 20.65 : 15.1) : wide ? 20.8 : 13.45) * height) / (width - gutter),
       ) / zoom
     panScale = h / height
     const offset = (gutter * panScale) / 2
@@ -713,7 +766,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const planned = state.last[0]?.planned
     const dieElapsed = dieStart && !reduced ? now - dieStart : planned ? Infinity : elapsed
     if (dieElapsed < rollMs(bot)) dirty = true
-    kit?.(state, dieElapsed, selected?.stake, settleT)
+    kit?.(state, dieElapsed, selected?.stake, settleT, apron)
     const u = state.cash
         ? clamp((elapsed - (planned ? 0 : rollMs(bot))) / travelMs(bot), 0, 1)
         : !motion || reduced
@@ -728,20 +781,26 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       m.root.position.y = selected?.runner === i ? 0.13 : 0.024
       if (m.to) {
         const path = state.lanes && state.turn === i && u < 1 ? state.last[0]?.path : null
-        const cell = path ? traceRoute(board, path, f) : null
+        const cell = path && !full ? traceRoute(board, path, f) : null
         const pos = cell?.pos ?? m.from.pos + (m.to.pos - m.from.pos) * f
         const lateral = cell?.d ?? m.from.d + (m.to.d - m.from.d) * f
-        m.root.visible = !(state.lanes && pos >= board.sectors)
+        m.root.visible = !(
+          state.lanes && (full ? u >= 1 && completed(state.runners[i]) : pos >= board.sectors)
+        )
         if (!m.root.visible) {
           m.badge.visible = false
           return
         }
-        const [x, z, a] = point(board, pos, lateral)
+        const [x, z, a, rise, tilt] = full
+          ? trackSample(path || [state.runners[i]], f)
+          : point(board, pos, lateral)
         Object.assign(m.root.position, { x, z })
-        const lift = jumpHeight(board, pos)
+        const lift = rise ?? jumpHeight(board, pos)
         m.root.position.y += lift
         m.root.rotation.y = a
-        m.root.rotation.z = (jumpHeight(board, pos + 0.04) - jumpHeight(board, pos - 0.04)) * 1.5
+        m.root.rotation.z = full
+          ? tilt
+          : (jumpHeight(board, pos + 0.04) - jumpHeight(board, pos - 0.04)) * 1.5
         m.run(u * 24 + i, m.to.pos !== m.from.pos || m.to.d !== m.from.d ? Math.sin(Math.PI * u) : 0)
         const badge = m.badge
         badge.visible = zoom < 2.4
@@ -749,7 +808,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         badge.scale.setScalar(size)
         badge.quaternion.copy(camera.quaternion)
         // Keep numbers in the runner's own lane, just behind its tail.
-        const tail = 0.57 + size * 0.28
+        const tail = full ? 0.29 : 0.57 + size * 0.28
         badge.position.set(x - tail * Math.cos(a), 0.35 + lift, z + tail * Math.sin(a))
       }
     })
@@ -757,9 +816,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const t = reduced || !dealt ? 1 : clamp((now - dealt - 125 * i) / 510, 0, 1)
       if (t < 1) dirty = true
       o.position.set(
-        -pileX * (1 - t) + t * (i - (hand.length - 1) / 2) * 0.89,
+        -pileX * (1 - t) + t * ((i - (hand.length - 1) / 2) * 0.89 - (full ? 3.65 : 0)),
         0.061 + (selected?.card === i ? 0.21 : 0) + Math.sin(t * Math.PI) * 0.85,
-        1.11,
+        apron,
       )
       o.rotation.z = (1 - t) * Math.PI
       o.rotation.y = (i - 1) * -0.07
@@ -775,6 +834,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const latest = state.last.filter((m) => m.tacticId)
       const play = latest[i - spent.length + latest.length]
       const t = play && !planned && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
+      o.position.z = apron
       o.position.x = pileX * t + (play?.i === state.me ? 0 : -pileX) * (1 - t)
       o.position.y = 0.04 + i * 0.027 + Math.sin(t * Math.PI) * 1.4
       o.rotation.z = (1 - t) * Math.PI
@@ -791,9 +851,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         dirty = true
         o.material.color.set(['#ffcd5c', '#ef7942', '#8ce4ff'][j % 3])
         o.position.set(
-          finishX + Math.sin(j * 23) * a * 2,
+          (full ? 5.43 : finishX) + Math.sin(j * 23) * a * 2,
           Math.sin(a * Math.PI) * (1 + (j % 5) * 0.62),
-          finishZ + Math.cos(j * 19) * a * 2,
+          (full ? 4.5 : finishZ) + Math.cos(j * 19) * a * 2,
         )
         o.rotation.set(8 * a, j, 12 * a)
       } else {

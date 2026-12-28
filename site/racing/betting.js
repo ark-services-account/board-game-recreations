@@ -1,3 +1,4 @@
+import { bills } from './circuit.mjs'
 import * as T from 'three'
 import { ink, mesh, group, panel, tau } from './models.js'
 import { denominations, money, awards, rollMs } from './book.mjs'
@@ -43,9 +44,9 @@ function makeDie(tray) {
   die.userData.hit = { die: true }
   return die
 }
-export function bettingKit(tray, g, targets) {
+export function bettingKit(tray, g, targets, print) {
   const die = makeDie(tray)
-  const stakes = denominations(g),
+  const stakes = g.circuit ? bills : denominations(g),
     prizes = awards(g)
   die.scale.setScalar(0.52)
   const touch = mesh(
@@ -60,9 +61,10 @@ export function bettingKit(tray, g, targets) {
   targets.push(touch)
   targets.push(die)
   const notes = stakes.map((n, i) => {
-    const note = group(tray, (i - 2) * 0.78, 0.058, 1.995)
+    const note = group(tray, g.circuit ? -1.63 + i * 0.89 : (i - 2) * 0.78, 0.058, 1.995)
+    if (g.circuit) note.scale.setScalar(1.13)
     const face = ink(256, 132, (c, w, h) => {
-      c.fillStyle = ['#bee4cd', '#caddf5', '#f5d39a', '#f2b2a6', '#cbbbe5'][i]
+      c.fillStyle = ['#bee4cd', '#caddf5', '#f5d39a', '#f2b2a6', '#cbbbe5'][i % 5]
       c.fillRect(0, 0, w, h)
       c.strokeStyle = '#23382c'
       c.lineWidth = 4
@@ -86,42 +88,44 @@ export function bettingKit(tray, g, targets) {
       new T.BoxGeometry(0.74, 0.036, 0.394),
       new T.MeshStandardMaterial({ color: '#fadfa9' }),
     ).castShadow = true
-    panel(note, face, 0, 0.02, 0, 0.738, 0.39, true)
+    const surface = panel(note, face, 0, 0.02, 0, 0.738, 0.39, true)
+    if (g.circuit) print.noteFace(surface, i)
     note.userData.hit = { money: n }
     targets.push(note)
     return note
   })
-  for (const side of [-1, 1]) {
-    const rack = group(tray, side * 1.46, 0.05, 0)
-    const art = ink(320, 204, (c, w, h) => {
-      c.fillStyle = side < 0 ? '#15332f' : '#882c1c'
-      c.fillRect(0, 0, w, h)
-      c.strokeStyle = '#dba95e'
-      c.lineWidth = 6
-      c.strokeRect(4, 4, w - 8, h - 8)
-      c.textAlign = 'center'
-      c.fillStyle = '#ffe4a5'
-      c.font = 'bold 34px Georgia'
-      c.fillText(side < 0 ? 'WIN ODDS' : 'PRIZES', 160, 45)
-      if (side < 0) {
-        g.runners.forEach((r, i) => {
-          c.fillStyle = '#fff9da'
-          c.font = 'bold 34px Arial'
-          c.fillText('#' + (i + 1) + '  ' + r.odds + '/1', 84 + (i % 2) * 150, 91 + Math.floor(i / 2) * 44)
-        })
-      } else {
-        c.font = 'bold 37px Georgia'
-        prizes.forEach((n, i) =>
-          c.fillText(['1st', '2nd', '3rd'][i] + '    ' + money(n), 160, 89 + i * 44, 298),
-        )
-      }
-    })
-    mesh(rack, new T.BoxGeometry(1.52, 0.08, 0.995), new T.MeshStandardMaterial({ color: '#c69955' }))
-    panel(rack, art, 0, 0.042, 0, 1.52, 0.995, true)
-    rack.userData.hit = { ledger: true }
-    targets.push(rack)
-  }
-  return function animate(state, elapsed, stake, settlement) {
+  if (!g.circuit)
+    for (const side of [-1, 1]) {
+      const rack = group(tray, side * 1.46, 0.05, 0)
+      const art = ink(320, 204, (c, w, h) => {
+        c.fillStyle = side < 0 ? '#15332f' : '#882c1c'
+        c.fillRect(0, 0, w, h)
+        c.strokeStyle = '#dba95e'
+        c.lineWidth = 6
+        c.strokeRect(4, 4, w - 8, h - 8)
+        c.textAlign = 'center'
+        c.fillStyle = '#ffe4a5'
+        c.font = 'bold 34px Georgia'
+        c.fillText(side < 0 ? 'WIN ODDS' : 'PRIZES', 160, 45)
+        if (side < 0) {
+          g.runners.forEach((r, i) => {
+            c.fillStyle = '#fff9da'
+            c.font = 'bold 34px Arial'
+            c.fillText('#' + (i + 1) + '  ' + r.odds + '/1', 84 + (i % 2) * 150, 91 + Math.floor(i / 2) * 44)
+          })
+        } else {
+          c.font = 'bold 37px Georgia'
+          prizes.forEach((n, i) =>
+            c.fillText(['1st', '2nd', '3rd'][i] + '    ' + money(n), 160, 89 + i * 44, 298),
+          )
+        }
+      })
+      mesh(rack, new T.BoxGeometry(1.52, 0.08, 0.995), new T.MeshStandardMaterial({ color: '#c69955' }))
+      panel(rack, art, 0, 0.042, 0, 1.52, 0.995, true)
+      rack.userData.hit = { ledger: true }
+      targets.push(rack)
+    }
+  return function animate(state, elapsed, stake, settlement, apron) {
     const result = state.last[0]?.die || 5
     const t = Math.min(1, elapsed / rollMs(state.runners[state.turn]?.bot))
     const rest = new T.Quaternion().setFromUnitVectors(new T.Vector3(...normals[result - 1]), up)
@@ -136,7 +140,8 @@ export function bettingKit(tray, g, targets) {
     for (const [i, note] of notes.entries()) {
       const picked = stakes[i] === stake
       note.position.y = 0.058 + (picked ? 0.18 : 0) + Math.sin(settlement * Math.PI) * 0.57
-      note.position.z = 1.995 + (picked ? 0.09 : 0) - 1.8 * (1 - settlement)
+      note.position.z =
+        (g.circuit ? apron : 1.995) + (picked ? 0.09 : 0) - (g.circuit ? -1.8 : 1.8) * (1 - settlement)
       note.rotation.y = (1 - settlement) * 0.45
     }
   }

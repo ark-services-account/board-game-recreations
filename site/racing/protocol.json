@@ -52,9 +52,9 @@
     "legacy_mode": "cash",
     "first_selection": { "type": "select_horse", "id": "copper", "plan": [5, 3, 1, 4, 6, 2] },
     "meeting": "Use a unique grade from 1 through 6 per race. The authenticated seat sees its plan. Programme order, drawn lanes, current grades, odds and committed amounts are public. Picks become public only after settlement.",
-    "public": ["cash", "first", "turn", "lanes"],
+    "public": ["cash", "first", "turn", "lanes", "circuit"],
     "move": { "type": "move", "lane": 2, "pos": 3, "expectedRevision": 9, "idempotencyKey": "example-move" },
-    "routing": "In new meetings the first seat event persists lanes=true. During ROUND_ROUTE only the active seat receives own.routes. Send the destination using a one-based lane and a position from 0 to 18. The server independently finds the path. Forced, bot and expired moves resolve automatically.",
+    "routing": "In new meetings the first seat event persists lanes=true and circuit=true. During ROUND_ROUTE only the active seat receives own.routes. Send the destination using a one-based lane and the exact lane-local pos from own.routes. In circuit games pos starts at zero and the crossing is 44 + 4 × lane. The same pos in a different lane need not be adjacent. The server independently finds the path. Forced, bot and expired moves resolve automatically.",
     "bet": {
       "type": "bet",
       "stake": 50,

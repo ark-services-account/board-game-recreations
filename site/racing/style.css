@@ -1406,3 +1406,56 @@ progress {
 .practiceLane b.cutAcross {
   transform: translate(300%, 100%);
 }
+
+.priceGrid {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff4dd;
+  color: #341f18;
+  font: bold 14px Georgia;
+  text-align: center;
+}
+.priceGrid td,
+.priceGrid th {
+  border: 1px solid #a68047;
+  padding: 7px 1px;
+}
+.priceGrid th {
+  background: #81251c;
+  color: #fff6ee;
+}
+#sheet details summary {
+  padding: 14px 2px;
+  color: #ffe9b6;
+  cursor: pointer;
+}
+.banknotes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.banknotes button {
+  padding: 5px;
+  display: block;
+  min-width: 0;
+}
+.bill {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2;
+  background-size: 400% 800%;
+  margin-bottom: 5px;
+}
+.destinations {
+  max-height: min(25dvh, 190px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notes button:has(.bill) {
+  display: block;
+  font-size: 14px;
+}
+.notes .bill {
+  margin: 0 0 2px;
+}
