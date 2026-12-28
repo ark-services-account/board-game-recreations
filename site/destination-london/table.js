@@ -1,35 +1,33 @@
+import { papers } from './stationery.js'
 import * as T from 'three'
 import { mesh, print, lettering, kit } from './models.js'
-import { data, pos } from './common.js'
+import { data, pos, stopNumber } from './common.js'
 
-// Sampling the supplied photograph directly keeps all illustrations in register
-// with the surveyed roads. Only the playing surface is inside the plinth.
-export function photoTable(surface, invalidate) {
+import { artwork } from './atlas.js'
+
+export function photoTable(surface, invalidate, maxTexture) {
   const group = new T.Group()
   surface.add(group)
   const board = data.classic
   if (!board) return group
-  const texture = new T.TextureLoader().load(new URL('./london-table.png', import.meta.url).href, invalidate)
+  const scale = Math.min(Math.floor(maxTexture / 672), navigator.deviceMemory <= 2 ? 3 : 6)
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artwork(board, scale))
+  const texture = new T.TextureLoader().load(src, invalidate)
   texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
-  const boardFace = new T.PlaneGeometry(1, 1)
-  const vert = boardFace.attributes.position,
-    uv = boardFace.attributes.uv
-  ;[
-    [68, 10],
-    [703, 7],
-    [52, 440],
-    [719, 439],
-  ].forEach(([x, y], i) => {
-    vert.setXYZ(i, (x - 385) / 31.5, (224 - y) / 31.5, 0)
-    uv.setXY(i, x / 787, 1 - y / 557)
-  })
+  texture.anisotropy = 8
+  const boardFace = new T.PlaneGeometry(672 / 31.5, 436 / 31.5)
   const face = mesh(group, boardFace, new T.MeshBasicMaterial({ map: texture }), 0, 0.265, 0)
   face.rotation.x = -Math.PI / 2
   face.castShadow = false
+  const shade = mesh(group, boardFace, new T.ShadowMaterial({ opacity: 0.13 }), 0, 0.267, 0)
+  shade.rotation.x = -Math.PI / 2
+  shade.castShadow = false
+  numbers(group, board)
+
   const { box, disc, soft, part, finish, place } = kit(group)
   const roof = new T.ConeGeometry(0.408, 0.244, 4)
   const spire = new T.ConeGeometry(0.212, 0.32, 4)
+  const canopy = new T.IcosahedronGeometry(0.5, 1)
   const dome = new T.SphereGeometry(0.277, 20, 12)
   const stone = '#f5d2a2',
     red = '#cc3033',
@@ -39,40 +37,22 @@ export function photoTable(surface, invalidate) {
     glass = '#6098ab'
   soft('#862021', 0, -0.18, 0, 21.46, 0.81, 14.05)
   box('#af272a', 0, 0.216, 0, 21.39, 0.08, 13.96)
-  // Raised seams show the pip boundaries, even where a banknote covers the road.
-  for (const [ids, one] of board.roads) {
-    for (let i = 1; i < ids.length; i++) {
-      const [x, z] = pos(ids[i - 1]),
-        [u, v] = pos(ids[i])
-      const a = Math.atan2(u - x, v - z)
-      if (x < -8.45 && z > -0.6 && z < 3.3) {
-        box('#61748e', (x + u) / 2, 0.279, (v + z) / 2, 0.68, 0.021, Math.hypot(u - x, v - z) + 0.13, a)
-        box('#fff', (x + u) / 2, 0.303, (v + z) / 2, 0.032, 0.012, 0.29, a)
-      }
-      box('#313a50', (x + u) / 2, 0.314, (v + z) / 2, 0.659, 0.012, 0.022, a)
-      if (one && i > 1) {
-        box(ivory, x, 0.313, z, 0.04, 0.02, 0.36, a)
-        for (const s of [-1, 1])
-          box(
-            ivory,
-            x + 0.08 * Math.sin(a) + 0.064 * s * Math.cos(a),
-            0.314,
-            z + 0.08 * Math.cos(a) - 0.064 * s * Math.sin(a),
-            0.041,
-            0.022,
-            0.212,
-            a - s * 0.7,
-          )
-      }
-    }
-  }
+  const placed = []
   for (const id of board.lights) {
-    const [x, z] = pos(id)
+    const [cx, z] = pos(id)
+    const combined = !!board.squares[id].building
+    const x = cx - (combined ? 0.167 : 0)
+    if (combined) {
+      soft('#172238', x, 0.307, z, 0.173, 0.052, 0.413)
+      for (const [i, c] of [red, '#ffb707', '#3dda80'].entries())
+        disc(c, x, 0.337, z + (i - 1) * 0.125, 0.098, 0.024, 0.098)
+      continue
+    }
     place(id)
-    disc('#ffcf2a', x, 0.306, z, 0.55, 0.055, 0.55)
-    soft('#141827', x, 0.342, z, 0.238, 0.035, 0.49)
+    disc('#ffcf2a', x, 0.306, z, 0.46, 0.055, 0.46)
+    soft('#141827', x, 0.342, z, 0.21, 0.035, 0.43)
     for (const [i, c] of [red, '#ffb707', '#3dda80'].entries())
-      disc(c, x, 0.365, z + (i - 1) * 0.143, 0.117, 0.026, 0.117)
+      disc(c, x, 0.365, z + (i - 1) * 0.131, 0.108, 0.026, 0.108)
   }
   for (const [id, s] of Object.entries(board.squares)) {
     if (!s.building) continue
@@ -81,7 +61,7 @@ export function photoTable(surface, invalidate) {
     // Put the model in the neighbouring block and leave the road clear.
     const candidates = []
     for (let i = 0; i < 24; i++)
-      for (const r of [0.81, 1.06, 1.27]) {
+      for (const r of [0.85, 1.04, 1.25, 1.49, 1.76]) {
         const a = (i * Math.PI) / 12,
           px = u + r * Math.sin(a),
           pz = v + r * Math.cos(a)
@@ -90,9 +70,19 @@ export function photoTable(surface, invalidate) {
           7 - Math.abs(pz),
           ...Object.values(board.squares).map((o) => Math.hypot(px - o.at[0], pz - o.at[1])),
         )
-        if (gap > 0.57) candidates.push([Math.hypot(px - x, pz - z) - 0.27 * gap, px, pz])
+        if (
+          !(px > -0.75 && px < 2.51 && pz > -2.51 && pz < -1.34) &&
+          gap > 0.72 &&
+          placed.every(([x, z]) => Math.hypot(px - x, pz - z) > 0.81)
+        )
+          candidates.push([
+            Math.hypot(px - x, pz - z) - 0.4 * gap + (pz > v && Math.abs(px - u) < 0.6 ? 0.56 : 0),
+            px,
+            pz,
+          ])
       }
     if (candidates.length) [, x, z] = candidates.sort((a, b) => a[0] - b[0])[0]
+    placed.push([x, z])
     s.building = [x, z]
     place(id)
     const index = Object.keys(board.squares).indexOf(id)
@@ -164,8 +154,18 @@ export function photoTable(surface, invalidate) {
       }
     } else if (name.includes('Park') || name.includes('Zoo')) {
       for (const side of [-1, 0, 1]) {
-        disc('#906944', x + side * 0.19, 0.5, z, 0.06, 0.42, 0.06)
-        soft('#358350', x + side * 0.19, 0.71 - Math.abs(side) * 0.1, z, 0.276, 0.425, 0.29)
+        const pz = z + (side === 0 ? -0.12 : 0.08)
+        disc('#906944', x + side * 0.19, 0.48, pz, 0.06, 0.37, 0.06)
+        part(
+          canopy,
+          ['#3a7f50', '#69a851', '#408f60'][side + 1],
+          x + side * 0.19,
+          0.69 - Math.abs(side) * 0.1,
+          pz,
+          0.36,
+          0.46,
+          0.36,
+        )
       }
     } else {
       tower(x, z, 0.42, h, c)
@@ -180,7 +180,7 @@ export function photoTable(surface, invalidate) {
     const [u, v] = pos(id)
     place(id)
     const x = u,
-      z = v - 0.91
+      z = v - 0.73
     box(id === 'rank' ? gold : glass, x, 0.5, z, 1.28, 0.42, 0.49)
     print(
       group,
@@ -206,38 +206,74 @@ export function photoTable(surface, invalidate) {
     ).userData.stop = id
   }
   place(null)
-  // Bank and player papers on the table apron.
-  for (const [i, [text, back]] of [
-    ['£5', '#b7dcee'],
-    ['£10', '#f7e9bc'],
-    ['£20', '#c0e5da'],
-    ['£50', '#f7bfd0'],
-    ['LICENCE', '#efbdd0'],
-    ['LOG BOOK', '#bee5df'],
-  ].entries()) {
-    const x = i < 4 ? -8.3 + i * 1.64 : 4 + (i - 4) * 1.95,
-      z = 7.96
-    for (let k = 0; k < 4; k++) box(k % 2 ? back : '#faf8ed', x, -0.36 + k * 0.036, z, 1.55, 0.032, 0.85)
-    const paper = print(
-      group,
-      1.55,
-      0.85,
-      x,
-      -0.23,
-      z,
-      (ctx, w, h) => {
-        ctx.fillStyle = back
-        ctx.fillRect(0, 0, w, h)
-        ctx.lineWidth = 0.016
-        ctx.strokeStyle = slate
-        ctx.strokeRect(0.04, 0.04, w - 0.08, h - 0.08)
-        lettering(ctx, i < 4 ? 'BANK OF LONDON' : 'DESTINATION', w / 2, 0.19, 0.106, slate)
-        lettering(ctx, text, w / 2, 0.5, i < 4 ? 0.33 : 0.204, slate, 1.3)
-      },
-      192,
-    )
-    paper.userData.paper = true
-  }
+  papers(group, box)
   finish()
   return group
 }
+// Pack the whole set into a single mesh. Rotate the quads in the board
+// plane so stop numbers remain readable through an orbit or orientation change.
+function numbers(group, board) {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 1024
+  const c = cv.getContext('2d')
+  const geo = new T.BufferGeometry(),
+    uv = [],
+    indices = [],
+    centres = []
+  const ids = Object.keys(board.tickets)
+  for (const [i, id] of ids.entries()) {
+    const x = (i % 8) * 128 + 64,
+      y = Math.floor(i / 8) * 128 + 64
+    c.fillStyle = '#fff9e7'
+    c.beginPath()
+    c.arc(x, y, 61, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = '#c92d38'
+    c.beginPath()
+    c.arc(x, y, 54, 0, Math.PI * 2)
+    c.fill()
+    lettering(c, stopNumber(id), x, y + 3, 64, '#ffffff', 96)
+    const s = board.squares[board.tickets[id].dropoff]
+    centres.push([s.at[0] + (s.light ? 0.117 : 0), s.at[1], s.light ? 0.216 : 0.277])
+    for (const [a, b] of corners) uv.push((x + a * 64) / 1024, 1 - (y + b * 64) / 1024)
+    const k = i * 4
+    indices.push(k, k + 2, k + 1, k, k + 3, k + 2)
+  }
+  const coordinates = new T.BufferAttribute(new Float32Array(centres.length * 12), 3)
+  geo.setAttribute('position', coordinates)
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  const map = new T.CanvasTexture(cv)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  const tokens = mesh(
+    group,
+    geo,
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+    0,
+    0.29,
+    0,
+  )
+  tokens.frustumCulled = tokens.castShadow = tokens.receiveShadow = false
+  tokens.raycast = () => {}
+  let last
+  group.userData.orient = (yaw) => {
+    if (last === yaw) return
+    last = yaw
+    const cos = Math.cos(yaw),
+      sin = Math.sin(yaw)
+    let k = 0
+    for (const [x, z, r] of centres)
+      for (const [a, b] of corners) {
+        coordinates.setXYZ(k++, x + r * (a * cos + b * sin), 0, z + r * (b * cos - a * sin))
+      }
+    coordinates.needsUpdate = true
+  }
+  group.userData.orient(0)
+}
+const corners = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+]

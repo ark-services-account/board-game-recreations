@@ -37,3 +37,7 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 The research summary establishes dice, race prizes, private bets and a bookmaker. It leaves exact movement and payments open. This original mode keeps the six-lane board and the regional horse bonuses. Use a server roll per turn, rotating opening seat, one optional card and automatic turns for fillers or timeouts. Deal a 24-card deck of six effects, four copies each. Use a physical die, a private betting slip, banknotes, an odds board and a settlement ledger. The bank starts at £1,000 in fictional money. No purchase, deposit or cash withdrawal exists.
 
 Record mode selection with the first seat event. Preserve existing saves and event logs. Keep stakes and picks private until settlement. Test rolls, rival cards, timeouts, bankroll arithmetic, forged requests, spectator privacy, reconnect and replay before release.
+
+## Meeting update
+
+Version new dice rooms separately. Use six shuffled purse cards, a private grade plan, random lane draws, a public stake and a hidden runner. Calculate awards by field size and settle win bets with returned stake. Keep the old two modes replayable. The source descriptions establish the structure, while the odds, purses and grade modifiers here are original house values. Add a skippable introductory lesson, refine the articulated miniatures, shrink the die and keep its touch target. Check saved rooms, privacy, payouts, phone interaction and the deployed build.

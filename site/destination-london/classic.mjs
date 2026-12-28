@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto'
 
 const folder = process.env.LONDON_EDITION || dirname(process.env.DATABASE_PATH || 'data/ark.sqlite')
 const file = join(folder, 'london-board.json')
-export const photo = join(folder, 'london-table.png')
+const photo = join(folder, 'london-table.png')
 export const cover = join(folder, 'london-cover.jpg')
 const traffic = [
   ['Fast lane', 'Take another turn.', 'again'],

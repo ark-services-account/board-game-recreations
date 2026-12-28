@@ -1,4 +1,17 @@
-import { bank, stakes, descriptions, money, rollMs, travelMs } from './book.mjs'
+import {
+  bank,
+  awards,
+  funds,
+  raceAt,
+  boost,
+  suggested,
+  returnFor,
+  denominations,
+  descriptions,
+  money,
+  rollMs,
+  travelMs,
+} from './book.mjs'
 import { destinations, regionAt } from './course.mjs'
 import { paperLetters } from './lettering.js'
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
@@ -137,6 +150,15 @@ function show(title, content, id) {
   sheet.scrollTop = 0
 }
 sheet.onclose = () => {
+  if (!sheet.open && panel === 'tour') {
+    localStorage.raceTour = '1'
+    panel = ''
+    if (deferredJoin) {
+      deferredJoin = false
+      entry('join', join)
+    }
+    return
+  }
   if (!sheet.open) panel = ''
 }
 sheet.addEventListener('click', (e) => {
@@ -174,7 +196,7 @@ function entry(type, code = '') {
         : `<label>Your name<input id="nickname" required maxlength="20" autocomplete="nickname" placeholder="Display name" value="${esc(localStorage.raceName || '')}"></label>
       <div class="avatars">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-do="avatar:${i}" aria-label="Avatar ${i + 1}" aria-pressed="${avatarIndex === i}">${avatar({ preset: i })}</button>`).join('')}</div>`
     }
-    ${join ? '' : '<label>Game mode<select id="mode"><option value="cash">Dice &amp; betting · £1,000 play money</option><option value="pace">Pace &amp; points</option></select></label>'}
+    ${join ? '' : '<label>Game mode<select id="mode"><option value="meeting">Dice &amp; betting · £20,000 play money</option><option value="pace">Pace &amp; points</option></select></label>'}
     <p>${join ? 'Join as a player or watch from the stands.' : type === 'solo' ? 'Try two heats against automated runners. Practice stays out of your match history.' : 'Share a private code with up to five friends. Choose the length in the lobby.'}</p>
     <button class="primary" type="submit">${join ? 'Join race' : type === 'solo' ? 'Start practice' : 'Create private room'}</button>
     ${join ? '<button type="button" data-do="watch">Watch as spectator</button>' : ''}
@@ -284,13 +306,14 @@ function openRoom(input) {
       folded = false
       const inRace = g.cash && g.phase.startsWith('ROUND_') && before?.heat === g.heat
       const reading = inRace && ['room', 'ledger', 'standings', 'result', 'discard'].includes(panel)
-      if (!reading && !['help', 'gear'].includes(panel)) sheet.close()
+      if (!reading && !['help', 'gear', 'tour'].includes(panel)) sheet.close()
     }
     render()
     if (sheet.open) {
       const y = sheet.scrollTop
       if (panel === 'room') room()
       if (panel === 'standings') standings()
+      if (panel === 'ledger') ledger()
       sheet.scrollTop = y
     }
   }
@@ -327,7 +350,132 @@ document.addEventListener('visibilitychange', () => {
   if (socket?.readyState === 1) socket.send(JSON.stringify({ type: 'request_snapshot' }))
   else openRoom(credentials)
 })
+let lesson = 0,
+  sampleStake = 2000,
+  practiceRoll = false
+function tour(step = 0) {
+  lesson = step
+  if (step === 0) {
+    sampleStake = 2000
+    practiceRoll = false
+  }
+  const pages = [
+    [
+      'Plan your stable',
+      'Start with £20,000 in play money. The biggest bank wins. Before race one, pair one grade with each race. Grade 1 is strongest. Save it for a big prize.',
+      '<div class="lessonArt"><div class="miniRace">♞ <b>Grand Trophy</b><strong>£100,000</strong></div><div class="miniRace">Grade 1 <span>Favourite stretch</span> +3</div></div>',
+    ],
+    [
+      'Try a win bet',
+      'Tap a sample note. Back any one horse or pass. Everyone can see the stake. Only you see the pick until the race ends. These practice taps spend nothing.',
+      '<div class="slip"><b>♞ &nbsp; Orchard Drift · 5/1</b><div class="notes">' +
+        [1000, 2000, 5000]
+          .map((n) => btn('sample:' + n, money(n), sampleStake === n ? 'chosen' : ''))
+          .join('') +
+        '</div><small>Win return ' +
+        money(returnFor(sampleStake, 5)) +
+        ' including your stake</small></div>',
+    ],
+    [
+      'Take a turn',
+      'The lowest drawn lane starts. You can play a tactic before tapping the die. Watch for a bonus in your favourite stretch. First across space 18 wins.',
+      '<div class="lessonArt"><div class="practiceLane"><b class="' +
+        (practiceRoll ? 'gallop' : '') +
+        '">♞</b></div>' +
+        btn('sampleRoll', practiceRoll ? '⚃  Rolled 4 · Move 4' : '⚄  Try the die', 'demoDie') +
+        '</div>',
+    ],
+    [
+      'Collect your winnings',
+      'Your horse can win prize money even if you backed a rival. Only bets on the winner pay. A losing slip costs its stake. Tap the odds board to check the book.',
+      '<div class="slip"><b>Example · Your 5/1 pick wins</b>' +
+        row('Stake returned<strong>' + money(sampleStake) + '</strong>') +
+        row('Profit<strong>' + money(sampleStake * 5) + '</strong>') +
+        row('Total returned<strong>' + money(sampleStake * 6) + '</strong>') +
+        '</div>',
+    ],
+  ]
+  const [title, copy, art] = pages[step]
+  show(
+    'How to play',
+    `<div class="lesson"><small>Dice &amp; betting · ${step + 1} of 4</small>
+ <div class="steps">${pages.map((_, i) => '<i class="' + (i <= step ? 'lit' : '') + '"></i>').join('')}</div>
+ <h2>${title}</h2>${art}<p>${copy}</p>
+ <div class="flex">${btn('endTour', 'Skip', 'link')}${step ? btn('tour:' + (step - 1), 'Back') : ''}${step === 3 ? btn('endTour', 'Done', 'primary') : btn('tour:' + (step + 1), 'Next', 'primary')}</div></div>`,
+    'tour',
+  )
+}
+function meetingHelp() {
+  show(
+    'Dice & betting',
+    `<div class="rules">${btn('tour:0', 'Replay walkthrough', 'primary')}
+ <h3>Plan before the draw</h3><p>Start with £20,000 in play money. Each player races one horse. Practice adds five automated rivals. Choose a unique grade per race in your private stable plan, then lock it with your first horse. Grades 1–2 earn +3, 3–4 earn +2 and 5–6 earn +1 the first time a turn starts in that horse’s favourite stretch.</p>
+ <h3>Read the book</h3><p>Each race draws new lanes. The runner number identifies the silk. A lower grade number and an inside lane give shorter odds. Bet any whole amount up to your bank on one winner, or pass. Stakes are public, picks are secret. At 5/1 a winning £2,000 returns £12,000 including your stake.</p>
+ <h3>Race to 18</h3><p>Lowest lane starts, then turns follow the numbered silks. You have 30 seconds. Tap a card to inspect it and choose a rival if needed. Tap the die to roll. Timeouts roll without a card. Hedges are automatic.</p>
+ <h3>Settle up</h3><p>Two runners pay first place. Three or four pay the first two. Five or six pay the first three. The biggest bank wins, then most winning bets, then race wins. Identical records share victory.</p>
+ <p>House values apply to the prize cards, grade bonuses and odds. The odds are 2/1 plus two per grade above 1 and one per lane beyond the inside.</p>
+ ${btn('close', 'Got it', 'primary')}</div>`,
+    'help',
+  )
+}
+function gradePlan() {
+  return g.own.plan ?? draft.plan ?? suggested(g)
+}
+function stablePlan() {
+  const grades = gradePlan(),
+    locked = !!g.own.plan
+  show(
+    'Your stable',
+    `<p>${locked ? 'Your entries are locked.' : 'The suggested plan puts your best grades in the richest races. G means grade. Choose a grade to swap entries. Lock your first horse to confirm.'}</p>
+ ${g.programme
+   .map((_, i) =>
+     row(`<span><b>${i + 1} · ${raceAt(g, i).name}</b><small>${awards(g, i).map(money).join(' / ')}</small></span>
+ <select data-heat="${i}" aria-label="Grade for race ${i + 1}" ${locked ? 'disabled' : ''}>${[1, 2, 3, 4, 5, 6].map((n) => '<option value="' + n + '" ' + (n === grades[i] ? 'selected' : '') + '>G' + n + ' · +' + boost(n) + '</option>').join('')}</select>`),
+   )
+   .join('')}
+ <small>Use each grade at most once. Grade 1 is strongest. The bonus applies in your horse’s favourite stretch. Prizes use house values.</small>${btn('close', 'Back to horses', 'primary')}`,
+    'stable',
+  )
+}
+sheet.addEventListener('change', (e) => {
+  if (e.target.dataset.heat == null) return
+  const i = Number(e.target.dataset.heat),
+    value = Number(e.target.value),
+    plan = [...gradePlan()],
+    j = plan.indexOf(value)
+  if (j >= 0) plan[j] = plan[i]
+  plan[i] = value
+  draft.plan = plan
+  render()
+  stablePlan()
+})
+function stakesList() {
+  return g.meeting
+    ? '<h3>Public stakes</h3>' +
+        g.players
+          .map((p, i) =>
+            row(
+              silk(g.runners[i].id, i) +
+                '<b>' +
+                esc(p.name) +
+                '</b><strong>' +
+                (p.stake === undefined ? 'Deciding' : p.stake ? money(p.stake) : 'Pass') +
+                '</strong>',
+            ),
+          )
+          .join('')
+    : ''
+}
+function customStake() {
+  show(
+    'Set your stake',
+    `<label>Whole pounds · up to ${available()}<input type="text" inputmode="numeric" id="customStake" maxlength="14" value="${draft.stake || ''}"></label><small id="stakeError" role="alert"></small>${btn('setStake', 'Review slip', 'primary')}`,
+    'custom',
+  )
+}
 function cashHelp() {
+  if (!g || g.meeting) return meetingHelp()
+
   show(
     'Dice & betting · House rules',
     `<div class="rules">
@@ -354,7 +502,7 @@ function ticket() {
   if (g.results.length === g.heat && g.heat) return 'Heat settled'
   const slip = g.own?.bet
   return slip
-    ? `<b>${money(slip.stake)} on ${runnerName(slip.runner)}</b><small>${g.runners[slip.runner].odds}/1 · Returns ${money(slip.stake * (1 + g.runners[slip.runner].odds))} if first</small>`
+    ? `<b>${money(slip.stake)} on ${runnerName(slip.runner)}</b><small>${g.runners[slip.runner].odds}/1 · Returns ${money(returnFor(slip.stake, g.runners[slip.runner].odds))} if first</small>`
     : slip === null
       ? 'No bet this heat'
       : 'No bet placed yet'
@@ -364,8 +512,8 @@ function ledger() {
     'Bookmaker',
     `<div class="slip">
   ${g.own ? `<b>${available()} available</b>${reserved() ? '<small>' + money(reserved()) + ' reserved · Bank ' + balance(g.me) + '</small>' : ''}<p>${ticket()}</p>` : ''}
-  ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + '</b><strong>' + r.odds + '/1</strong>')).join('')}
-  </div><p>Prize money · £300 / £150 / £75</p>
+  ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + (g.meeting ? '<small>Grade ' + r.grade + ' · Lane ' + r.lane + '</small>' : '') + '</b><strong>' + r.odds + '/1</strong>')).join('')}
+  ${stakesList()}</div><p>${g.meeting ? raceAt(g).name : 'Prize money'} · ${awards(g).map(money).join(' / ')}</p>
   ${btn('standings', 'Race order & accounts')}${btn('close', 'Back to race', 'primary')}`,
     'ledger',
   )
@@ -378,16 +526,27 @@ function betting() {
   if (!runner)
     return (
       header +
-      `<small>Private slip · Pick any winner or pass</small>
-    <div class="choices book">${g.runners.map((r, k) => btn('target:' + k, silk(r.id, k) + '<span>' + runnerName(k) + '</span><b>' + r.odds + '/1</b>')).join('')}</div>`
+      `<small>${g.meeting ? raceAt(g).name + ' · ' + awards(g).map(money).join(' / ') : 'Private slip · Pick any winner or pass'}</small>
+      ${g.meeting ? btn('ledger', 'View stakes · Your pick stays secret', 'recap') : ''}
+    <div class="choices book">${g.runners.map((r, k) => btn('target:' + k, silk(r.id, k) + '<span>' + runnerName(k) + (g.meeting ? '<small>G' + r.grade + ' · Lane ' + r.lane + '</small>' : '') + '</span><b>' + r.odds + '/1</b>')).join('')}</div>`
     )
   const stake = draft.stake || 0
   return (
     header +
     `<div class="slip">
     ${row(silk(runner.id, i) + '<b>' + runnerName(i) + ' · ' + runner.odds + '/1</b>' + btn('changeBet', 'Change', 'small'))}
-    <div class="notes">${stakes.map((n) => btn('stake:' + n, money(n), stake === n ? 'chosen' : '', n > account)).join('')}</div>
-    <small>${stake ? 'Returns ' + money(stake * (runner.odds + 1)) + ' including stake · Risk ' + money(stake) : 'Choose a stake in play money'}</small>
+    <div class="notes">${denominations(g)
+      .map((n) =>
+        btn(
+          'stake:' + n,
+          g.meeting ? '£' + n / 1000 + 'k' : money(n),
+          stake === n ? 'chosen' : '',
+          n > account,
+        ),
+      )
+      .join('')}</div>
+    ${g.meeting ? btn('custom', 'Other amount', 'small') : ''}
+    <small>${stake ? 'Returns ' + money(returnFor(stake, runner.odds)) + ' including stake · Risk ' + money(stake) : 'Choose a stake in play money'}</small>
     </div>${btn('bet', stake ? 'Place ' + money(stake) + ' bet' : 'Place bet', 'primary', !stake)}`
   )
 }
@@ -422,7 +581,7 @@ function diceControls() {
       ' on #' +
       (slip.runner + 1) +
       ' · ' +
-      money(slip.stake * (g.runners[slip.runner].odds + 1)) +
+      money(returnFor(slip.stake, g.runners[slip.runner].odds)) +
       ' if first'
     : g.own
       ? 'No bet · ' + available() + ' available'
@@ -455,6 +614,7 @@ function diceControls() {
 function accounts(result) {
   return (
     '<p>' +
+    (g.meeting ? raceAt(g, g.results.indexOf(result)).name + ' · ' : '') +
     horse[result.order[0]].name +
     ' won · Play money</p>' +
     result.rows
@@ -558,7 +718,7 @@ function lobby() {
   return `<div class="lobby"><small>Private room · ${g.cash ? 'Dice & betting' : 'Pace & points'}</small>
     <div class="code">${g.code} ${tool('copy', 'Share invitation', 'invite')}</div>
     ${g.players.map((p, i) => row(avatar(p.avatar) + `<strong>${esc(p.name)}${i === g.me ? ' · You' : ''}</strong><small>${!presence[i] ? 'Away' : i === g.host ? 'Host' : p.ready ? 'Ready' : 'Waiting'}</small>`)).join('')}
-    ${g.cash ? '<p>Six runners · £1,000 each in play money</p>' : g.players.length < 4 ? '<p>Automated horses fill the field to four runners.</p>' : ''}
+    ${g.meeting ? '<p>One horse per player · ' + money(funds(g)) + ' each</p>' : g.cash ? '<p>Six runners · £1,000 each in play money</p>' : g.players.length < 4 ? '<p>Automated horses fill the field to four runners.</p>' : ''}
     <div class="flex">${(g.cash ? [2, 4, 6] : [2, 4]).map((n) => btn('heats:' + n, n + ' heats', g.heats === n ? 'chosen' : '', !host)).join('')}</div>
     ${host ? btn('start', 'Start match', 'primary', !ready) : me ? btn('ready', me.ready ? 'Cancel ready' : 'Ready', 'primary') : 'Watching as spectator'}
     ${host && !ready ? '<small>' + (g.players.length < 2 ? 'Invite at least one other player.' : 'Waiting for everyone to be ready.') + '</small>' : ''}
@@ -608,7 +768,7 @@ function inspectRunner(i) {
   show(
     horse[r.id].name,
     `<p>${silk(r.id, i)} ${esc(g.players[i]?.name || 'Automated runner')} · ${finishText(i)}</p>
-    <p>Lane ${i + 1} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
+    <p>Lane ${r.lane ?? i + 1}${g.meeting ? ' · Grade ' + r.grade + ' · +' + boost(r.grade) : ''} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
     ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? (g.cash ? 'Back this horse' : 'Choose for forecast') : 'Target runner', 'primary') : ''}
     ${!settings.flat ? btn('focus:' + i, 'View close up') : ''}${btn('standings', 'All runners')}`,
     'runner',
@@ -745,7 +905,9 @@ function visit(place) {
     stewards: [
       'Stewards’ pavilion',
       g.cash
-        ? '<p>First across wins £300, second £150 and third £75 in play money.</p>' +
+        ? '<p>Prizes in finish order · ' +
+          awards(g).map(money).join(' / ') +
+          '</p>' +
           btn('ledger', 'Bookmaker') +
           btn('help', 'Race rules')
         : '<p>First place earns 8 points, second earns 5, third earns 3 and all other places earn 1. A correct forecast earns 5.</p><p>When horses cross together, distance past the line decides. Stamina breaks a tie, followed by the draw.</p>' +
@@ -801,16 +963,17 @@ function choose(hit, long = false) {
 }
 function selection() {
   const id = g.own.candidates[draft.runner]
-  return `<h2>Choose your horse</h2><div class="flex">${g.own.candidates
+  const grade = g.meeting ? gradePlan()[g.heat - 1] : null
+  return `<h2>Choose your horse</h2>${grade ? btn('stable', raceAt(g).name + ' · ' + money(awards(g)[0]) + ' to win<br>Grade ' + grade + ' · ' + (g.heat === 1 ? 'Edit stable plan' : 'View stable plan'), 'racePlan') : ''}<div class="flex">${g.own.candidates
     .map((id, i) =>
       btn(
         'target:' + i,
-        `<b class="horse" style="color:${horse[id].color}">♞</b><span>${horse[id].name}<small>${region(id)} +1</small></span>`,
+        `<b class="horse" style="color:${horse[id].color}">♞</b><span>${horse[id].name}<small>${region(id)} +${boost(grade)}</small></span>`,
         draft.runner === i ? 'chosen' : '',
       ),
     )
     .join('')}</div>
-    ${btn('pick', 'Lock horse', 'primary', !id)}`
+    ${btn('pick', g.meeting && g.heat === 1 ? 'Lock horse & plan' : 'Lock horse', 'primary', !id)}`
 }
 function targets() {
   return `<div class="choices">${legal()
@@ -1054,6 +1217,31 @@ document.addEventListener('click', (e) => {
       return enter(true)
     case 'close':
       return sheet.close()
+    case 'tour':
+      return tour(i)
+    case 'sample':
+      sampleStake = i
+      return tour(lesson)
+    case 'sampleRoll':
+      practiceRoll = !practiceRoll
+      return tour(lesson)
+    case 'endTour':
+      return sheet.close()
+    case 'stable':
+      return stablePlan()
+    case 'custom':
+      return customStake()
+    case 'setStake': {
+      const v = el('customStake').value.trim(),
+        amount = Number(v)
+      if (!/^\d+$/.test(v) || amount < 1 || amount > g.players[g.me].score) {
+        el('stakeError').textContent = 'Choose a whole amount from £1 to ' + available()
+        return
+      }
+      draft.stake = amount
+      sheet.close()
+      break
+    }
     case 'help':
       return help()
     case 'account':
@@ -1105,7 +1293,10 @@ document.addEventListener('click', (e) => {
     case 'target':
       return choose({ i })
     case 'pick':
-      return send('select_horse', { id: g.own.candidates[draft.runner] })
+      return send('select_horse', {
+        id: g.own.candidates[draft.runner],
+        plan: g.meeting && g.heat === 1 ? gradePlan() : undefined,
+      })
     case 'ledger':
       return ledger()
     case 'changeBet':
@@ -1183,7 +1374,11 @@ canvas.addEventListener('webglcontextlost', () => {
 refresh()
 const query = new URLSearchParams(location.search),
   join = query.get('join')?.toUpperCase()
-if (join) {
+let deferredJoin = false
+if (localStorage.raceTour !== '1' && !query.has('watch') && (!join || !localStorage['race:' + join])) {
+  deferredJoin = !!join
+  tour()
+} else if (join) {
   if (query.has('watch')) openRoom({ type: 'watch', code: join })
   else if (localStorage['race:' + join])
     openRoom({ type: 'resume_seat', code: join, token: localStorage['race:' + join] })

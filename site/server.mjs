@@ -2,7 +2,7 @@ import { connectRaces } from './racing/rooms.mjs'
 import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
 import { board, lifeRequest } from './life/api.mjs'
 import { attachLondon } from './destination-london/rooms.mjs'
-import { photo, cover } from './destination-london/classic.mjs'
+import { cover } from './destination-london/classic.mjs'
 import { catalogue } from './destination-london/game.mjs'
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
@@ -99,7 +99,6 @@ for (const [key, bytes] of assets) {
   if (key.startsWith('/life/three/')) assets.set(release + key.slice('/life/'.length), bytes)
 }
 if (catalogue.classic) {
-  assets.set(release + 'london-table.png', readFileSync(photo))
   if (existsSync(cover)) assets.set(release + 'cover.jpg', readFileSync(cover))
 }
 assets.set(release + 'catalogue.js', Buffer.from('export default ' + JSON.stringify(catalogue)))

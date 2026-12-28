@@ -1,3 +1,5 @@
+import { segments } from './atlas.js'
+import { cardPrint } from './stationery.js'
 import { photoTable } from './table.js'
 import * as T from 'three'
 import { shift as board, myGoals, stopName } from './common.js'
@@ -13,7 +15,7 @@ const block = new T.BoxGeometry(),
 const ring = new T.RingGeometry(0.56, 0.647, 48)
 const circle = new T.CircleGeometry(1, 36)
 const basic = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
-function card(id, street, shift) {
+function card(id, street, shift, classic) {
   const j = jobs[id],
     event = [...data.conditions, ...board.traffic, ...(data.classic?.events || [])].find((c) => c.id === id)
   const group = new T.Group()
@@ -28,6 +30,7 @@ function card(id, street, shift) {
     0.026,
     0,
     (ctx, w, h) => {
+      if (classic) return cardPrint(ctx, w, h, id, j, event)
       ctx.fillStyle = back ? (id === 'pile' ? '#c92328' : '#e1a41c') : cream
       ctx.fillRect(0, 0, w, h)
       ctx.lineWidth = 0.018
@@ -76,6 +79,14 @@ function card(id, street, shift) {
 export function build(table, onAction, artwork = false) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' })
   const canvas = renderer.domElement
+  // Resizing an existing WebKit WebGL drawing buffer can leave a blank layer
+  // on rotation. Keep its allocation and change the visible viewport instead.
+  const stableBuffer = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent)
+  const side = Math.max(innerWidth, innerHeight, 900)
+  const pixelRatio = Math.min(
+    devicePixelRatio,
+    stableBuffer ? Math.min(2, 2048 / side) : innerWidth < 750 ? 2.5 : 2,
+  )
   canvas.setAttribute('aria-label', 'Destination London 3D tabletop')
   table.append(canvas)
   const scene = new T.Scene(),
@@ -109,7 +120,7 @@ export function build(table, onAction, artwork = false) {
   const oldCity = new T.Group()
   surface.add(oldCity)
   const signs = city(oldCity)
-  const classicCity = photoTable(surface, invalidate)
+  const classicCity = photoTable(surface, invalidate, renderer.capabilities.maxTextureSize)
   const scenery = shiftScenery(surface)
   const markers = oldCity.children.filter((o) => o.name === 'stop-number')
   const buildings = oldCity.children.filter((m) => m.userData.places?.some(Boolean))
@@ -136,8 +147,8 @@ export function build(table, onAction, artwork = false) {
         const [rx, rz] = dieFace[face]
         obj.position.set(
           (i ? 1 : -1) * (second.visible ? 0.84 : 0) + f * 0.9,
-          0.23 + 2.2 * Math.abs(Math.sin(3 * Math.PI * t)) * f,
-          7.88 - f * 1.4,
+          0.13 + 2.2 * Math.abs(Math.sin(3 * Math.PI * t)) * f,
+          8.14 - f * 1.4,
         )
         obj.rotation.set(rx + Math.PI * 4 * f * f, 0.2 + Math.PI * 2 * f, rz + Math.PI * 3 * f * f, 'YXZ')
         obj.scale.setScalar(1.37 + f * 0.46)
@@ -153,6 +164,8 @@ export function build(table, onAction, artwork = false) {
     die.scale.setScalar(1.59 + bounce * 0.65)
   }
   let trip, rolling, preview
+  const classicRing = new T.RingGeometry(0.268, 0.385, 32),
+    normalRing = new T.RingGeometry(0.118, 0.353, 24)
   const tiles = Object.entries(data.squares).map(
     ([
       id,
@@ -160,7 +173,8 @@ export function build(table, onAction, artwork = false) {
         at: [x, z],
       },
     ]) => {
-      const tile = mesh(surface, new T.RingGeometry(0.118, 0.353, 24), basic('#ff8c00'), x, 0.367, z)
+      const tile = mesh(surface, normalRing, basic('#ff8c00'), x, 0.367, z)
+      if (data.classic?.squares[id]) tile.geometry = classicRing
       tile.rotation.x = -Math.PI / 2
       tile.castShadow = false
       return { id, tile }
@@ -172,10 +186,17 @@ export function build(table, onAction, artwork = false) {
       const chosen = route.includes(id)
       tile.visible = chosen || ends.has(id)
       tile.material.color.set(chosen ? '#ff8c00' : '#3eface')
-      tile.scale.setScalar((ends.has(id) ? 1.28 : 1) * (g?.classic ? 0.8 : 1))
+      tile.scale.setScalar((ends.has(id) ? 1.28 : 1) * (g?.classic ? 0.82 : 1))
     })
     invalidate()
   }
+  const roadCurves = new Map()
+  if (data.classic)
+    for (const { from, to, c, d } of segments(data.classic)) {
+      const vec = ([x, y]) => v((x - 385) / 31.5, 0.354, (y - 224) / 31.5)
+      roadCurves.set(from + ':' + to, [vec(c), vec(d)])
+      roadCurves.set(to + ':' + from, [vec(d), vec(c)])
+    }
   function travel(ride) {
     const car = cars[g.players[ride.seat].colour]
     transitions.delete(car)
@@ -192,6 +213,12 @@ export function build(table, onAction, artwork = false) {
           return v(x, 0.354, z)
         }),
       ],
+    }
+    if (g.classic) {
+      trip.curves = ride.steps.map((id, i) => {
+        const pair = roadCurves.get((i ? ride.steps[i - 1] : ride.from) + ':' + id)
+        return pair && new T.CubicBezierCurve3(trip.path[i], pair[0], pair[1], trip.path[i + 1])
+      })
     }
     showRoute(ride.steps)
     invalidate()
@@ -215,11 +242,19 @@ export function build(table, onAction, artwork = false) {
         b = path[k + 1],
         frac = clamp(t / 500 - k, 0, 1)
       const angle = (a, b) => Math.atan2(a.z - b.z, b.x - a.x)
-      const end = angle(a, b),
-        begin = k ? angle(path[k - 1], a) : trip.heading
+      const curve = trip.curves?.[k],
+        prior = trip.curves?.[k - 1]
+      const direction = (curve, u) => {
+        const tangent = curve.getTangent(u)
+        return Math.atan2(-tangent.z, tangent.x)
+      }
+      const end = curve ? direction(curve, frac) : angle(a, b)
+      const begin = prior ? direction(prior, 1) : k ? angle(path[k - 1], a) : trip.heading
+      const mix = Math.min(1, frac * 3)
       car.rotation.y =
-        begin + Math.atan2(Math.sin(end - begin), Math.cos(end - begin)) * Math.min(1, frac * 3)
-      car.position.lerpVectors(a, b, frac - 0.082 * Math.sin(frac * Math.PI * 2))
+        begin + Math.atan2(Math.sin(end - begin), Math.cos(end - begin)) * mix * mix * (3 - 2 * mix)
+      if (curve) curve.getPoint(frac, car.position)
+      else car.position.lerpVectors(a, b, frac - 0.082 * Math.sin(frac * Math.PI * 2))
       if (settings.follow && !manual) {
         goal.x = car.position.x
         goal.z = car.position.z
@@ -257,6 +292,7 @@ export function build(table, onAction, artwork = false) {
   ].map((n) => {
     const [x, z] = pos(n.id)
     const glow = mesh(surface, ring, basic(gold), x, 0.365, z)
+    if (n.photo) glow.scale.setScalar(0.64)
     glow.rotation.x = -Math.PI / 2
     glow.castShadow = false
     const tag = document.createElement('span')
@@ -266,12 +302,13 @@ export function build(table, onAction, artwork = false) {
   })
   const cards = new Map()
   function getCard(id) {
-    if (!cards.has(id)) {
-      const obj = card(id, g?.street, g?.shift)
+    const key = (classicCity.visible ? 'classic:' : '') + id
+    if (!cards.has(key)) {
+      const obj = card(id, g?.street, g?.shift, classicCity.visible)
       surface.add(obj)
-      cards.set(id, obj)
+      cards.set(key, obj)
     }
-    return cards.get(id)
+    return cards.get(key)
   }
   const chips = Array.from({ length: 5 }, () => mesh(surface, disc, gold, 0, 0, 0, 0.43, 0.109, 0.43))
   const stacks = ['pile', 'city', 'done', 'past'].map((name, i) => {
@@ -378,7 +415,7 @@ export function build(table, onAction, artwork = false) {
       h = innerHeight
     const cs = Math.abs(Math.cos(yaw)),
       sn = Math.abs(Math.sin(yaw))
-    const dw = mode === 'home' ? 21.5 : 24.7,
+    const dw = mode === 'home' ? 21.5 : classicCity.visible ? 25.4 : 24.7,
       dh = mode === 'home' ? 15.4 : 18.1
     unit =
       Math.min(frame.w / (cs * dw + sn * dh), frame.h / ((sn * dw + cs * dh) * Math.sin(tilt) + 1.3)) * zoom
@@ -445,7 +482,12 @@ export function build(table, onAction, artwork = false) {
     for (const [i, s] of stops.entries()) {
       s.tag.hidden =
         photo !== !!s.photo ||
-        (photo && !(goals.includes(s.id) || s.id === selected || s.id === 'rank' || s.id === 'garage'))
+        (photo &&
+          !(
+            goals.includes(s.id) ||
+            s.id === selected ||
+            (!g?.roll && (s.id === 'rank' || s.id === 'garage'))
+          ))
       if (photo !== !!s.photo) {
         s.glow.visible = false
         continue
@@ -524,7 +566,7 @@ export function build(table, onAction, artwork = false) {
         } else shift(car, dest, playing && previous?.round && !moved ? 'drive' : null)
       }
       const { tray, badge } = seats[p.colour]
-      const tx = (i % 2 ? 1 : -1) * 11.43,
+      const tx = (i % 2 ? 1 : -1) * (photo ? 11.79 : 11.43),
         tz = -4.2 + Math.floor(i / 2) * 4.2
       tray.position.set(tx, -0.394, tz)
       badge.position.set(tx, -0.299, tz)
@@ -534,7 +576,8 @@ export function build(table, onAction, artwork = false) {
     function place(id, x, z, y, kind, act) {
       const obj = getCard(id)
       const incoming = !obj.visible || !obj.userData.at
-      shown.add(id)
+      if (incoming) obj.rotation.set(0, 0, 0)
+      shown.add(obj)
       obj.visible = true
       obj.userData = { at: true, act }
       shift(
@@ -546,7 +589,7 @@ export function build(table, onAction, artwork = false) {
       if (!playing) {
         obj.position.set(x, y, z)
         obj.rotation.y = id === 'pile' ? -0.16 : 0.17
-      } else obj.rotation.y = 0
+      } else obj.rotation.y = photo && id === 'pile' ? -Math.PI / 2 : 0
     }
     if (playing) {
       if (settings.motion && !previous?.round && g.round === 1) shuffleStart = performance.now()
@@ -557,7 +600,7 @@ export function build(table, onAction, artwork = false) {
         reward.visible = true
         shift(reward, v(dest.x, 0.2, dest.z), 'reward', v(x, 0.94, z))
       }
-      if (g.remaining) place('pile', -8, -8.49, -0.25, null, 'pile')
+      if (g.remaining) place('pile', photo ? -7.8 : -8, -8.49, -0.25, null, 'pile')
       if (g.past.length) place(g.past.at(-1), -9.68, -8.49, -0.25, 'take', 'past')
       const cityLeft = g.classic
         ? 30 - g.past.length - Number(!!g.condition)
@@ -566,7 +609,8 @@ export function build(table, onAction, artwork = false) {
           : 12 - g.round
       stacks.forEach((obj, i) => {
         obj.visible = !![g.remaining, cityLeft, g.done.length, g.past.length][i]
-        obj.position.set([-8, 7.8, 9.47, -9.68][i], -0.315, -8.49)
+        obj.position.set([photo ? -7.8 : -8, 7.8, 9.47, -9.68][i], -0.315, -8.49)
+        obj.rotation.y = photo && !i ? -Math.PI / 2 : 0
         obj.scale.y = [g.remaining / 14, cityLeft / 6, g.done.length / 14, g.past.length / 6][i]
       })
       if (cityLeft) place('city', 7.8, -8.49, -0.25, null, 'condition')
@@ -586,11 +630,13 @@ export function build(table, onAction, artwork = false) {
       if (g.done.length) place(g.done.at(-1), 9.47, -8.48, -0.27, 'take', 'done')
     } else {
       stacks.forEach((s) => (s.visible = false))
-      place('pile', -7.1, 6.9, 0.19)
-      place('city', -5.72, 7.14, 0.24)
+      if (!photo) {
+        place('pile', -7.1, 6.9, 0.19)
+        place('city', -5.72, 7.14, 0.24)
+      }
     }
-    for (const [id, obj] of cards)
-      if (!shown.has(id)) {
+    for (const obj of cards.values())
+      if (!shown.has(obj)) {
         obj.visible = false
         obj.userData.at = false
         transitions.delete(obj)
@@ -599,7 +645,8 @@ export function build(table, onAction, artwork = false) {
     if (rail.visible)
       shift(counter, v(2.99 + (g.round - 1) * 0.6, 0.24, 6.82), previous?.round ? 'take' : null)
     chips.forEach((chip, i) => {
-      chip.visible = playing && g.phase === 'travel' && (g.shift ? i < current.fuel : !g.street && i < 4)
+      chip.visible =
+        !photo && playing && g.phase === 'travel' && (g.shift ? i < current.fuel : !g.street && i < 4)
       if (chip.visible) {
         const p = seats[current.colour].tray.position
         shift(
@@ -617,8 +664,9 @@ export function build(table, onAction, artwork = false) {
     if (settings.flat || document.hidden) return
     const dt = Math.min(0.1, (now - lastTime) / 1000 || 0.016)
     if (animating && dt > 0.043) slow++
-    if (slow > 15 && renderer.getPixelRatio() > 1) {
-      renderer.setPixelRatio(1)
+    else slow = Math.max(0, slow - 1)
+    if (!stableBuffer && slow > 15 && renderer.getPixelRatio() > 1.25) {
+      renderer.setPixelRatio(1.25)
       slow = 0
     }
     lastTime = now
@@ -642,7 +690,7 @@ export function build(table, onAction, artwork = false) {
         obj.rotation.y = Math.atan2(a.z - b.z, b.x - a.x)
       } else obj.position.lerpVectors(t.from, t.dest, f * f * (3 - 2 * f))
       obj.position.y += lift * (t.path || t.kind === 'drive' ? 0 : 1.14)
-      if (t.kind === 'deal' || t.kind === 'flip') obj.rotation.x = Math.PI * (1 - f)
+      if (t.kind === 'deal' || t.kind === 'flip') obj.rotation.x = (g?.classic ? 0.38 : Math.PI) * (1 - f)
       if (t.kind === 'deal') obj.rotation.z = 0.24 * Math.sin(4 * Math.PI * f) * lift
       if (f >= 1) {
         if (obj === reward) obj.visible = false
@@ -670,6 +718,7 @@ export function build(table, onAction, artwork = false) {
       else animating = true
     }
     cameraPose()
+    if (classicCity.visible) classicCity.userData.orient?.(view.yaw)
     if (mode === 'play') {
       for (const marker of markers) marker.rotation.set(-Math.PI / 2, view.yaw, 0, 'YXZ')
       const d = screen(die.position)
@@ -680,7 +729,18 @@ export function build(table, onAction, artwork = false) {
         const p = screen(s.point)
         projected.set(s.id, p)
         if (s.tag.hidden) continue
-        if (s.photo) labels.push(s.tag)
+        if (s.photo) {
+          const visible =
+            p.x >= 0 &&
+            p.x <= innerWidth &&
+            p.y >= (portraitView ? 112 : 51) &&
+            p.y < innerHeight - (!portraitView && innerHeight <= 590 ? 0 : bottom) - 12
+          if (!visible) {
+            s.tag.style.visibility = 'hidden'
+            continue
+          }
+          labels.push(s.tag)
+        }
         const size = clamp(unit * 0.41, unit < 13 ? 10 : 12, 19)
         const width = unit * (s.photo ? 4.6 : 2.84)
         const shrink = Math.min(
@@ -704,6 +764,11 @@ export function build(table, onAction, artwork = false) {
     }
     renderer.render(scene, camera)
     if (animating) raf = requestAnimationFrame(draw)
+    else if (renderer.getPixelRatio() !== pixelRatio) {
+      renderer.setPixelRatio(pixelRatio)
+      slow = 0
+      invalidate()
+    }
   }
   // Read all label bounds together. Separate adjacent destinations at phone scale
   // without moving their rings, which mark the exact squares.
@@ -726,11 +791,20 @@ export function build(table, onAction, artwork = false) {
   function resize(height = bottom) {
     bottom = height
     layout()
-    if (
+    if (stableBuffer) {
+      const length = Math.max(side, innerWidth, innerHeight)
+      const scale = side / length
+      canvas.style.width = canvas.style.height = length + 'px'
+      const viewport = [0, side - innerHeight * scale, innerWidth * scale, innerHeight * scale]
+      renderer.setViewport(...viewport)
+      renderer.setScissor(...viewport)
+      renderer.setScissorTest(true)
+    } else if (
       canvas.width !== Math.floor(innerWidth * renderer.getPixelRatio()) ||
       canvas.height !== Math.floor(innerHeight * renderer.getPixelRatio())
-    )
+    ) {
       renderer.setSize(innerWidth, innerHeight, false)
+    }
     invalidate()
   }
   function control(action, id) {
@@ -814,6 +888,12 @@ export function build(table, onAction, artwork = false) {
         if (service) return 'inspect:' + service.object.userData.places[service.instanceId]
       }
       if (g.classic) {
+        const stop = stops.find((s) => {
+          if (!s.photo) return false
+          const p = projected.get(s.id)
+          return p && Math.hypot(p.x - x, p.y - y) < Math.max(9, unit * 0.34)
+        })
+        if (stop) return 'stop:' + stop.id
         for (const h of ray.intersectObject(classicCity, true)) {
           const id = h.object.userData.stop || h.object.userData.places?.[h.instanceId]
           if (h.object.userData.paper) return g.me >= 0 ? 'dashboard' : 'players'
@@ -945,7 +1025,8 @@ export function build(table, onAction, artwork = false) {
     invalidate()
   }
   document.addEventListener('visibilitychange', invalidate)
-  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 750 ? 1.65 : 1.6))
+  renderer.setPixelRatio(pixelRatio)
+  if (stableBuffer) renderer.setSize(side, side, false)
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     onAction('lost')
