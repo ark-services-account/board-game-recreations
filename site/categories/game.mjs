@@ -10,7 +10,7 @@ const number = (value, min, max) => Number.isInteger(value) && value >= min && v
 const require = (condition, message, status = 400) => { if (!condition) fail(status, message) }
 
 export function createGameService(bank, {
-  clock = Date.now, pick = randomInt, schedule = setTimeout, cancel = clearTimeout, record = () => {},
+  clock = Date.now, pick = randomInt, schedule = setTimeout, cancel = clearTimeout, record = () => {}, play = () => {},
 } = {}) {
   const rooms = new Map()
   const seats = new Map()
@@ -154,6 +154,7 @@ export function createGameService(bank, {
     }
     room.history.push({ round: room.round, letter: room.letter, scores, breakdown })
     room.phase = room.round === room.settings.rounds ? 'finished' : 'reveal'
+    if (room.phase === 'finished') play('categories',room.code,room.match,true)
     if (room.phase === 'finished' && !room.solo) saveMatch(room,'finished')
   }
 
@@ -198,6 +199,7 @@ export function createGameService(bank, {
   function start(room, now) {
     room.categories = bank.categories().filter(category => category.enabled)
     openRound(room,now)
+    play('categories',room.code,room.match)
     if (!room.solo) saveMatch(room,'playing')
   }
 

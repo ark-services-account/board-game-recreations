@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07182f">
+<title>Admin · ARK Game Room</title>
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<style>
+@font-face{font-family:"Lilita One";src:url(/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;src:url(/fonts/nunito-latin-wght-normal.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+:root{color-scheme:dark;--page:#07182f;--panel:#0d2542;--line:#99d4ff25;--axis:#7cb9ea55;--ink:#f7fbff;--soft:#bfd7ef;--mark:#338ced;--gold:#ffdb71}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:600 15px/1.45 Nunito,"Segoe UI",Arial,sans-serif}
+header,main{width:min(1120px,92%);margin:auto}
+header{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:inherit;text-decoration:none;font:400 22px "Lilita One","Arial Black",sans-serif}
+.brand img{width:36px}.brand b{color:var(--gold);font-weight:inherit}
+h1,h2,p{margin:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:26px 0 18px}
+h1{font:400 34px/1.1 "Lilita One","Arial Black",sans-serif;margin-right:auto}
+h2{font-size:18px;font-weight:800}
+.soft{color:var(--soft);font-size:14px}
+button{font:inherit;font-weight:800;color:inherit;background:#163959;border:1px solid var(--axis);border-radius:13px;min-height:40px;padding:6px 16px;cursor:pointer}
+button:hover{filter:brightness(1.2)}
+:focus-visible{outline:3px solid #83f4c5;outline-offset:2px}
+section{background:var(--panel);border-radius:18px;padding:18px 20px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:0;background:none}
+.tile{background:var(--panel);border-radius:18px;padding:16px 20px}
+.tile strong{display:block;font:700 34px/1.2 system-ui,"Segoe UI",sans-serif}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+#data>section+section{margin-top:14px}
+.scroll{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{color:var(--soft);font-size:13px;text-align:left;white-space:nowrap}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td{white-space:nowrap}
+.n{text-align:right}th.n,td.n{padding-right:28px}
+.bar{min-width:130px;width:34%}
+.bar i{display:block;height:14px;min-width:3px;border-radius:0 4px 4px 0;background:var(--mark)}
+.chart{position:relative;margin-top:14px}
+svg{display:block;width:100%;height:170px;overflow:visible}
+svg text{fill:var(--soft);font:600 12px system-ui,"Segoe UI",sans-serif}
+.hit{fill:transparent}
+g:hover .mark,g:focus .mark{filter:brightness(1.3)}
+g:focus{outline:none}g:focus-visible .hit{stroke:#83f4c5;stroke-width:2}
+.tip{position:absolute;top:-8px;transform:translateX(-50%);background:#02101f;border:1px solid var(--axis);border-radius:10px;padding:5px 11px;pointer-events:none;white-space:nowrap;font-size:13px;color:var(--soft)}
+.tip b{color:var(--ink);font-size:15px;margin-right:5px}
+[hidden]{display:none!important}
+details{margin-top:10px}summary{cursor:pointer;color:var(--soft);font-size:14px}
+details .scroll{max-height:260px;overflow:auto}
+main{padding-bottom:50px}
+main[aria-busy=true] #data{opacity:.55}
+@media(max-width:860px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.tile{padding:13px 14px}.tile strong{font-size:28px}section{padding:16px 14px}.brand{font-size:17px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/"><img src="/favicon.svg?v=3" alt=""><span><b>ARK</b> Game Room</span></a><div id="ark-account"></div></header>
+<main>
+<div class="top"><h1>Admin</h1><span class="soft" id="updated" role="status">Loading…</span><button id="refresh">Refresh</button></div>
+<div id="data" hidden>
+<section class="tiles" id="tiles" aria-label="Totals"></section>
+<div class="pair">
+<section><h2>Visits per day</h2><p class="soft">Last 30 days</p><div class="chart" id="visits"></div></section>
+<section><h2>Games started per day</h2><p class="soft">Last 30 days</p><div class="chart" id="plays"></div></section>
+</div>
+<section><h2>Most popular games</h2><p class="soft" id="gamesNote"></p><div class="scroll" id="games"></div></section>
+<section><h2>Accounts</h2><p class="soft">Games played while signed in. Guest games can’t be tied to a name.</p><div class="scroll" id="accounts"></div></section>
+<section><h2>Sign-up and sign-in problems</h2><p class="soft">What stopped people. Names and passwords aren’t stored here.</p><div class="scroll" id="problems"></div></section>
+<p class="soft" id="about" style="padding-top:18px"></p>
+</div>
+</main>
+<script>
+const titles={slump:'Flutter','hotel-tycoon':'Hotel Tycoon',risk:'Risk',categories:'20 Categories',life:'The Game of Life',racing:'Really Nasty Horse Racing Game','destination-london':'Destination London',quiz:'Quiz Master'}
+const reasons={
+  'name-short':'Sign-up: name too short','name-long':'Sign-up: name too long','name-email':'Sign-up: typed an email address as the name',
+  'name-symbols':'Sign-up: symbol or accent in the name','name-taken':'Sign-up: name already taken',
+  'password-short':'Sign-up: password under 8 characters','password-long':'Sign-up: password too long','password-guessable':'Sign-up: password too easy to guess',
+  'login-name':'Sign-in: no account with that name','login-password':'Sign-in: wrong password',
+}
+const $=id=>document.getElementById(id)
+const num=n=>n.toLocaleString('en-GB')
+const date=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'}):'Unknown'
+const when=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'Never'
+const short=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'})
+// Player names come from the public, so everything goes in as text.
+function el(tag,props={},...children){const node=Object.assign(document.createElement(tag),props);node.append(...children);return node}
+function table(heads,rows,empty){
+  if(!rows.length)return el('p',{className:'soft',textContent:empty})
+  const cell=(tag,value,i)=>{
+    const node=el(tag,{},value)
+    if(heads[i].n)node.className='n'
+    if(heads[i].bar)node.className='bar'
+    if(tag==='th')node.scope='col'
+    return node
+  }
+  return el('table',{},el('thead',{},el('tr',{},...heads.map((h,i)=>cell('th',h.t,i)))),
+    el('tbody',{},...rows.map(row=>el('tr',{},...row.map((v,i)=>cell('td',v,i))))))
+}
+function svg(tag,attributes={},...children){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag)
+  for(const [key,value] of Object.entries(attributes))node.setAttribute(key,value)
+  node.append(...children);return node
+}
+function chart(id,days,key,unit){
+  const host=$(id),W=Math.max(host.clientWidth,260),H=170,left=34,base=146,top=14
+  const most=Math.max(...days.map(d=>d[key]))
+  let step=1
+  for(const s of [1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000])if((step=s)*4>=most)break
+  const max=Math.max(step,Math.ceil(most/step)*step),slot=(W-left)/days.length,width=Math.min(24,slot-2)
+  const y=n=>base-(base-top)*n/max
+  const plot=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'group','aria-label':`${unit} per day, last 30 days`})
+  for(let n=0;n<=max;n+=step)plot.append(
+    svg('line',{x1:left,x2:W,y1:y(n),y2:y(n),stroke:n?'var(--line)':'var(--axis)'}),
+    svg('text',{x:left-8,y:y(n)+4,'text-anchor':'end'},num(n)))
+  const tip=el('div',{className:'tip',hidden:true})
+  days.forEach((d,i)=>{
+    const x=left+slot*i+(slot-width)/2,h=base-y(d[key]),r=Math.min(4,h,width/2)
+    const group=svg('g',{tabindex:0,role:'img','aria-label':`${short(d.day)}: ${num(d[key])} ${unit.toLowerCase()}`})
+    if(h)group.append(svg('path',{class:'mark',fill:'var(--mark)',d:`M${x} ${base}V${base-h+r}q0 ${-r} ${r} ${-r}h${width-2*r}q${r} 0 ${r} ${r}V${base}Z`}))
+    group.append(svg('rect',{class:'hit',x:left+slot*i,y:top,width:slot,height:base-top}))
+    const show=()=>{
+      tip.replaceChildren(el('b',{textContent:num(d[key])}),short(d.day));tip.hidden=false
+      tip.style.left=Math.min(Math.max((left+slot*(i+.5))/W*host.clientWidth,46),host.clientWidth-46)+'px'
+    }
+    const hide=()=>{tip.hidden=true}
+    group.addEventListener('pointerenter',show);group.addEventListener('focus',show)
+    group.addEventListener('pointerleave',hide);group.addEventListener('blur',hide)
+    plot.append(group)
+    if([0,10,20,29].includes(i))plot.append(svg('text',{x:i===29?W:left+slot*(i+.5),y:H-6,'text-anchor':i===29?'end':i?'middle':'start'},short(d.day)))
+  })
+  const open=host.querySelector('details')?.open??false
+  host.replaceChildren(plot,tip,el('details',{open},el('summary',{textContent:'Show as a table'}),
+    el('div',{className:'scroll'},table([{t:'Day'},{t:unit,n:1}],days.toReversed().map(d=>[short(d.day),num(d[key])])))))
+}
+let latest
+function draw(){
+  chart('visits',latest.days,'visits','Visits')
+  chart('plays',latest.days,'games','Games')
+}
+function render(data){
+  latest=data
+  const t=data.totals
+  $('data').hidden=false
+  $('tiles').replaceChildren(...[
+    ['Games played',t.games,`${num(t.finished)} finished · ${num(t.gamesWeek)} in the last 7 days`],
+    ['Website visits',t.visits,`${num(t.visitsWeek)} in the last 7 days · ${num(t.views)} page views`],
+    ['Accounts created',t.accounts,`${num(t.accountsWeek)} in the last 7 days`],
+    ['On the site now',t.online,`${num(t.visitorsToday)} ${t.visitorsToday===1?'visitor':'visitors'} today`],
+  ].map(([label,value,note])=>el('div',{className:'tile'},el('span',{className:'soft',textContent:label}),el('strong',{textContent:num(value)}),el('span',{className:'soft',textContent:note}))))
+  $('gamesNote').textContent=`${num(t.guestGames)} of ${num(t.games)} games had only guests playing.`
+  const most=Math.max(1,...data.games.map(g=>g.started))
+  $('games').replaceChildren(table([{t:'Game'},{t:'Compared',bar:1},{t:'Played',n:1},{t:'Finished',n:1},{t:'Page views',n:1},{t:'Last played'}],
+    data.games.map(g=>{
+      const bar=el('i');bar.style.width=g.started/most*100+'%'
+      return [titles[g.game]??g.game,bar,num(g.started),num(g.finished),num(g.views),when(g.last)]
+    }),'No games played yet.'))
+  $('accounts').replaceChildren(table([{t:'Name'},{t:'Games played',n:1},{t:'Finished',n:1},{t:'Won',n:1},{t:'Plays most'},{t:'Joined'},{t:'Last seen'}],
+    data.accounts.map(a=>[a.name,num(a.games),num(a.finished),num(a.wins),titles[a.favourite]??'Nothing yet',date(a.created),a.online?'Online now':when(a.seen)]),'No accounts yet.'))
+  $('problems').replaceChildren(table([{t:'Problem'},{t:'Times',n:1},{t:'Last happened'}],
+    data.problems.map(p=>[reasons[p.reason]??p.reason,num(p.n),short(p.last)]),'None recorded yet.'))
+  $('about').textContent=(data.since?`Visits have been counted since ${date(data.since)}. `:'')+
+    'A visit ends after 30 minutes away. Games played includes games people started but didn’t finish. Guest games before this page launched and solo quizzes aren’t included.'
+  draw()
+}
+let busy=false
+async function load(){
+  if(busy)return
+  busy=true
+  document.querySelector('main').setAttribute('aria-busy','true')
+  try{
+    const response=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Ark':'1'},body:'{"action":"stats"}'})
+    if(response.status===401||response.status===403)return location.assign('/')
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    render(data)
+    $('updated').textContent='Updated '+new Date(data.now).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
+  }catch(error){$('updated').textContent='Couldn’t load the numbers. Try Refresh.'}
+  finally{busy=false;document.querySelector('main').removeAttribute('aria-busy')}
+}
+$('refresh').onclick=load
+load()
+setInterval(()=>{if(!document.hidden)load()},60000)
+addEventListener('resize',()=>{if(latest)draw()})
+</script>
+<script defer src="/account.js"></script>
+</body>
+</html>

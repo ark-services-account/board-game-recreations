@@ -8,8 +8,9 @@ import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { account, identify, read } from './accounts.mjs'
+import { isAdmin } from './stats.mjs'
 import { profile, serveAvatar } from './avatars.mjs'
-import { db, report, session } from './records.mjs'
+import { db, play, report, session } from './records.mjs'
 import { risk } from '../games/risk/server.mjs'
 
 const mime = {
@@ -102,7 +103,11 @@ if (catalogue.classic) {
 }
 assets.set(release + 'catalogue.js', Buffer.from('export default ' + JSON.stringify(catalogue)))
 assets.set(release + 'account.js', assets.get('/account.js'))
-for (const page of ['/index.html', london + 'index.html']) {
+assets.set(release + 'account.css', assets.get('/account.css'))
+const adminPage = Buffer.from(
+  readFileSync(new URL('./admin.html', import.meta.url), 'utf8').replace('src="/account.js"', 'src="' + release + 'account.js"'),
+)
+for (const page of ['/index.html', london + 'index.html', '/life/index.html', '/racing/index.html', '/categories/index.html']) {
   const html = assets.get(page).toString().replaceAll(london + 'assets/', release)
   assets.set(page, Buffer.from(html.replace('src="/account.js"', 'src="' + release + 'account.js"')))
 }
@@ -123,7 +128,7 @@ export const site = createServer(async (req, res) => {
       return json(res, 200, { ok: true, version: process.env.BUILD_SHA || 'local' })
     }
     if (path.startsWith('/avatars/') && ['GET', 'HEAD'].includes(req.method) && serveAvatar(req, res, path.slice(9))) return
-    if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024)))
+    if (path === '/api/quiz' && req.method === 'POST') return json(res, 200, quiz(await read(req, 256 * 1024), play))
     const user = identify(req)
     if (path === '/racing/healthz') {
       db.prepare('SELECT code FROM races LIMIT 1').get()
@@ -139,6 +144,12 @@ export const site = createServer(async (req, res) => {
     }
     if (path === '/api/categories') return json(res, 200, await categoriesRequest(req, user))
     if (path === '/api/account') return json(res, 200, await account(req, res, user))
+    if (path === '/admin') {
+      res.setHeader('Cache-Control', 'no-store')
+      if (!isAdmin(user?.name)) return res.writeHead(302, { Location: '/' }).end()
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      return res.end(req.method === 'HEAD' ? undefined : adminPage)
+    }
     if (await risk(req, res, user?.name || null)) return
     const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
       : path === '/destination-london' || path === london ? london+'index.html'
@@ -156,7 +167,10 @@ export const site = createServer(async (req, res) => {
   } catch (error) {
     if (res.headersSent) return res.end()
     if (!error.status) console.error('Site request failed', error.code || error.name)
-    json(res, error.status || 500, { error: error.status ? error.message : 'Game Room is unavailable.' })
+    json(res, error.status || 500, {
+      error: error.status ? error.message : 'Game Room is unavailable.',
+      ...(error.field ? { field: error.field } : {}),
+    })
   }
 })
 

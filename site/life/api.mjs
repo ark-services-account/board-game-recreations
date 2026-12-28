@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { db, record } from '../records.mjs'
+import { db, play as count, record } from '../records.mjs'
 import { profile } from '../avatars.mjs'
 import { read } from '../accounts.mjs'
 import portraits from '../portraits.json' with { type: 'json' }
@@ -144,6 +144,7 @@ export async function lifeRequest(req, user) {
     save.run(g.code, now, JSON.stringify(g))
     if (g.phase === 'finished' || (g.phase === 'opening' && !g.spin)) {
       const winners = g.winners?.map((i) => g.players[i].name).join(', ') || null
+      count('life', g.code, g.code, !!winners)
       g.players.forEach((p, i) =>
         record(
           p.account,

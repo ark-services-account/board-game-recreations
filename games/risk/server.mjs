@@ -11,7 +11,7 @@ const installed = existsSync(join(root, 'edition/edition.mjs'))
 const engine = installed ? await import('./engine.mjs') : null
 const data = installed ? await import('./edition/edition.mjs') : null
 const points = installed ? JSON.parse(readFileSync(join(root, 'edition/points.json'))) : []
-let db, saveRecord
+let db, saveRecord, countPlay
 function init() {
   if (db) return
   const path = process.env.DATABASE_PATH || 'data/ark.sqlite'
@@ -32,6 +32,7 @@ function save(r) {
   db.prepare('INSERT OR REPLACE INTO campaigns VALUES(?,?)').run(r.code, JSON.stringify(r))
 }
 function record(r) {
+  if (r.g) countPlay('risk', r.code, r.code, r.g.phase === 'over')
   for (const p of r.seats)
     if (p.user)
       saveRecord(
@@ -245,6 +246,7 @@ function handle(a, user) {
           r.g = engine.start(r.seats.map(seat), r.mode)
           r.initial = r.g.board.map((t) => t.owner)
           r.next = Date.now() + 1200
+          countPlay('risk', r.code)
         }
       }
     } else {
@@ -305,7 +307,7 @@ export async function risk(req, res, user) {
         check(body.length <= 4096)
       }
       init()
-      saveRecord ??= (await import('../../site/records.mjs')).record
+      if (!saveRecord) ({ record: saveRecord, play: countPlay } = await import('../../site/records.mjs'))
       res.end(JSON.stringify(handle(JSON.parse(body), user)))
     } catch (e) {
       res.statusCode = 400

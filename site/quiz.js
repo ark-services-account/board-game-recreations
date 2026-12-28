@@ -15,6 +15,10 @@ async function request(data) {
 // Only a host with the private pairing link can send a room to this display.
 const tvMode=location.pathname==='/tv'
 let displayKey
+// Count the visit. Results and rooms never depend on this.
+if (!tvMode) fetch('/api/account', {
+  method:'POST', headers:{'Content-Type':'application/json','X-Ark':'1'}, body:JSON.stringify({action:'sync',page:'quiz',view:true})
+}).catch(()=>{})
 function stored(key) {
   try { return localStorage.getItem(key) } catch { return null }
 }

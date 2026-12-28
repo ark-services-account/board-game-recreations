@@ -116,7 +116,7 @@ const reported = new Map<string,string>();
 function report(code: string) {
   const room = store.matchState(code);
   const match = room.match;
-  if (!match || !room.players.some(p => p.accountDigest)) return;
+  if (!match) return;
   const status = room.phase === 'finished' ? 'finished' : 'playing';
   if (reported.get(code) === match + status) return;
   if (reported.size > 2000) reported.clear();

@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 import { isIP } from 'node:net'
 import { db, history, session } from './records.mjs'
 import { profile, saveAvatar } from './avatars.mjs'
+import { isAdmin, problem, stats, visit } from './stats.mjs'
 import portraits from './portraits.json' with { type: 'json' }
 
 const derive = promisify(scrypt)
@@ -10,8 +11,8 @@ const digest = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 30 * 86400
 const games = ['slump', 'hotel-tycoon', 'risk', 'categories', 'life', 'racing', 'destination-london']
 const rates = new Map()
-const fail = (status, message) => {
-  throw Object.assign(Error(message), { status })
+const fail = (status, message, field, reason) => {
+  throw Object.assign(Error(message), { status, field, reason })
 }
 const cookie = (req) => /(?:^|;\s*)ark_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1]
 export const identify = (req) => (cookie(req) ? session(digest(cookie(req))) : null)
@@ -30,17 +31,23 @@ export async function read(req, maximum = 8192) {
   fail(400, 'Expected a JSON object.')
 }
 
-function limit(req, auth) {
+function address(req) {
   const cf = req.headers['cf-connecting-ip']
-  const ip =
-    process.env.TRUST_CLOUDFLARE === '1' && typeof cf === 'string' && isIP(cf) ? cf : req.socket.remoteAddress
-  const key = ip + (auth ? '/auth' : '/social')
+  return process.env.TRUST_CLOUDFLARE === '1' && typeof cf === 'string' && isIP(cf) ? cf : req.socket.remoteAddress
+}
+
+function allowed(key, maximum) {
   const now = Date.now()
   if (!rates.has(key) || rates.get(key).until < now) {
-    if (rates.size > 20000) fail(429, 'Please try again later.')
+    if (rates.size > 20000) return false
     rates.set(key, { until: now + 60000, count: 0 })
   }
-  if (++rates.get(key).count > (auth ? 15 : 300)) fail(429, 'Please try again in a minute.')
+  return ++rates.get(key).count <= maximum
+}
+
+function limit(req, auth) {
+  if (!allowed(address(req) + (auth ? '/auth' : '/social'), auth ? 15 : 300))
+    fail(429, auth ? 'Too many tries. Wait a minute, then try again.' : 'Please try again in a minute.')
 }
 setInterval(() => {
   const now = Date.now()
@@ -61,23 +68,68 @@ function setCookie(res, token) {
   )
 }
 
-async function authenticate(res, action, { name, password }) {
-  if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{3,20}$/.test(name))
-    fail(400, 'Use 3–20 letters, numbers, underscores or dashes.')
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128)
-    fail(400, 'Use a password of 8–128 characters.')
+const guessable = new Set(
+  `password password1 password12 password123 passw0rd 12345678 123456789 1234567890 87654321 qwertyui
+  qwertyuiop qwerty12 qwerty123 iloveyou letmein1 football baseball sunshine princess superman welcome1
+  abc12345 abcd1234 1q2w3e4r liverpool arsenal1 chelsea1`.split(/\s+/),
+)
+
+function checkName(name) {
+  if (name.length < 2) fail(400, 'Enter a name with at least 2 characters.', 'name', 'name-short')
+  if (name.includes('@')) fail(400, 'Choose a player name. An email address won’t work here.', 'name', 'name-email')
+  if (name.length > 20) fail(400, 'Keep your name to 20 characters or fewer.', 'name', 'name-long')
+  if (!/^[A-Za-z0-9 _-]+$/.test(name))
+    fail(400, 'Use only the letters A to Z, numbers, spaces, dashes and underscores.', 'name', 'name-symbols')
+}
+
+function checkPassword(name, password) {
+  if (!password) fail(400, 'Enter a password.', 'password', 'password-short')
+  if (password.length < 8)
+    fail(400, `Use at least 8 characters. Yours has ${password.length}.`, 'password', 'password-short')
+  if (password.length > 128) fail(400, 'Keep your password to 128 characters or fewer.', 'password', 'password-long')
+  const plain = password.toLowerCase()
+  if (guessable.has(plain) || plain === name.toLowerCase() || /^(.)\1+$/.test(plain))
+    fail(400, 'That password is too easy to guess. Try three random words.', 'password', 'password-guessable')
+}
+
+async function authenticate(res, action, input) {
+  try {
+    return await enter(res, action, input)
+  } catch (error) {
+    if (error.reason) problem(error.reason)
+    throw error
+  }
+}
+
+async function enter(res, action, input) {
+  // Phone keyboards often add a space after a suggested word.
+  let name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : ''
+  const password = typeof input.password === 'string' ? input.password : ''
+  if (action === 'register') {
+    checkName(name)
+    checkPassword(name, password)
+  } else {
+    if (!name) fail(400, 'Enter your account name.', 'name')
+    if (!password) fail(400, 'Enter your password.', 'password')
+    if (password.length > 128) fail(401, 'Wrong password. Try again.', 'password', 'login-password')
+  }
   const row = db.prepare('SELECT * FROM users WHERE name=?').get(name)
   const salt = row?.salt || randomBytes(16).toString('hex')
   const hash = await derive(password, salt, 64)
+  const matches = row && timingSafeEqual(hash, Buffer.from(row.hash, 'hex'))
   if (action === 'register') {
+    // The right password signs an existing player in, e.g. when a slow connection hid the first reply.
     if (
-      !db
-        .prepare('INSERT OR IGNORE INTO users(name,salt,hash) VALUES(?,?,?)')
-        .run(name, salt, hash.toString('hex')).changes
+      !matches &&
+      (row ||
+        !db
+          .prepare('INSERT OR IGNORE INTO users(name,salt,hash,created) VALUES(?,?,?,?)')
+          .run(name, salt, hash.toString('hex'), Date.now()).changes)
     )
-      fail(409, 'That name is already taken.')
-  } else if (!row || !timingSafeEqual(hash, Buffer.from(row.hash, 'hex')))
-    fail(401, 'Check your name and password.')
+      fail(409, `${row?.name ?? name} is already taken. If that’s you, sign in. If not, try another name.`, 'name', 'name-taken')
+  } else if (!row)
+    fail(401, 'No account has that name. Check the spelling or create an account.', 'name', 'login-name')
+  else if (!matches) fail(401, 'Wrong password. Try again.', 'password', 'login-password')
   const token = randomBytes(32).toString('hex')
   name = row?.name ?? name
   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token), name, Date.now() + lifetime * 1000)
@@ -136,9 +188,16 @@ export async function account(req, res, user) {
     return { name: null }
   } else if (action !== 'sync') {
     if (!name) fail(401, 'Sign in first.')
+    if (action === 'stats') {
+      if (!isAdmin(name)) fail(403, 'Only the Game Room owner can see this.')
+      return stats()
+    }
     if (action === 'avatar') saveAvatar(name, input)
     else social(name, input)
   }
+  const ip = address(req)
+  const view = input.view === true && allowed(ip + '/view', 60)
+  visit({ ip, agent: req.headers['user-agent'], page: games.includes(game) ? game : input.page, view, member: name })
   if (!name) return { name: null }
   const now = Date.now()
   db.prepare('UPDATE users SET seen=?,activity=? WHERE name=?').run(
@@ -159,5 +218,5 @@ export async function account(req, res, user) {
   const invites = db
     .prepare('SELECT sender,game,code FROM invites WHERE recipient=? AND created>? ORDER BY created DESC')
     .all(name, now - 1800000)
-  return { name, avatar, portraits, friends, invites, ...history(name) }
+  return { name, ...(isAdmin(name) ? { admin: true } : {}), avatar, portraits, friends, invites, ...history(name) }
 }

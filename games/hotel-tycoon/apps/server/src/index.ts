@@ -331,7 +331,7 @@ async function resolvePortrait(ws: WebSocket) {
 }
 const sessions = new WeakMap<WebSocket,string>();
 function report(room: Room,status: string) {
-  if (!room.accounts.size || room.reported === status) return;
+  if (room.reported === status) return;
   room.reported = status;
   const players = room.seats.map(({id,name}) => ({id,name,digest:room.accounts.get(id)}));
   const winners = room.game?.winnerSeatId ? [room.game.winnerSeatId] : [];
