@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { landscape } from './landscape.js'
 import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 const width = 21,
@@ -132,7 +133,9 @@ export function roads(board) {
   }
   const edges = [],
     paths = new Map(),
-    samples = []
+    samples = nodes
+      .filter((n) => !links[n.id].length)
+      .flatMap((n) => [n, { x: n.x - 0.17, z: n.z }, { x: n.x + 0.17, z: n.z }])
   for (const p of nodes)
     for (const id of p.next) {
       const q = nodes[id]
@@ -287,14 +290,12 @@ function paintSpaces(c, board, route) {
   }
 }
 // Draw the whole road in one pass per ink. Shared edges stay continuous through bends and forks.
-function print(c, board, route, image) {
+function print(c, board, route) {
   const { nodes } = board
   c.save()
   c.scale(c.canvas.width / width, c.canvas.height / height)
   c.translate(width / 2, height / 2 - mid)
-  c.fillStyle = '#688643'
-  c.fillRect(-10.5, -13, 21, 24)
-  if (image) c.drawImage(image, -10.5, -13, 21, 24)
+  route.plantable = landscape(c)
   // Keep the folding seam behind the ink so it cannot be mistaken for a divider.
   c.fillStyle = '#291b1380'
   c.fillRect(-10.5, mid - 0.029, 21, 0.045)
@@ -337,7 +338,10 @@ function print(c, board, route, image) {
     }
   c.lineCap = c.lineJoin = 'round'
   for (const [path, ink, weight] of [
-    [elevated, '#036344', 1.75],
+    [elevated, '#225332', 1.75],
+    [elevated, '#477533', 1.57],
+    [line, '#183f2f50', 1.16],
+    [line, '#23341b75', 1.105],
     [line, '#241f17', 1.046],
     [line, '#fff9e0', 1],
     [line, '#271a10', 0.883],
@@ -393,7 +397,7 @@ function elevation(x, z, raised) {
   }
   return h
 }
-export function tabletop(scene, board, random, refresh, low) {
+export function tabletop(scene, board, random, low) {
   const wood = stock(random, true),
     paper = stock(random, false)
   const desk = new T.Mesh(
@@ -429,13 +433,6 @@ export function tabletop(scene, board, random, refresh, low) {
   const raised = print(ctx, board, route)
   const sheet = finish(ctx)
   sheet.wrapS = sheet.wrapT = T.ClampToEdgeWrapping
-  const art = new Image()
-  art.onload = () => {
-    print(ctx, board, route, art)
-    sheet.needsUpdate = true
-    refresh()
-  }
-  art.src = new URL('./countryside.jpg', import.meta.url).href
   const geo = new T.PlaneGeometry(width, height, width * 11, height * 11).rotateX(-Math.PI / 2)
   const xyz = geo.attributes.position
   for (let i = 0; i < xyz.count; i++) xyz.setY(i, elevation(xyz.getX(i), xyz.getZ(i) + mid, raised))

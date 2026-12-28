@@ -45,7 +45,7 @@ const assets = new Map(
     'risk.svg',
     'racing/app.webmanifest', 'racing/icon-192.png', 'racing/icon-512.png',
     'life/index.html', 'life/play.js', 'life/scene.js', 'life/style.css', 'life/cover.jpg',
-    'life/table.js', 'life/countryside.jpg', 'life/pieces.js', 'life/motion.mjs', 'life/countryside.js', 'life/landmarks.js', 'life/treasury.js',
+    'life/table.js', 'life/landscape.js', 'life/vignettes.js', 'life/pieces.js', 'life/motion.mjs', 'life/countryside.js', 'life/landmarks.js', 'life/treasury.js',
     'quiz.html',
     'categories/index.html',
     'categories/admin.html',
@@ -83,7 +83,7 @@ const lifeAssets = '/life/assets/' + encodeURIComponent(process.env.BUILD_SHA ||
 for (const page of ['/index.html', '/life/index.html']) {
   assets.set(page, Buffer.from(assets.get(page).toString().replaceAll('/life/assets/', lifeAssets)))
 }
-for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js', 'table.js', 'countryside.jpg', 'motion.mjs', 'countryside.js', 'landmarks.js', 'treasury.js']) {
+for (const file of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'pieces.js', 'table.js', 'landscape.js', 'vignettes.js', 'motion.mjs', 'countryside.js', 'landmarks.js', 'treasury.js']) {
   assets.set(lifeAssets + file, assets.get('/life/' + file))
 }
 

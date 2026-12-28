@@ -92,21 +92,14 @@ export function createScene(canvas, b, onTap) {
   const [wx, wz, r] = b.wheel
   let seed = 4560
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const { surface, bridge, targets, space, deckHeight, route, spanAt } = tabletop(
-    scene,
-    b,
-    rand,
-    () => {
-      dirty = 3
-    },
-    lowPower,
-  )
-  const village = countryside(scene, b, rand, route.clear)
+  const { surface, bridge, targets, space, deckHeight, route, spanAt } = tabletop(scene, b, rand, lowPower)
+  const village = countryside(scene, b, rand, route)
   const funds = treasury(scene, colours)
   const town = landmarks(scene, deckHeight, route.clear),
     signs = signposts(scene, b),
     burst = celebration(scene)
-  let arrival = null
+  let arrival = null,
+    replay = null
   const { wheel, housing } = dial(scene, texture(face(1024, true)), wx, wz, r, sectors)
   const cars = []
   const routeMarker = new T.Group()
@@ -285,9 +278,9 @@ export function createScene(canvas, b, onTap) {
     home = !g || g.phase === 'lobby'
     place()
     funds.update(home ? null : animate && previous ? previous : g)
+    if (home) replay = null
     if (home || previous?.turn !== g.turn || animate || ['move', 'start', 'route'].includes(g.phase)) {
       arrival = null
-      town.display(null)
     }
     if (home) {
       turnWheel = null
@@ -450,6 +443,14 @@ export function createScene(canvas, b, onTap) {
       hit.object.parent.parent === bridge
     ) {
       const id = space(hit.point, hit.object)
+      if (!reduced && hit.object.parent === surface) {
+        const tile = village.hit(ray, hit.distance) ?? (id < 0 ? village.pick(hit.point) : null)
+        if (tile != null) {
+          replay = { tile, time: performance.now() }
+          dirty = 3
+          return
+        }
+      }
       if (id >= 0) onTap('tile', id)
     } else if (hit.object.parent === wheel || hit.object.parent === housing) {
       if (home)
@@ -490,7 +491,8 @@ export function createScene(canvas, b, onTap) {
     requestAnimationFrame(frame)
     if (document.hidden) return
     // Keep the passive scenery from monopolising the GPU on slower browsers.
-    const resting = !move && !turnWheel && dirty <= 0 && (!arrival || t - arrival.time > 1600)
+    if (replay && (move || t - replay.time >= 2100)) replay = null
+    const resting = !replay && !move && !turnWheel && dirty <= 0 && (!arrival || t - arrival.time > 1600)
     if (resting && (g?.phase === 'lobby' || document.querySelector('dialog[open]'))) return
     if (resting && (reduced || t - lastFrame < (economy ? 440 : lowPower ? 105 : 64))) return
     if (!economy && lastFrame && dirty > 0 && !reduced) {
@@ -566,7 +568,7 @@ export function createScene(canvas, b, onTap) {
             change: i === g.me ? cashEffect(before, p) : 0,
             special: ['degree', 'wedding', 'baby', 'retire', 'mansion', 'cottage'].includes(tile.kind),
           }
-          town.display(tile.id)
+          arrival.tile = tile.id
         }
         if (landed !== move.count) {
           move.count = landed
@@ -598,7 +600,9 @@ export function createScene(canvas, b, onTap) {
     const elapsed = arrival && showTown ? t - arrival.time : -1
     const f = clamp(elapsed / 620, 0, 1)
     const pop = f === 0 ? 0 : f === 1 ? 1 : 1 + (2.7 * (f - 1) + 1.7) * (f - 1) ** 2
-    const footprint = town.frame(reduced ? 0 : t * 0.001, car, pop, overview)
+    const time = reduced ? 0 : t * 0.001
+    const landing = arrival && !reduced ? (t - arrival.time) / 1000 : -1
+    town.frame(time, arrival?.tile, landing)
     const road = showTown && !move && ['start', 'route'].includes(g.phase)
     signs.frame(g, road ? targets[g.players[g.turn].pos] : car, road, tilt, angle)
     burst(car, elapsed, arrival?.change, arrival?.special)
@@ -713,7 +717,8 @@ export function createScene(canvas, b, onTap) {
       scene.fog.far = T.MathUtils.lerp(scene.fog.far, dist + 16, mix)
     }
     active.updateMatrixWorld()
-    if (!closeup) village(reduced ? 0 : t * 0.001, footprint)
+    if (!closeup)
+      village.update(time, replay?.tile ?? arrival?.tile, replay ? (t - replay.time) * 0.001 : landing)
     if (
       (move?.spin.path && move.ms > spinMs + revealMs) ||
       (!reduced && t - lastShadow > (turnWheel ? 100 : 650))
