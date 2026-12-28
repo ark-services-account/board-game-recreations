@@ -1,3 +1,4 @@
+import { circuitRoutes, completed, inFront, closing, doubles } from './circuit.mjs'
 import { funds, boost, descriptions, openBook, payout, stakes, races } from './book.mjs'
 import config from './config.json' with { type: 'json' }
 import { advance, laneRoutes } from './course.mjs'
@@ -181,7 +182,7 @@ function roll(g, i, a, now, automatic = false) {
     else if (r.traffic) notes.push('Traffic missed')
   }
   r.slow = r.traffic = 0
-  const bonus = advance(board, horse[r.id], r, { move: 0 }, null, null).bonus
+  const bonus = !g.circuit && advance(board, horse[r.id], r, { move: 0 }, null, null).bonus
   if (bonus) {
     move += boost(r.grade)
     r.used = true
@@ -189,7 +190,15 @@ function roll(g, i, a, now, automatic = false) {
   }
   if (['advance_1', 'late_advance', 'hold_advance'].includes(effect)) {
     const extra =
-      effect === 'advance_1' ? 1 : effect === 'hold_advance' ? (die <= 2 ? 2 : 0) : r.pos >= 12 ? 2 : 0
+      effect === 'advance_1'
+        ? 1
+        : effect === 'hold_advance'
+          ? die <= 2
+            ? 2
+            : 0
+          : (g.circuit ? closing(r) : r.pos >= 12)
+            ? 2
+            : 0
     move += extra
     notes.push(card[tacticId].name + (extra ? ' +' + extra : ' missed'))
   }
@@ -214,6 +223,7 @@ function roll(g, i, a, now, automatic = false) {
 }
 function optionsForRoll(g) {
   const m = g.last[0]
+  if (g.circuit) return circuitRoutes(g.runners, g.turn, m.die, m.steps)
   return laneRoutes(board, g.runners, g.turn, m.die, m.steps)
 }
 function moveAlong(g, route, now) {
@@ -223,10 +233,15 @@ function moveAlong(g, route, now) {
   const planned = g.phase === 'ROUND_ROUTE'
   m.path = route.path
   m.planned = planned
-  m.move = route.pos - r.pos
-  const blocker = g.runners.findIndex(
-    (other) => other.pos === r.pos + 1 && other.lane === r.lane && other.pos < board.sectors,
-  )
+  m.move = g.circuit
+    ? route.path.slice(1).filter((v, k) => v.lane === route.path[k].lane).length
+    : route.pos - r.pos
+  if (route.bonus) m.notes.push(doubles[route.bonus].name + ' ×2')
+  const blocker = g.circuit
+    ? inFront(g.runners, i)
+    : g.runners.findIndex(
+        (other) => other.pos === r.pos + 1 && other.lane === r.lane && other.pos < board.sectors,
+      )
   if (blocker >= 0) m.notes.push('Blocked by #' + (blocker + 1))
   if (r.lane !== route.lane) m.notes.push('Lane ' + r.lane + ' → ' + route.lane)
   if (route.stuck) m.notes.push('Boxed in')
@@ -234,7 +249,7 @@ function moveAlong(g, route, now) {
   r.pos = route.pos
   r.lane = route.lane
   r.lastRoll = m
-  if (r.pos === board.sectors) g.finish.push(i)
+  if (g.circuit ? completed(r) : r.pos === board.sectors) g.finish.push(i)
   g.phase = 'ROUND_RESOLVE'
   g.deadline = now + (r.bot ? 1150 : planned ? 1250 : 1700)
 }
@@ -403,6 +418,7 @@ export function transition(state, { type, i, now, ...a }) {
       if (a.meeting === true) {
         g.meeting = true
         if (a.lanes === true) g.lanes = true
+        if (g.lanes && a.circuit === true) g.circuit = true
         g.heats = g.solo ? 2 : 6
       }
     }
@@ -586,6 +602,7 @@ export function project(g, i) {
     winners,
     players,
     ...(g.lanes ? { lanes: true } : {}),
+    ...(g.circuit ? { circuit: true } : {}),
     ...(g.meeting ? { meeting: true, programme: g.programme } : {}),
     ...(g.cash ? { cash: true, turn: g.turn, first: g.first } : {}),
     me: i,

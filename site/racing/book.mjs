@@ -1,3 +1,4 @@
+import { oddsGrid } from './circuit.mjs'
 // House rules for play money only. Amounts are whole pounds.
 export const rollMs = (bot) => (bot ? 390 : 570)
 export const travelMs = (bot) => (bot ? 630 : 960)
@@ -44,7 +45,11 @@ export function openBook(g) {
     : (g.heat - 1) % g.runners.length
   g.runners.forEach((r, i) => {
     const draw = (i - g.first + g.runners.length) % g.runners.length
-    r.odds = g.meeting ? oddsFor(r.grade, r.lane) : 4 + Math.floor(draw / 2)
+    r.odds = g.circuit
+      ? oddsGrid[r.lane - 1][r.grade - 1]
+      : g.meeting
+        ? oddsFor(r.grade, r.lane)
+        : 4 + Math.floor(draw / 2)
     r.slow = 0
     r.traffic = 0
   })

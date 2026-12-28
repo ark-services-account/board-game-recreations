@@ -1,4 +1,30 @@
 import {
+  bills,
+  colours,
+  shades,
+  line,
+  completed,
+  closing,
+  remaining,
+  inFront,
+  progress,
+  gradeZones,
+  oddsGrid,
+  doubles,
+  fences,
+} from './circuit.mjs'
+import hasPrint from './print.js'
+const billArt = (n, i) =>
+  hasPrint
+    ? '<span class="bill" style="background-image:url(' +
+      new URL('./printed.jpg', import.meta.url).href +
+      ');background-position:' +
+      ((i % 4) * 100) / 3 +
+      '% ' +
+      (i < 4 ? 600 / 7 : 100) +
+      '%"></span>'
+    : ''
+import {
   bank,
   awards,
   funds,
@@ -70,7 +96,8 @@ const tool = (k, label, action = k) =>
 const row = (html) => `<div class="row">${html}</div>`
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 const avatar = (a) => `<img class="avatar" alt="" src="/avatars/${a.id ?? a.preset}?v=${a.revision || 0}">`
-const silk = (id, i) => `<b class="silk" style="--silk:${horse[id].color}">${i + 1}</b>`
+const silk = (id, i) =>
+  `<b class="silk" style="--silk:${g?.circuit ? colours[i] : horse[id].color};color:${g?.circuit && [0, 2, 4].includes(i) ? 'white' : '#102e27'}">${i + 1}</b>`
 const region = (id) => board.regions.find((r) => horse[id][r.name.toLowerCase() + '_bonus']).name
 const sheet = el('sheet'),
   dock = el('dock'),
@@ -366,7 +393,7 @@ function tour(step = 0) {
   const pages = [
     [
       'Plan your stable',
-      'Start with £20,000 in play money. The biggest bank wins. Before race one, pair one grade with each race. Grade 1 is strongest. Save it for a big prize.',
+      `Start with £20,000 in play money. The biggest bank wins. Before race one, pair one grade with each race. Grade 1 is strongest. ${!g || g.circuit ? 'Pass the red line twice. Each bend costs one step per lane number.' : 'Save it for a big prize.'}`,
       '<div class="lessonArt"><div class="miniRace">♞ <b>Grand Trophy</b><strong>£100,000</strong></div><div class="miniRace">Grade 1 <span>Favourite stretch</span> +3</div></div>',
     ],
     [
@@ -386,7 +413,7 @@ function tour(step = 0) {
         ? 'The lowest lane starts. Play a tactic if you like, then roll. First across space 18 wins.'
         : practiceBlock
           ? 'Three steps forward and one out put you in front of the blue horse. It must change lanes or stop if trapped. In a race, pick a marker and confirm with Move.'
-          : 'The lowest lane starts. Roll after any tactic. Moving one lane out costs one step. A natural 6 allows one step in. Try rolling, then block the blue horse.',
+          : 'The lowest lane starts. Moving out costs one step. A natural 6 allows one step in. Try rolling, then block the blue horse.',
       '<div class="lessonArt"><div class="practiceLane"><b class="' +
         (practiceBlock ? 'cutAcross' : practiceRoll ? 'gallop' : '') +
         '">♞</b></div>' +
@@ -416,16 +443,21 @@ function tour(step = 0) {
     'tour',
   )
 }
+function zoneList() {
+  return Object.entries(doubles)
+    .map(([k, z]) => row('<b>' + k + ' · ' + z.name + '</b>Grades ' + z.grades.join(', ')))
+    .join('')
+}
 function meetingHelp() {
   show(
     'Dice & betting',
     `<div class="rules">${btn('tour:0', 'Replay walkthrough', 'primary')}
- <h3>Plan before the draw</h3><p>Start with £20,000 in play money. Each player races one horse. Practice adds five automated rivals. Choose a unique grade per race in your private stable plan, then lock it with your first horse. Grades 1–2 earn +3, 3–4 earn +2 and 5–6 earn +1 the first time a turn starts in that horse’s favourite stretch.</p>
+ <h3>Plan before the draw</h3><p>Start with £20,000 in play money. Each player races one horse. Practice adds five automated rivals. Choose a unique grade per race in your private stable plan, then lock it with your first horse. ${g && !g.circuit ? 'Grades 1–2 earn +3, 3–4 earn +2 and 5–6 earn +1 in their preferred stretch.' : 'Your grade determines which marked spaces double a roll.'}</p>
  <h3>Read the book</h3><p>Each race draws new lanes. The runner number identifies the silk. A lower grade number and an inside lane give shorter odds. Bet any whole amount up to your bank on one winner, or pass. Stakes are public, picks are secret. At 5/1 a winning £2,000 returns £12,000 including your stake.</p>
- <h3>Race to 18</h3><p>Lowest lane starts, then turns follow the numbered silks. You have 30 seconds. Tap a card to inspect it and choose a rival if needed. Tap the die to roll. Timeouts roll without a card. Hedges are automatic.</p>
+ ${!g || g.circuit ? '<h3>Pass the red line twice</h3><p>Race along the opening straight, then complete one full lap. The second crossing wins. Each bend has one space in lane 1 through six in lane 6. Changing lanes on a bend requires a shared edge.</p><h3>Double up</h3><p>Land on a matching mark to add the die once. Early Pace (EP) applies on the opening straight only. Quicken Up (QU) and Finish Well (FW) are on the far side. A six still allows just one inward step.</p>' + zoneList() : '<h3>Race to 18</h3>'}<p>Lowest lane starts, then turns follow the numbered silks. You have 30 seconds. Tap a card to inspect it and choose a rival if needed. Tap the die to roll. Timeouts roll without a card. Hedges are automatic.</p>
  ${!g || g.lanes ? '<h3>Change lanes and block</h3><p>Lane 1 is inside. Each step moves forward or one lane out. A natural 6 also allows one step in. No diagonal moves, immediate reversals or passing through horses. Finish directly ahead of a rival to block their next step. They must detour or stop if boxed in.</p><p>Tap a marked space or a lane button to preview the path. Confirm with Move. Forced moves happen automatically. After 30 seconds the server chooses the route with the most forward progress. Crossing the line clears the lane. Changing lanes never changes the odds.</p>' : ''}
  <h3>Settle up</h3><p>Two runners pay first place. Three or four pay the first two. Five or six pay the first three. The biggest bank wins, then most winning bets, then race wins. Identical records share victory.</p>
- <p>House values apply to the prize cards, grade bonuses and odds. The odds are 2/1 plus two per grade above 1 and one per lane beyond the inside.</p>
+ <p>${g && !g.circuit ? 'House values apply to the prize cards, grade bonuses and odds.' : 'Use the Bookie’s Board for the printed odds and notes. Prize cards and tactics use house rules.'}</p>
  ${btn('close', 'Got it', 'primary')}</div>`,
     'help',
   )
@@ -442,10 +474,10 @@ function stablePlan() {
  ${g.programme
    .map((_, i) =>
      row(`<span><b>${i + 1} · ${raceAt(g, i).name}</b><small>${awards(g, i).map(money).join(' / ')}</small></span>
- <select data-heat="${i}" aria-label="Grade for race ${i + 1}" ${locked ? 'disabled' : ''}>${[1, 2, 3, 4, 5, 6].map((n) => '<option value="' + n + '" ' + (n === grades[i] ? 'selected' : '') + '>G' + n + ' · +' + boost(n) + '</option>').join('')}</select>`),
+ <select data-heat="${i}" aria-label="Grade for race ${i + 1}" ${locked ? 'disabled' : ''}>${[1, 2, 3, 4, 5, 6].map((n) => '<option value="' + n + '" ' + (n === grades[i] ? 'selected' : '') + '>G' + n + (g.circuit ? ' · ' + gradeZones(n) : ' · +' + boost(n)) + '</option>').join('')}</select>`),
    )
    .join('')}
- <small>Use each grade at most once. Grade 1 is strongest. The bonus applies in your horse’s favourite stretch. Prizes use house values.</small>${btn('close', 'Back to horses', 'primary')}`,
+ <small>Use each grade at most once. Grade 1 is strongest. ${g.circuit ? 'Marked zones double a roll for the listed grade.' : 'The bonus applies in your horse’s favourite stretch.'} Prizes use house values.</small>${btn('close', 'Back to horses', 'primary')}`,
     'stable',
   )
 }
@@ -519,6 +551,46 @@ function ticket() {
       ? 'No bet this heat'
       : 'No bet placed yet'
 }
+function printedBook() {
+  return (
+    '<details><summary>Odds table · lane by grade</summary><table class="priceGrid"><tr><th>Lane</th>' +
+    [1, 2, 3, 4, 5, 6].map((n) => '<th>G' + n + '</th>').join('') +
+    '</tr>' +
+    oddsGrid
+      .map(
+        (row, i) =>
+          '<tr><th>' +
+          (i + 1) +
+          '</th>' +
+          row.map((n) => '<td>' + (n === 1 ? 'EVS' : n + '/1') + '</td>').join('') +
+          '</tr>',
+      )
+      .join('') +
+    '</table></details><details><summary>Play money · eight denominations</summary><div class="banknotes">' +
+    bills.map((n, i) => btn('bill:' + i, billArt(n, i) + money(n))).join('') +
+    '</div></details>'
+  )
+}
+function inspectBill(i) {
+  const n = bills[i]
+  const can =
+    g.own &&
+    g.phase === 'FORECAST' &&
+    g.own.bet === undefined &&
+    draft.runner != null &&
+    g.players[g.me].score >= n
+  show(
+    money(n),
+    '<div class="noteZoom">' +
+      billArt(n, i) +
+      '</div><p>Play money · ' +
+      (g.own ? available() + ' available' : 'Bookmaker') +
+      '</p>' +
+      (can ? btn('useNote:' + i, 'Select this stake', 'primary') : '') +
+      btn('ledger', 'Back to bookmaker'),
+    'money',
+  )
+}
 function ledger() {
   show(
     'Bookmaker',
@@ -526,7 +598,7 @@ function ledger() {
   ${g.own ? `<b>${available()} available</b>${reserved() ? '<small>' + money(reserved()) + ' reserved · Bank ' + balance(g.me) + '</small>' : ''}<p>${ticket()}</p>` : ''}
   ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + (g.meeting ? '<small>Grade ' + r.grade + ' · Draw ' + (r.draw ?? r.lane) + '</small>' : '') + '</b><strong>' + r.odds + '/1</strong>')).join('')}
   ${stakesList()}</div><p>${g.meeting ? raceAt(g).name : 'Prize money'} · ${awards(g).map(money).join(' / ')}</p>
-  ${btn('standings', 'Race order & accounts')}${btn('close', 'Back to race', 'primary')}`,
+  ${g.circuit ? printedBook() : ''}${btn('standings', 'Race order & accounts')}${btn('close', 'Back to race', 'primary')}`,
     'ledger',
   )
 }
@@ -551,13 +623,14 @@ function betting() {
       .map((n) =>
         btn(
           'stake:' + n,
-          g.meeting ? '£' + n / 1000 + 'k' : money(n),
+          (g.circuit && bills.includes(n) ? billArt(n, bills.indexOf(n)) : '') +
+            (g.meeting ? '£' + n / 1000 + 'k' : money(n)),
           stake === n ? 'chosen' : '',
           n > account,
         ),
       )
       .join('')}</div>
-    ${g.meeting ? btn('custom', 'Other amount', 'small') : ''}
+    ${g.meeting ? btn('custom', 'Other amount', 'small') : ''} ${g.circuit ? btn('ledger', 'View notes', 'small') : ''}
     <small>${stake ? 'Returns ' + money(returnFor(stake, runner.odds)) + ' including stake · Risk ' + money(stake) : 'Choose a stake in play money'}</small>
     </div>${btn('bet', stake ? 'Place ' + money(stake) + ' bet' : 'Place bet', 'primary', !stake)}`
   )
@@ -586,10 +659,13 @@ function chooseRoute(index) {
   render()
 }
 function blockerAhead(r) {
+  if (g.circuit) return inFront(g.runners, g.runners.indexOf(r))
   return g.lanes
     ? g.runners.findIndex((x) => x.pos === r.pos + 1 && x.pos < board.sectors && x.lane === r.lane)
     : -1
 }
+const crosses = (r) => (g.circuit ? completed(r) : r.pos === board.sectors)
+const destination = (r) => (crosses(r) ? 'Finish' : g.circuit ? remaining(r) + ' left' : 'Space ' + r.pos)
 function laneControls(m, header, stub) {
   const routes = g.own?.routes
   if (!routes) return header + '<small>Rolled ' + m.die + ' · Choosing a route</small>' + stub
@@ -605,10 +681,11 @@ function laneControls(m, header, stub) {
     if (desc.at(-1)?.dir === dir) desc.at(-1).count++
     else desc.push({ dir, count: 1 })
   }
-  const summary = desc.map((part) => part.count + ' ' + part.dir).join(' · ')
+  const summary =
+    (end.bonus ? end.bonus + ' ×2 · ' : '') + desc.map((part) => part.count + ' ' + part.dir).join(' · ')
   const effect = end.stuck
     ? 'Boxed in after ' + (end.path.length - 1) + ' steps'
-    : end.pos === board.sectors
+    : crosses(end)
       ? 'Finish'
       : end.blocks >= 0
         ? 'Blocks #' + (end.blocks + 1)
@@ -622,15 +699,19 @@ function laneControls(m, header, stub) {
         '<b>Lane ' +
           r.lane +
           '</b><small>' +
-          (r.pos === board.sectors ? 'Finish' : 'Space ' + r.pos) +
+          destination(r) +
           '</small>' +
-          (r.blocks >= 0 ? '<em>Block #' + (r.blocks + 1) + '</em>' : ''),
+          (r.blocks >= 0
+            ? '<em>Block #' + (r.blocks + 1) + '</em>'
+            : r.bonus
+              ? '<em>' + r.bonus + ' ×2</em>'
+              : ''),
         i === selected ? 'chosen' : '',
       ),
     )
     .join('')}</div>
   <small class="pathText">${summary}${effect ? ' · <b>' + effect + '</b>' : ''}</small>
-  ${btn('move', 'Move to lane ' + end.lane + ' · ' + (end.pos === board.sectors ? 'Finish' : 'Space ' + end.pos), 'primary')}`
+  ${btn('move', 'Move to lane ' + end.lane + ' · ' + destination(end), 'primary')}`
 }
 function diceControls() {
   const i = g.turn,
@@ -668,6 +749,7 @@ function diceControls() {
     )
   const blocker = blockerAhead(r)
   const risk = [
+    g.circuit && !closing(r) ? gradeZones(r.grade) + ' ×2' : '',
     blocker >= 0 ? 'Blocked by #' + (blocker + 1) : '',
     r.slow ? '−' + r.slow + ' next roll' : '',
     r.traffic ? '−' + 2 * r.traffic + ' on 4+' : '',
@@ -803,11 +885,25 @@ function order() {
     ...g.runners
       .map((_, i) => i)
       .filter((i) => !g.finish.includes(i))
-      .sort((a, b) => g.runners[b].pos - g.runners[a].pos),
+      .sort((a, b) =>
+        g.circuit ? progress(g.runners[b]) - progress(g.runners[a]) : g.runners[b].pos - g.runners[a].pos,
+      ),
   ]
 }
 function finishText(i) {
   const k = g.finish.indexOf(i)
+  if (g.circuit && k < 0) {
+    const r = g.runners[i]
+    return (
+      'L' +
+      r.lane +
+      ' · ' +
+      (closing(r) ? 'Home' : progress(r) < 11 ? 'Opening' : 'Circuit') +
+      ' · ' +
+      remaining(r) +
+      ' left'
+    )
+  }
   return k >= 0
     ? '#' + (k + 1) + ' finished'
     : (g.lanes ? 'L' + g.runners[i].lane + ' · ' : '') + g.runners[i].pos + '/18'
@@ -842,7 +938,7 @@ function inspectRunner(i) {
   show(
     horse[r.id].name,
     `<p>${silk(r.id, i)} ${esc(g.players[i]?.name || 'Automated runner')} · ${finishText(i)}</p>
-    <p>Lane ${r.lane ?? i + 1}${g.meeting ? ' · Grade ' + r.grade + ' · +' + boost(r.grade) : ''} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
+    ${g.circuit ? '<p>' + shades[i] + ' · Draw ' + r.draw + ' · Grade ' + r.grade + ' · ' + r.odds + '/1</p><p>Doubles on ' + gradeZones(r.grade) + '</p>' : `<p>Lane ${r.lane ?? i + 1}${g.meeting ? ' · Grade ' + r.grade + ' · +' + boost(r.grade) : ''} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>`}
     ${blockerAhead(r) >= 0 ? '<p>Blocked by #' + (blockerAhead(r) + 1) + '. Move around them or stop if boxed in.</p>' : ''}
     ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? (g.cash ? 'Back this horse' : 'Choose for forecast') : 'Target runner', 'primary') : ''}
     ${!settings.flat ? btn('focus:' + i, 'View close up') : ''}${btn('standings', 'All runners')}`,
@@ -852,6 +948,7 @@ function inspectRunner(i) {
 function warning(t) {
   const r = g.runners[g.me]
   if (!r) return ''
+  if (g.circuit) return t.effect === 'late_advance' && !closing(r) ? 'No bonus until the home straight.' : ''
   if (g.cash) return t.effect === 'late_advance' && r.pos < 12 ? 'No bonus before sector 12.' : ''
   if (['hold_bonus', 'hold_advance'].includes(t.effect) && draft.pace !== 'hold')
     return 'Requires Hold for the bonus.'
@@ -869,7 +966,7 @@ function inspectCard(i, discard) {
     noRival = t.type === 'rival' && !rivals().length
   show(
     discard ? 'Played tactic' : 'Your tactics',
-    `<div class="paper ${t.type}"><small>${t.type}</small><div class="symbol">${t.symbol}</div><h2>${t.name}</h2><p>${g.cash ? descriptions[t.id] : t.description}</p></div>
+    `<div class="paper ${t.type}"><small>${t.type}</small><div class="symbol">${t.symbol}</div><h2>${t.name}</h2><p>${g.circuit && t.effect === 'late_advance' ? 'Add two steps if you start on the home straight.' : g.cash ? descriptions[t.id] : t.description}</p></div>
     ${!discard && hand.length > 1 ? row(btn('prev', '‹', 'arrow') + (cardIndex + 1) + ' / ' + hand.length + btn('nextCard', '›', 'arrow')) : ''}
     ${play ? `<p>${noRival ? 'All rivals have finished.' : warning(t)}</p>${btn('use', draft.card === cardIndex ? 'Put back' : t.type === 'rival' ? 'Select a rival' : 'Choose card', 'primary', noRival)}` : ''}`,
     discard ? 'discard' : 'hand',
@@ -1000,10 +1097,21 @@ function choose(hit, long = false) {
   tap()
   if (hit.route != null) return chooseRoute(hit.route)
   if (hit.sector != null) return inspectSpace(hit.sector)
+  if (hit.fence)
+    return show(
+      hit.fence,
+      '<p>Horses jump the hedge automatically.' +
+        (hit.fence === fences.get(14) ? ' The blue water lies just beyond the hedge.' : '') +
+        '</p>' +
+        btn('help', 'Course rules'),
+      'fence',
+    )
   if (hit.ledger) return ledger()
   if (hit.die && g.own?.routes && !long) return toast('Choose a highlighted space and confirm your move.')
   if (hit.die) return long || g.phase === 'FORECAST' ? cashHelp() : rollDice()
   if (hit.money) {
+    if (g.circuit && (long || g.phase !== 'FORECAST' || draft.runner == null))
+      return inspectBill(bills.indexOf(hit.money))
     if (g.phase === 'FORECAST' && g.own && g.own.bet === undefined && draft.runner != null) {
       if (hit.money > g.players[g.me].score) return toast('Not enough play money.')
       draft.stake = hit.money
@@ -1016,7 +1124,7 @@ function choose(hit, long = false) {
   if (hit.place) return long ? table.view(hit.place) : visit(hit.place)
   if (hit.pile)
     return show(
-      'Tactic deck',
+      g.circuit ? 'Really Nasty Cards' : 'Tactic deck',
       '<p>Three cards per player, dealt at the start of every heat. Played cards go to the discard pile. The full deck is shuffled before the next deal.</p>',
       'deck',
     )
@@ -1049,7 +1157,7 @@ function selection() {
     .map((id, i) =>
       btn(
         'target:' + i,
-        `<b class="horse" style="color:${horse[id].color}">♞</b><span>${horse[id].name}<small>${region(id)} +${boost(grade)}</small></span>`,
+        `<b class="horse" style="color:${g.circuit ? colours[g.me] : horse[id].color}">♞</b><span>${horse[id].name}<small>${g.circuit ? 'Doubles on ' + gradeZones(grade) : region(id) + ' +' + boost(grade)}</small></span>`,
         draft.runner === i ? 'chosen' : '',
       ),
     )
@@ -1154,7 +1262,7 @@ function flatTrack() {
     .map((r, i) =>
       btn(
         'target:' + i,
-        `${silk(r.id, i)}<span>${horse[r.id].name} · ${g.cash ? (r.odds ? r.odds + '/1' : '') : r.stamina + ' ⚡'}<progress max="18" value="${r.pos}"></progress></span><b>${g.lanes && r.lane ? 'L' + r.lane + ' · ' : ''}${r.pos}/18</b>`,
+        `${silk(r.id, i)}<span>${horse[r.id].name} · ${g.cash ? (r.odds ? r.odds + '/1' : '') : r.stamina + ' ⚡'}<progress max="${g.circuit && r.lane ? line(r.lane) : 18}" value="${r.pos}"></progress></span><b>${g.lanes && r.lane ? 'L' + r.lane + ' · ' : ''}${r.pos}/${g.circuit && r.lane ? line(r.lane) : 18}</b>`,
         'lane ' + (draft.runner === i ? 'chosen' : ''),
       ),
     )
@@ -1235,6 +1343,8 @@ function render() {
   dock.innerHTML =
     (lobbyMode ? '' : tool(folded ? 'open' : 'fold', folded ? 'Show controls' : 'Hide controls', 'fold')) +
     (folded ? '' : raceCard() + heading + dockContent())
+  const chosen = dock.querySelector('.destinations .chosen')
+  if (chosen) chosen.parentElement.scrollTop = chosen.offsetTop - chosen.parentElement.offsetTop
   if (active && !sheet.open)
     document.querySelector('main [data-do="' + CSS.escape(active) + '"]')?.focus({ preventScroll: true })
   el('flat').hidden = !settings.flat || lobbyMode
@@ -1385,6 +1495,13 @@ document.addEventListener('click', (e) => {
         id: g.own.candidates[draft.runner],
         plan: g.meeting && g.heat === 1 ? gradePlan() : undefined,
       })
+    case 'bill':
+      return inspectBill(i)
+    case 'useNote':
+      draft.stake = bills[i]
+      sheet.close()
+      render()
+      return
     case 'ledger':
       return ledger()
     case 'changeBet':

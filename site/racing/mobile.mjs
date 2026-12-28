@@ -1,6 +1,5 @@
 import test from 'node:test'
-import { point, laneOffset } from './course.mjs'
-import board from './board.json' with { type: 'json' }
+import { coursePoint, progress } from './circuit.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium, webkit, firefox } from 'playwright'
@@ -178,7 +177,7 @@ for (const engine of [chromium, webkit, firefox]) {
         p.setDefaultTimeout(9000)
         const errors = []
         p.on('pageerror', (e) => errors.push(e.message))
-        process.env.RACING_PRACTICE_SEED = '16'
+        process.env.RACING_PRACTICE_SEED = '69'
         let roll, planning
         p.on('websocket', (socket) =>
           socket.on('framereceived', ({ payload }) => {
@@ -208,6 +207,18 @@ for (const engine of [chromium, webkit, firefox]) {
         await tap('close')
         for (const key of ['target:0', 'pick', 'target:2', 'stake:2000']) await tap(key)
         assert.match(await p.locator('#dock').innerText(), /including stake/)
+        if (engine === chromium) {
+          await tap('ledger')
+          await p.locator('.priceGrid').locator('..').locator('summary').tap()
+          assert.equal(await p.locator('.priceGrid td').count(), 36)
+          assert.equal(await p.locator('.priceGrid td').last().textContent(), '50/1')
+          await p.locator('details summary').last().tap()
+          assert.equal(await p.locator('.banknotes button').count(), 8)
+          await tap('bill:0')
+          await tap('useNote:0')
+          assert.match(await p.locator('[data-do=bet]').innerText(), /5,000/)
+          await tap('stake:2000')
+        }
         await tap('bet')
         await tap('ledger')
         const slip = await p.locator('#sheet').innerText()
@@ -217,6 +228,8 @@ for (const engine of [chromium, webkit, firefox]) {
         await p.reload()
         await p.locator('[data-do=roll]').waitFor({ timeout: 18000 })
         assert.match(await p.locator('#dock').innerText(), /£2,000 on #3/)
+        await tap('card:0')
+        await tap('use')
         if (engine === chromium) {
           await p.waitForTimeout(650)
           const box = await p.locator('#table').boundingBox()
@@ -238,11 +251,8 @@ for (const engine of [chromium, webkit, firefox]) {
           await p.waitForTimeout(700)
           const box = await p.locator('#table').boundingBox()
           const dest = planning.own.routes[choice]
-          const [x, z] = point(board, dest.pos, laneOffset(board, dest.lane - 1))
-          const scale = Math.min(
-            box.width / 13.45,
-            box.height / (20.8 * Math.sin(1.22) + 2.95 * Math.cos(1.22)),
-          )
+          const [x, z] = coursePoint(progress(dest), dest.lane)
+          const scale = Math.min(box.width / 15.1, box.height / (23 * Math.sin(1.22) + 2.95 * Math.cos(1.22)))
           await p.touchscreen.tap(
             box.x + box.width / 2 + z * scale,
             box.y + box.height / 2 - (x * Math.sin(1.22) - 0.185 * Math.cos(1.22)) * scale,

@@ -136,6 +136,7 @@ function enter(ws, a, account, ip) {
         cash: create && ['cash', 'meeting'].includes(a.mode),
         meeting: create && a.mode === 'meeting',
         lanes: create && a.mode === 'meeting',
+        circuit: create && a.mode === 'meeting',
         player: { uid, name, avatar },
         now: Date.now(),
       })

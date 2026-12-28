@@ -973,5 +973,5 @@ export function course(parent, board) {
   p.finish()
   stand.userData.hit = { place: 'grandstand' }
   gantry.userData.hit = { sector: board.sectors }
-  return { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles }
+  return { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles, wood }
 }
