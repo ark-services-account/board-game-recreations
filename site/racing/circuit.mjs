@@ -49,6 +49,9 @@ for (let lane = 1; lane <= 6; lane++) {
   cell(q, q + 1 / lane)
   lanes.push(cells)
 }
+// Shared by the print layer and movement. Ends at the return to Start.
+export const circuitEdges = (lane) =>
+  lanes[lane].filter((c) => c.start >= 0 && c.start < 36).map((c) => c.start)
 export const line = (lane) => lanes[lane].length - 1
 const square = ({ lane, pos }) => lanes[lane][pos]
 export const progress = (r) => square(r).q

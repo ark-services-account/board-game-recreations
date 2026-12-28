@@ -67,7 +67,7 @@ function sculpture(parent) {
   }
   return { shape, finish }
 }
-function parts(parent, fine = false) {
+export function parts(parent, fine = false) {
   const buckets = new Map()
   function put(geo, c, x, y, z, w, h, d, a = 0, b = 0, q = null) {
     if (!buckets.has(geo)) buckets.set(geo, [])

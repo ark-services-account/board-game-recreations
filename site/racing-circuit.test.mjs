@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   circuitRoutes,
+  circuitEdges,
   cellKey,
   line,
   progress,
@@ -35,6 +36,16 @@ test('each bend has one cell per lane number and the second red crossing finishe
     assert.deepEqual(counts, [lane, lane, lane, lane])
     assert.equal(straight(at(11, lane), 1).pos, 12)
     assert.equal(straight(at(line(lane) - 1, lane), 6).pos, line(lane))
+  }
+})
+test('the printed rails bound exactly one lap of playable cells', () => {
+  for (let lane = 1; lane <= 6; lane++) {
+    const edges = circuitEdges(lane)
+    assert.equal(edges.length, 32 + 4 * lane)
+    edges.forEach((q, i) => {
+      const end = edges[i + 1] ?? 36
+      assert.equal((q + end) / 2, progress(at(i + 1, lane)))
+    })
   }
 })
 test('staggered edges connect at both ends of each turn, never diagonally', () => {
