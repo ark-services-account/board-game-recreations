@@ -139,13 +139,15 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   // Opening a longer betting slip or a rival list must not rotate a phone's board.
   const portraitTable = () =>
     state?.cash && state.runners.length && innerWidth <= 760 ? innerHeight > innerWidth : aspect < 0.84
+  // Display the two candidates just in front of the board, on the same wood.
+  const paradeZ = 11.6
   const reset = () => {
     if (state?.phase === 'HORSE_SELECTION' && state.own)
       Object.assign(goal, {
         x: 0,
-        z: 1.39,
+        z: state.circuit ? paradeZ - (portraitTable() ? 3.6 : 0.55) : 1.39,
         yaw: 0,
-        angle: 0.33,
+        angle: state.circuit ? 0.43 : 0.33,
         zoom: (portraitTable() ? 13.45 : 20.8) / 6.55,
       })
     else
@@ -158,19 +160,35 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       })
     dirty = true
   }
+  // Frame the course inside the space left for play. Extend the camera
+  // over the margins so the same wooden table continues behind the controls.
+  const surface = canvas.parentElement
+  let left = 0,
+    top = 0,
+    screenWidth,
+    screenHeight
   function resize() {
-    const rect = canvas.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
+    const screen = canvas.getBoundingClientRect()
+    const rect = surface.getBoundingClientRect()
+    if (!rect.width || !rect.height || !screen.width || !screen.height) return
+    left = rect.left - screen.left
+    top = rect.top - screen.top
+    screenWidth = screen.width
+    screenHeight = screen.height
     width = rect.width
     height = rect.height
     aspect = width / height
     renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        settings.light ? 1 : low ? 1.35 : Math.min(2.5, Math.max(1, Math.sqrt(3200000 / (width * height)))),
+        settings.light
+          ? 1
+          : low
+            ? 1.35
+            : Math.min(2.5, Math.max(1, Math.sqrt(3200000 / (screenWidth * screenHeight)))),
       ),
     )
-    renderer.setSize(width, height, false)
+    renderer.setSize(screenWidth, screenHeight, false)
     renderer.shadowMap.enabled = !(low || settings.light)
     hero.aspect = aspect
     hero.updateProjectionMatrix()
@@ -180,7 +198,9 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
     dirty = true
   }
-  new ResizeObserver(resize).observe(canvas)
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  observer.observe(surface)
   resize()
   const pawn = (h, i) => {
     const m = miniature(
@@ -381,7 +401,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         )
       } else m.root.scale.setScalar(draft ? 1.4 : 0.615)
       if (draft) {
-        m.root.position.set(i ? 1.5 : -1.5, 0, 1.42)
+        m.root.position.set(i ? 1.5 : -1.5, 0, g.circuit ? paradeZ : 1.42)
         m.root.rotation.y = i ? Math.PI - 0.24 : 0.24
       } else {
         m.from = m.to = locate(field, i)
@@ -581,7 +601,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   function pick(x, y) {
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(
-      new T.Vector2(((x - rect.left) / width) * 2 - 1, 1 - ((y - rect.top) / height) * 2),
+      new T.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2),
       camera,
     )
     const marker = ray.intersectObjects(markers, false).find((hit) => hit.object.visible)
@@ -651,7 +671,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       const c = Math.cos(goal.yaw),
         s = Math.sin(goal.yaw)
       goal.x = clamp(goal.x - (dx * c + dy * s) * panScale, -10, 10)
-      goal.z = clamp(goal.z - (dy * c - dx * s) * panScale, -7, 7)
+      goal.z = clamp(
+        goal.z - (dy * c - dx * s) * panScale,
+        -7,
+        state?.phase === 'HORSE_SELECTION' && state.circuit ? paradeZ + 2 : 7,
+      )
     }
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
@@ -755,6 +779,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     stand.position.set(vertical ? 1.51 : 0, 0, vertical ? 0 : racing ? -0.69 : 0)
     stand.rotation.y = vertical ? -Math.PI / 2 : 0
     const full = !!state.circuit
+    surface.classList.toggle(
+      'near',
+      (racing || !full || locked) &&
+        (zoom > 1.14 || Math.abs(x) > 1 || Math.abs(z) > 1 || Math.abs(Math.sin(2 * yaw)) > 0.2),
+    )
     const apron = full ? (vertical ? -10.78 : -8.08) : 1.11
     const pileX = full ? 5.6 : vertical ? 2.19 : 3.12
     if (racing) {
@@ -769,20 +798,17 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     }
     numbers.forEach((n) => (n.rotation.z = yaw))
     const wide = !portraitTable()
-    // Keep the outer rail and sector tabs clear of the vertical camera strip.
-    const gutter = racing && wide && innerWidth >= 960 && innerHeight >= 570 ? 56 : 0
     const h =
       Math.max(
         (full ? (wide ? 17.7 : 23.0) : wide ? 13.3 : 20.8) * Math.sin(angle) + 2.95 * Math.cos(angle),
-        ((full ? (wide ? 20.65 : 15.1) : wide ? 20.8 : 13.45) * height) / (width - gutter),
+        ((full ? (wide ? 20.65 : 15.1) : wide ? 20.8 : 13.45) * height) / width,
       ) / zoom
     panScale = h / height
-    const offset = (gutter * panScale) / 2
     Object.assign(camera, {
-      left: (-h * aspect) / 2 + offset,
-      right: (h * aspect) / 2 + offset,
-      top: h / 2,
-      bottom: -h / 2,
+      left: -(left + width / 2) * panScale,
+      right: (screenWidth - left - width / 2) * panScale,
+      top: (top + height / 2) * panScale,
+      bottom: -(screenHeight - top - height / 2) * panScale,
     })
     camera.updateProjectionMatrix()
     camera.position.set(
@@ -811,6 +837,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       m.ring.visible = selected?.runner === i || selected?.legal?.includes(i)
       m.ring.material.color.set(selected?.runner === i ? '#ffc638' : '#ccffd3')
       m.root.position.y = selected?.runner === i ? 0.13 : 0.024
+      if (!m.to && full) m.root.position.y -= 0.55
       if (m.to) {
         const path = state.lanes && state.turn === i && u < 1 ? state.last[0]?.path : null
         const cell = path && !full ? traceRoute(board, path, f) : null
