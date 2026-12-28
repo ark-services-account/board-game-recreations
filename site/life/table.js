@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { waterways, flowingWater } from './water.js'
 import { landscape } from './landscape.js'
 import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -295,7 +296,8 @@ function print(c, board, route) {
   c.save()
   c.scale(c.canvas.width / width, c.canvas.height / height)
   c.translate(width / 2, height / 2 - mid)
-  route.plantable = landscape(c)
+  const { plantable, water } = landscape(c, waterways)
+  route.plantable = plantable
   // Keep the folding seam behind the ink so it cannot be mistaken for a divider.
   c.fillStyle = '#291b1380'
   c.fillRect(-10.5, mid - 0.029, 21, 0.045)
@@ -351,6 +353,7 @@ function print(c, board, route) {
     c.lineWidth = weight
     c.stroke(path)
   }
+  route.waterMask = water.finish(line)
   paintSpaces(c, board, route)
   for (const n of nodes) {
     if (route.decks.some((d) => n.id > d.start && n.id < d.end)) continue
@@ -446,6 +449,8 @@ export function tabletop(scene, board, random, low) {
     bumpMap: paper,
     bumpScale: 0.005,
   })
+  route.clock = { value: 0 }
+  flowingWater(printMaterial, route.waterMask, route.clock)
   const stride = width * 11 + 1,
     span = 33
   for (let row = 0; row < height * 11; row += span)

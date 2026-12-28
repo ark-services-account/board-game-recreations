@@ -485,6 +485,7 @@ export function createScene(canvas, b, onTap) {
   let lastShadow = 0,
     slowFrames = 0,
     economy = false
+  const openingTime = performance.now()
   let first = true,
     lastFrame = 0
   function frame(t) {
@@ -600,7 +601,7 @@ export function createScene(canvas, b, onTap) {
     const elapsed = arrival && showTown ? t - arrival.time : -1
     const f = clamp(elapsed / 620, 0, 1)
     const pop = f === 0 ? 0 : f === 1 ? 1 : 1 + (2.7 * (f - 1) + 1.7) * (f - 1) ** 2
-    const time = reduced ? 0 : t * 0.001
+    const time = reduced ? 68 : 60 + Math.max(0, t - openingTime) * 0.001
     const landing = arrival && !reduced ? (t - arrival.time) / 1000 : -1
     town.frame(time, arrival?.tile, landing)
     const road = showTown && !move && ['start', 'route'].includes(g.phase)

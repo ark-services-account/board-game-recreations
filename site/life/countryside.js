@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { harvest, delivery, crossing } from './harvest.js'
+import { shoreline, canalMaterial } from './water.js'
 import { sites, cottages, orchard, plots, pastures } from './landscape.js'
 import { vignettes } from './vignettes.js'
 
 // Painted miniatures share geometry, including the jointed parts of the animals and farm machinery.
-export function countryside(scene, board, random, { clear, plantable }) {
+export function countryside(scene, board, random, { clear, plantable, waterMask, clock }) {
   const root = new T.Group(),
     groups = new Map(),
     animation = []
@@ -109,8 +111,24 @@ export function countryside(scene, board, random, { clear, plantable }) {
         box(arm, oak, 0, 0.38, 0, 0.033, 0.76, 0.043)
         for (let k = 0; k < 6; k++) box(arm, cream, 0.067, 0.276 + k * 0.086, 0, 0.141, 0.074, 0.036)
       }
+      // The mill chimney only fires once the cargo has arrived.
+      if (x > 0)
+        for (let i = 0; i < 6; i++) {
+          const puff = ball(house, '#eee4cc', -0.36, 1.12, -0.14, 0.04, 0.04, 0.04)
+          moving(puff)
+          animation.push((t) => {
+            const age = (t * 0.73 + i / 6) % 1
+            const heat = Math.max(0.001, Math.min(1, ((t % 72) - 12) / 2, (21 - (t % 72)) / 2))
+            puff.position.set(-0.36 - 0.39 * age * age, 1.12 + age * 0.93, -0.14 + 0.047 * sin(t + i))
+            puff.scale.setScalar(0.001 + heat * 0.143 * sin(age * PI))
+          })
+        }
       moving(axle)
-      animation.push((t) => (axle.rotation.z = -t * 0.67))
+      animation.push((t) => {
+        const { s, days } = delivery(t)
+        const milling = Math.min(1, Math.max(0, (s - 11) / 7))
+        axle.rotation.z = -0.56 * t - PI * 4 * (days + milling * milling * (3 - 2 * milling))
+      })
     }
   }
   for (const [x, z, s, style] of cottages) cottage(x, z, s, style ? slate : red, style)
@@ -181,63 +199,41 @@ export function countryside(scene, board, random, { clear, plantable }) {
   reserved.push({ ...orchard, w: 2.23, d: 1.23 })
   animation.push(sail)
   for (const args of pastures) pasture(...args)
-  function field(x, z, w, d, angle = 0, count = 1) {
-    const p = patch(x, z, angle ? d : w, angle ? w : d)
-    p.rotation.y = angle
-    box(p, '#815732', 0, 0.017, 0, w, 0.034, d)
-    const rows = Math.floor(d / 0.087)
-    for (let j = 0; j < rows; j++) {
-      const dz = d * ((j + 0.5) / rows - 0.5)
-      box(p, j % 2 ? '#d29b38' : '#dcb254', 0, 0.046, dz, w, 0.041, 0.062)
-      for (let k = 0; k < w * 7; k++) leaf(p, '#ebc364', (random() - 0.5) * w, 0.066, dz, 0.04, 0.049, 0.02)
-    }
-    for (let lane = 0; lane < count; lane++) {
-      const tractor = joint(p, 0, 0.07, 0)
-      const paint = [red, '#127358', '#2459aa', '#c9660e'][lane % 4]
-      const scale = count > 1 ? 0.815 : 1
-      tractor.scale.setScalar(scale)
-      const tyre = '#232123'
-      box(tractor, paint, 0.08, 0.16, 0, 0.47, 0.142, 0.195)
-      box(tractor, paint, 0.16, 0.269, 0, 0.31, 0.131, 0.17)
-      box(tractor, slate, 0.316, 0.222, 0, 0.02, 0.137, 0.138)
-      post(tractor, ink, 0.164, 0.378, 0.046, 0.017, 0.225, 0.017)
-      box(tractor, paint, -0.132, 0.492, 0, 0.291, 0.046, 0.271)
-      box(tractor, '#466d76', -0.118, 0.362, 0, 0.205, 0.212, 0.212)
-      box(tractor, cream, 0.14, 0.25, 0.092, 0.29, 0.025, 0.017)
-      for (let j = -2; j <= 2; j++) box(tractor, '#bcc6b8', 0.329, 0.224, j * 0.024, 0.014, 0.106, 0.009)
-      post(tractor, oak, 0.166, 0.494, 0.046, 0.024, 0.035, 0.024)
-      ball(tractor, '#ffb630', -0.22, 0.55, 0, 0.035, 0.045, 0.035)
-      const wheels = []
-      for (const side of [-1, 1]) {
-        box(tractor, red, -0.14, 0.315, 0.142 * side, 0.324, 0.033, 0.113)
-        for (const a of [-0.24, -0.01]) box(tractor, red, a, 0.386, 0.104 * side, 0.029, 0.223, 0.028)
-        ball(tractor, cream, 0.328, 0.228, 0.063 * side, 0.021, 0.025, 0.025)
-        for (const [dx, r] of [
-          [-0.145, 0.149],
-          [0.219, 0.086],
-        ]) {
-          const hub = joint(tractor, dx, r, 0.137 * side)
-          post(hub, tyre, 0, 0, 0, r, 0.099, r).rotation.x = PI / 2
-          post(hub, cream, 0, 0, 0.053 * side, r * 0.58, 0.016, r * 0.58).rotation.x = PI / 2
-          post(hub, red, 0, 0, 0.066 * side, r * 0.35, 0.016, r * 0.35).rotation.x = PI / 2
-          for (let i = 0; i < 12; i++)
-            box(hub, tyre, r * cos((i * PI) / 6), r * sin((i * PI) / 6), 0, 0.021, 0.04, 0.092).rotation.z =
-              (i * PI) / 6
-          wheels.push([hub, r])
-        }
+  function tractor(p, paint) {
+    const tractor = joint(p, 0, 0, 0)
+    const tyre = '#232123'
+    box(tractor, paint, 0.08, 0.16, 0, 0.47, 0.142, 0.195)
+    box(tractor, paint, 0.16, 0.269, 0, 0.31, 0.131, 0.17)
+    box(tractor, slate, 0.316, 0.222, 0, 0.02, 0.137, 0.138)
+    post(tractor, ink, 0.164, 0.378, 0.046, 0.017, 0.225, 0.017)
+    box(tractor, paint, -0.132, 0.492, 0, 0.291, 0.046, 0.271)
+    box(tractor, '#466d76', -0.118, 0.362, 0, 0.205, 0.212, 0.212)
+    box(tractor, cream, 0.14, 0.25, 0.092, 0.29, 0.025, 0.017)
+    for (let j = -2; j <= 2; j++) box(tractor, '#bcc6b8', 0.329, 0.224, j * 0.024, 0.014, 0.106, 0.009)
+    post(tractor, oak, 0.166, 0.494, 0.046, 0.024, 0.035, 0.024)
+    ball(tractor, '#ffb630', -0.22, 0.55, 0, 0.035, 0.045, 0.035)
+    const wheels = []
+    for (const side of [-1, 1]) {
+      box(tractor, red, -0.14, 0.315, 0.142 * side, 0.324, 0.033, 0.113)
+      for (const a of [-0.24, -0.01]) box(tractor, red, a, 0.386, 0.104 * side, 0.029, 0.223, 0.028)
+      ball(tractor, cream, 0.328, 0.228, 0.063 * side, 0.021, 0.025, 0.025)
+      for (const [dx, r] of [
+        [-0.145, 0.149],
+        [0.219, 0.086],
+      ]) {
+        const hub = joint(tractor, dx, r, 0.137 * side)
+        post(hub, tyre, 0, 0, 0, r, 0.099, r).rotation.x = PI / 2
+        post(hub, cream, 0, 0, 0.053 * side, r * 0.58, 0.016, r * 0.58).rotation.x = PI / 2
+        post(hub, red, 0, 0, 0.066 * side, r * 0.35, 0.016, r * 0.35).rotation.x = PI / 2
+        for (let i = 0; i < 12; i++)
+          box(hub, tyre, r * cos((i * PI) / 6), r * sin((i * PI) / 6), 0, 0.021, 0.04, 0.092).rotation.z =
+            (i * PI) / 6
+        wheels.push([hub, r])
       }
-      moving(tractor)
-      animation.push((t) => {
-        const a = t * 0.416 + x + lane * 1.35,
-          run = (w / count) * 0.5 - 0.39 * scale
-        tractor.position.x = run * sin(a) + ((lane + 0.5 - count * 0.5) * w) / count
-        tractor.position.z = (d * 0.5 - 0.235) * cos(a)
-        tractor.rotation.y = Math.atan2((d * 0.5 - 0.235) * sin(a), run * cos(a))
-        for (const [hub, r] of wheels) hub.rotation.z = (-t * run * 0.32) / r
-      })
     }
+    return { body: tractor, wheels }
   }
-  for (const args of plots) field(...args)
+  harvest({ patch, box, leaf, ball, post, joint, moving, animation, tractor, plots })
   const pick = vignettes({ patch, joint, box, ball, post, part, leaf, moving, animation, fence })
   // Keep every junction, printed caption and the spinner free of foliage.
   const [wx, wz, r] = board.wheel
@@ -303,6 +299,7 @@ export function countryside(scene, board, random, { clear, plantable }) {
   }
   // Batch the scenery by geometry. Only articulated instances need fresh matrices.
   const material = new T.MeshStandardMaterial({ roughness: 0.67 })
+  const floating = canalMaterial(waterMask)
   const dynamic = [],
     interactive = []
   function sceneId(o) {
@@ -315,13 +312,18 @@ export function countryside(scene, board, random, { clear, plantable }) {
     for (const item of items) {
       const [node] = item,
         xyz = node.matrixWorld.elements
-      const key = Math.floor(xyz[12] / 6) + ':' + Math.floor(xyz[14] / 6)
+      let parent = node
+      while (parent.parent && !parent.userData.afloat) parent = parent.parent
+      const key = parent.userData.afloat ? 'canal' : Math.floor(xyz[12] / 6) + ':' + Math.floor(xyz[14] / 6)
       if (!regions.has(key)) regions.set(key, [])
       regions.get(key).push(item)
     }
-    for (const batch of regions.values()) {
-      const mesh = new T.InstancedMesh(geometry, material, batch.length)
-      mesh.castShadow = mesh.receiveShadow = true
+    for (const [key, batch] of regions) {
+      const afloat = key === 'canal'
+      const mesh = new T.InstancedMesh(geometry, afloat ? floating : material, batch.length)
+      mesh.castShadow = !afloat
+      mesh.receiveShadow = true
+      if (afloat) mesh.frustumCulled = false
       batch.forEach(([o, c], i) => {
         mesh.setMatrixAt(i, o.matrixWorld)
         mesh.setColorAt(i, c)
@@ -338,6 +340,7 @@ export function countryside(scene, board, random, { clear, plantable }) {
     }
   }
   function update(t, tile = null, elapsed = -1) {
+    clock.value = t % 4096
     for (const f of animation) f(t, tile, elapsed)
     for (const o of movers) o.updateMatrixWorld(true)
     for (const { mesh, i, node } of dynamic) {
@@ -359,51 +362,11 @@ export function countryside(scene, board, random, { clear, plantable }) {
 // A shallow resin lake. The optical depth follows the shoreline and the reflections
 // deform with the same ripples as the little sailing boat.
 function lake(scene, random) {
+  const { PI, sin, cos } = Math
   const group = new T.Group()
   group.position.set(orchard.x, 0.016, orchard.z)
   scene.add(group)
-  const shape = new T.Shape(),
-    points = []
-  for (let i = 0; i < 96; i++) {
-    const t = (i * Math.PI) / 48,
-      r = 1 + 0.056 * Math.sin(t * 4) + 0.041 * Math.cos(t * 7)
-    const x = 1.85 * r * Math.cos(t),
-      z = 0.97 * r * Math.sin(t)
-    points.push([x, z])
-    if (i) shape.lineTo(x, -z)
-    else shape.moveTo(x, -z)
-  }
-  shape.closePath()
-  const geo = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2)
-  const shore = new T.Mesh(geo, new T.MeshStandardMaterial({ color: '#c2ac74', roughness: 0.92 }))
-  shore.scale.set(1.066, 1, 1.108)
-  group.add(shore)
-  const uniforms = { time: { value: 0 } }
-  const water = new T.Mesh(
-    geo,
-    new T.ShaderMaterial({
-      uniforms,
-      vertexShader: `varying vec2 p;
-    void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 p; uniform float time;
-    void main(){
-      vec2 uv=p*vec2(.54,1.03);
-      float t=time*.85;
-      float a=atan(uv.y,uv.x);
-      float r=length(uv)/(1.+.056*sin(a*4.)+.041*cos(a*7.));
-      float swell=sin(6.*p.x+3.*p.y+t)+cos(10.*p.y-4.*p.x+t*.7);
-      float chop=sin(54.*p.y+2.6*swell+t*3.)+cos(83.*p.y+9.*p.x-2.*t);
-      float light=smoothstep(1.59,2.,chop)*smoothstep(-.2,1.5,swell+.6);
-      vec3 col=mix(vec3(.008,.096,.149),vec3(.031,.40,.397),smoothstep(.08,1.,r));
-      col=mix(col,vec3(.41,.63,.418),smoothstep(.8,1.04,r+.023*chop));
-      col+=.015*chop+.023*swell+.49*light;
-      gl_FragColor=vec4(col,1.);
-      #include <colorspace_fragment>
-    }`,
-    }),
-  )
-  water.position.y = 0.008
-  group.add(water)
+  const points = shoreline()
   const rocks = new T.InstancedMesh(
     new T.DodecahedronGeometry(1),
     new T.MeshStandardMaterial({ roughness: 0.87 }),
@@ -413,6 +376,12 @@ function lake(scene, random) {
   for (let i = 0; i < 72; i++) {
     const [x, z] = points[(i * 7) % 96],
       s = 0.043 + random() * 0.09
+    if ((x > 0.43 && x < 1 && z > 0) || (x < -1.33 && z > -0.81 && z < 0.69)) {
+      o.scale.setScalar(0)
+      o.updateMatrix()
+      rocks.setMatrixAt(i, o.matrix)
+      continue
+    }
     o.position.set(x * 1.032, 0.019, z * 1.05)
     o.scale.set(s, s * (0.54 + random() * 0.45), s * 0.78)
     o.rotation.y = random() * 6.28
@@ -456,13 +425,12 @@ function lake(scene, random) {
     )
   for (const z of [-0.217, 0.135])
     add(group, new T.CylinderGeometry(0.042, 0.046, 0.233, 9), '#6b4625', -1.197, 0.135, z)
+  const sails = boat.children.slice(3)
   return (t) => {
-    uniforms.time.value = t
-    boat.position.set(
-      0.846 * Math.sin(t * 0.37),
-      0.025 + 0.009 * Math.sin(t * 2.9),
-      0.385 * Math.cos(t * 0.37),
-    )
-    boat.rotation.set(0.035 * Math.sin(t * 2.1) - 0.085, 0.37 * t, 0.046 * Math.cos(t * 1.87))
+    const { x, z, west } = crossing(t)
+    boat.position.set(x - orchard.x, 0.009 + 0.006 * sin(t * 2.9), z - orchard.z)
+    boat.rotation.set(0.022 * sin(t * 2.1), 0, 0.019 * cos(t * 1.87))
+    // Furl the sails while moored, leaving the pier clear for boarding.
+    for (const sail of sails) sail.scale.x = 0.08 + 0.92 * sin(PI * west)
   }
 }

@@ -1,5 +1,6 @@
 // Coordinates follow the upright 4560GB sheet, with Start at the near edge.
 // Both the ink and the moving pieces use these same paths and plots.
+export const canal = { z: -2.215, west: -9.58, east: 9.47 }
 export const campus = { x: 0, z: 8.57 }
 export const runway = { x: 9.37, z: 2.12 }
 export const station = { x: -6.63, z: 9.024 }
@@ -7,17 +8,16 @@ export const orchard = { x: -5.62, z: 2.27 }
 export const race = { x: 4.01, z: -0.13, straight: 1.23, bend: 0.345 }
 export const cycle = { x: -7.08, z: -7.36, straight: 1.38, bend: 0.276 }
 export const plots = [
-  [-9.56, -7.16, 5.33, 0.83, Math.PI / 2, 3],
-  [-9.56, -3.52, 1.34, 0.76, Math.PI / 2, 1],
-  [-1.98, -9.16, 3.46, 0.93, Math.PI / 2, 2],
+  [-9.63, -7.34, 5.04, 0.804, Math.PI / 2, 0],
+  [-1.98, -9.16, 3.46, 0.93, Math.PI / 2, 29],
 ]
 export const pastures = [[6.77, 10.41, 3.27, 0.68, 0.75]]
 export const cottages = [
   [-7.18, 4.08, 0.51, 0],
   [5.14, -4.04, 0.62, 0],
-  [2.9, -8.98, 0.62, 0],
+  [3.47, -9.51, 0.562, 0],
   [-8.87, -11.33, 0.72, 2],
-  [9.49, -4.22, 0.57, 0],
+  [9.66, -3.43, 0.599, 2],
 ]
 export const sites = [
   [1, -1.87, 6.23, 0.69, 0, 'college'],
@@ -49,7 +49,7 @@ export function circuit({ straight: a, bend: r }, s) {
 
 // Draw the ground once in board units. Layered washes, fine hatching, borders
 // and stippled hedges give the printed sheet detail even at car height.
-export function landscape(c) {
+export function landscape(c, waterways) {
   // Keep the actual painted contours for planting tests. Sampling the
   // centreline of the track alone misses pavements, rivers and the runway.
   const margins = []
@@ -176,58 +176,7 @@ export function landscape(c) {
     [-10.05, 6.5, -10.05, 1.7, 0.12],
   ])
     hedge(...row)
-  // Rivers and seaside. The road is inked last so the streams pass beneath it.
-  const waves = document.createElement('canvas')
-  waves.width = 320
-  waves.height = 256
-  const sea = waves.getContext('2d')
-  for (let i = 0; i < 1100; i++) {
-    sea.fillStyle = ['#efffea96', '#08366466', '#6bebe870'][i % 3]
-    sea.fillRect(rand() * 320, rand() * 256, rand() * 22 + 3, rand() * 2 + 0.69)
-  }
-  const pattern = c.createPattern(waves, 'repeat')
-  pattern.setTransform(new DOMMatrix().scale(0.006))
-  function water(data, w) {
-    const p = new Path2D(data)
-    for (const [ink, d] of [
-      ['#304b32', w + 0.12],
-      ['#c0a16a', w + 0.084],
-      ['#f7e1a8', w + 0.048],
-      ['#8bddcf', w],
-      ['#35a7b8', w * 0.79],
-      ['#196f98', w * 0.44],
-    ])
-      line(p, ink, d)
-    c.save()
-    reserve(p, w + 0.12)
-    line(p, pattern, w)
-    c.translate(-0.031, 0.021)
-    c.setLineDash([0.051, 0.23, 0.067, 0.328, 0.027, 0.1])
-    line(p, '#cffdf0a6', 0.017)
-    c.restore()
-  }
-  water('M-11 -1.85 Q-8.4 -2.38 -8.17 -.14 T-6.69 2.21', 0.82)
-  water('M-7.36 2.09 Q-8.28 3.18 -8.22 5.23 T-8.44 7.06 Q-8.21 8.01 -9.03 8.33 T-10.85 9.16', 0.32)
-  water('M-1.65 11.6 Q-.49 10.22 .45 10.5 T3.52 10.41 Q4.37 10.1 5 11.45', 0.49)
-  water('M1.88 -13.5 C3.48 -11.44 1.14 -10.49 3.21 -8.7 S7.72 -8.26 9.3 -10.31', 0.58)
-  water(
-    'M-8.29 -.61 C-7.11 -3.18 -5.1 -1.62 -2.63 -2.23 C1.55 -2.18 5.79 -2.28 8.74 -2.13 Q10.15 -2.11 10.68 -.52',
-    0.21,
-  )
-  const coast = new Path2D('M2.8 -13.3 C2.94 -11 5.65 -12.19 7.7 -11.26 S8.23 -8.81 10.7 -7.31 V-13.3Z')
-  reserve(coast, 0.98)
-  line(coast, '#6a7134', 1.06)
-  line(coast, '#fae2a4', 0.98)
-  c.fillStyle = gradient(8, -13, 7, -10.1, ['#135579', '#20859d', '#6dd4be'])
-  c.fill(coast)
-  line(coast, '#8ee3cd', 0.215)
-  line(coast, '#fff7d4', 0.046)
-  c.save()
-  c.clip(coast)
-  rect(pattern, 2, -13, 8.5, 6)
-  for (let i = 0; i < 370; i++)
-    rect(i % 2 ? '#f7ffff94' : '#00557566', rand() * 8 + 2.9, rand() * 6 - 13, 0.055 + rand() * 0.22, 0.013)
-  c.restore()
+  const water = waterways(c, reserve)
   // Gravel and sleepers inside the last bend of the retirement road.
   const bed = station.z
   rect('#54473a', station.x - 1.33, bed - 0.267, 2.66, 0.534)
@@ -243,12 +192,29 @@ export function landscape(c) {
   for (const [path, width] of [
     ['M-1.83 6.39 Q-1.17 6.86 -.15 6.43 L1.56 6.45 2.45 6.07', 0.53],
     ['M-4.01 8.2 Q-4.68 6.63 -3.45 6.01 L-2.01 6.32', 0.21],
-    ['M-7.81 6.94 Q-7.75 5.58 -7.18 4.14 L-6.99 5.19 L-5.61 5.11 L-4 5.68', 0.19],
+    [
+      'M-7.58 6.47 L-7.63 5.42 L-7.18 4.24 L-6.99 5.15 L-5.6 5.12 L-4.11 5.62 M-5.85 4 L-5.74 5.12 M-7.41 4.52 L-7.56 2.26 M-4.93 3.31 V3.63 L-5.61 3.71',
+      0.19,
+    ],
     ['M4.51 7.21 L6.11 7.13 Q6.82 6.95 7.54 6.1', 0.32],
     ['M-6.91 -10.03 L-7.03 -9.19 M-7.08 -5.62 Q-7.42 -3.96 -6.62 -2.48', 0.18],
-    ['M3.3 -9.28 L5.09 -8.93 Q7.32 -8.82 7.37 -7.85 L7.05 -4.12 L4.96 -3.57', 0.24],
-    ['M-9.4 -1.57 Q-8.84 -.59 -7.36 .67', 0.19],
-    ['M7.06 .07 Q8.34 .85 9.3 1.92 L9.63 6.61', 0.26],
+    [
+      'M3.47 -9.51 V-9.06 L3.94 -8.99 L6.81 -8.96 Q7.16 -8.96 7.18 -8.73 V-7.85 L7.05 -4.12 L4.92 -4.03 M6.23 -9.31 V-8.8 M7.08 -5.55 L8.21 -5.55',
+      0.24,
+    ],
+    ['M-9.58 -2.51 L-9.63 -4.94 M-9.63 -9.68 Q-9.67 -11.34 -8.87 -11.33', 0.369],
+    [
+      'M9.47 -2.46 L9.027 -3.05 V-7.3 L9.62 -7.61 M9.027 -3.39 H9.66 M9.027 -5.55 H8.13 M9.59 -7.61 L9.1 -8.35 L8.06 -8.09',
+      0.32,
+    ],
+    ['M-1.98 -7.52 Q-1.51 -7.23 -1.53 -6.43 M-1.98 -10.74 L-1.8 -11.98', 0.19],
+    ['M-9.64 -1.98 V1.4 L-9.1 2.17 M-8.07 7.72 L-7.84 9.04 M-5.41 9.06 L-5.03 9.38', 0.205],
+    [
+      'M-1.47 6.46 L-1.24 7.53 M2.1 6.2 L1.74 7.54 M4.24 7.81 L4.59 7.18 M-1.95 8.56 L-1.87 7.48 M3.67 8.56 L4 9.6',
+      0.154,
+    ],
+    ['M2.45 -.12 L2.1 -.16 L1.82 -1.59 M5.57 -.13 H6.68 L7.41 -1.55', 0.17],
+    ['M6.6 -.12 Q8.34 .85 9.3 1.92 L9.52 5.92 L7.87 5.39', 0.26],
     ['M-3.28 8.55 H4.12', 0.51],
   ])
     avenue(path, width)
@@ -283,15 +249,15 @@ export function landscape(c) {
     [-9.86, 10.48, -5.48, 10.47, 0.122],
     [2.39, 5.5, 4.54, 4.95, 0.131],
     [2.96, 1.91, 4.36, 1.08, 0.119],
-    [-2.56, -11.23, -0.95, -10.73, 0.16],
+    [-2.59, -11.23, -2.27, -11.14, 0.14],
     [-5.25, -5.19, -5, -3.96, 0.097],
     [-7.27, -3.38, -6.54, -3.88, 0.108],
     [4.65, -8.66, 6.71, -8.65, 0.121],
-    [7.1, -7.49, 7.19, -4.48, 0.1],
+    [6.84, -7.49, 6.81, -4.48, 0.1],
     [9.97, -7.35, 9.96, 0.5, 0.168],
     [9.97, 4.28, 9.91, 10.31, 0.19],
     [9.01, 7.15, 8.24, 9.58, 0.12],
-    [-9.83, -0.38, -8.63, 0.63, 0.121],
+    [-9.38, -0.38, -8.63, 0.63, 0.121],
   ])
     hedge(...row)
   const strip = new Path2D()
@@ -306,12 +272,13 @@ export function landscape(c) {
   c.restore()
   c.restore()
   const test = document.createElement('canvas').getContext('2d')
-  return (x, z, r) => {
-    if (test.isPointInPath(coast, x, z)) return false
+  function plantable(x, z, r) {
+    if (test.isPointInPath(water.sea, x, z)) return false
     for (const [path, width] of margins) {
       test.lineWidth = width + 2 * r
       if (test.isPointInStroke(path, x, z)) return false
     }
     return true
   }
+  return { plantable, water }
 }
