@@ -65,7 +65,7 @@ test(
       for (const k of ['target:0', 'pick', 'target:1', 'forecast']) await tap(k)
       await p.locator('[data-do=lock]').waitFor()
       await p.waitForTimeout(650)
-      const box = await p.locator('#table').boundingBox()
+      const box = await p.locator('#surface').boundingBox()
       const hit = (x, y) => p.touchscreen.tap(box.x + box.width * x, box.y + box.height * y)
       for (const [x, y, key] of [
         [0.414, 0.704, 'stables'],
@@ -136,7 +136,7 @@ for (const engine of [chromium, webkit, firefox]) {
         if (engine === chromium) assert(is3D)
         if (is3D) {
           await p.waitForTimeout(1350)
-          const box = await p.locator('#table').boundingBox()
+          const box = await p.locator('#surface').boundingBox()
           await p.touchscreen.tap(box.x + box.width * 0.27, box.y + box.height * 0.445)
           await p.locator('[data-do=pick]:enabled').waitFor()
         } else await tap('target:0')
@@ -232,7 +232,40 @@ for (const engine of [chromium, webkit, firefox]) {
         await tap('stable')
         await p.selectOption('[data-heat="0"]', '6')
         await tap('close')
-        for (const key of ['target:0', 'pick', 'target:2', 'stake:2000']) await tap(key)
+        for (const key of ['target:0', 'pick']) await tap(key)
+        if (engine === chromium) {
+          await p.locator('[data-do=skipBet]').waitFor()
+          for (const [width, height] of [
+            [320, 640],
+            [740, 360],
+            [1280, 800],
+            [390, 844],
+          ]) {
+            await p.setViewportSize({ width, height })
+            const layout = await p.evaluate(() => {
+              const table = document.querySelector('#table').getBoundingClientRect()
+              const surface = document.querySelector('#surface').getBoundingClientRect()
+              const dock = document.querySelector('#dock').getBoundingClientRect()
+              return {
+                full: table.width === innerWidth && table.height === innerHeight,
+                clear: surface.bottom <= dock.top + 1 || surface.right <= dock.left + 1,
+                fits: ['#bar', '#dock'].every((sel) => {
+                  const el = document.querySelector(sel)
+                  return el.scrollWidth <= el.clientWidth + 1
+                }),
+              }
+            })
+            assert.deepEqual(layout, { full: true, clear: true, fits: true }, width + 'px tabletop')
+            await tap('fold')
+            const tab = await p.locator('.unfold').boundingBox()
+            assert.ok(tab.width > 100 && tab.x + tab.width <= width + 1)
+            await tap('fold')
+          }
+          await tap('standings')
+          assert.equal(await p.locator('#sheetTitle').textContent(), 'Race order')
+          await tap('close')
+        }
+        for (const key of ['target:2', 'stake:2000']) await tap(key)
         assert.match(await p.locator('#dock').innerText(), /including stake/)
         if (engine === chromium) {
           await tap('ledger')
@@ -259,7 +292,7 @@ for (const engine of [chromium, webkit, firefox]) {
         await tap('use')
         if (engine === chromium) {
           await p.waitForTimeout(650)
-          const box = await p.locator('#table').boundingBox()
+          const box = await p.locator('#surface').boundingBox()
           await p.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.495)
         } else {
           await p.setViewportSize({ width: 740, height: 360 })
@@ -276,7 +309,7 @@ for (const engine of [chromium, webkit, firefox]) {
         if (engine === chromium) {
           // Project the chosen cell onto the portrait camera, then exercise the actual raycaster.
           await p.waitForTimeout(700)
-          const box = await p.locator('#table').boundingBox()
+          const box = await p.locator('#surface').boundingBox()
           const dest = planning.own.routes[choice]
           const [x, z] = coursePoint(progress(dest), dest.lane)
           const scale = Math.min(box.width / 15.1, box.height / (23 * Math.sin(1.22) + 2.95 * Math.cos(1.22)))

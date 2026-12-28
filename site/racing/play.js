@@ -66,6 +66,7 @@ const settings = {
 }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt() + ';')
 const paths = {
+  ticket: 'M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2',
   camera: 'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   back: 'M20 12H4m7-7-7 7 7 7',
   close: 'M5 5l14 14M5 19 19 5',
@@ -205,7 +206,6 @@ function home() {
   join.innerHTML = icon('join') + 'Join a room'
   solo.innerHTML = icon('flag') + 'Solo practice'
   dock.replaceChildren()
-  el('tools').replaceChildren()
   table?.update(null)
 }
 function entry(type, code = '') {
@@ -332,7 +332,9 @@ function openRoom(input) {
         clickSound(true)
       draft = {}
       actionKey = key
-      folded = false
+      // Leave the table clear while watching other runners, then restore the player's actions.
+      if (!g.cash || !g.phase.startsWith('ROUND_') || (g.me === g.turn && g.phase !== 'ROUND_RESOLVE'))
+        folded = false
       const inRace = g.cash && g.phase.startsWith('ROUND_') && before?.heat === g.heat
       const reading = inRace && ['room', 'ledger', 'standings', 'result', 'discard'].includes(panel)
       if (!reading && !['help', 'gear', 'tour'].includes(panel)) sheet.close()
@@ -606,13 +608,13 @@ function betting() {
   const i = draft.runner
   const account = g.players[g.me].score
   const runner = g.runners[i]
-  const header = `<div class="personal"><b>Win bet</b><b class="gold">${money(account)}</b>${btn('skipBet', 'Pass', 'small')}</div>`
+  const header = `<div class="personal"><b>${runner ? 'Your stake' : 'Pick a winner'}</b>${btn('ledger', money(account), 'small bank')}${btn('skipBet', 'Pass', 'small')}</div>`
   if (!runner)
     return (
       header +
       `<small>${g.meeting ? raceAt(g).name + ' · ' + awards(g).map(money).join(' / ') : 'Private slip · Pick any winner or pass'}</small>
-      ${g.meeting ? btn('ledger', 'View stakes · Your pick stays secret', 'recap') : ''}
-    <div class="choices book">${g.runners.map((r, k) => btn('target:' + k, silk(r.id, k) + '<span>' + runnerName(k) + (g.meeting ? '<small>G' + r.grade + ' · Lane ' + r.lane + '</small>' : '') + '</span><b>' + r.odds + '/1</b>')).join('')}</div>`
+    <div class="choices book">${g.runners.map((r, k) => btn('target:' + k, silk(r.id, k) + '<span>' + runnerName(k) + (g.meeting ? '<small>G' + r.grade + ' · Lane ' + r.lane + '</small>' : '') + '</span><b>' + r.odds + '/1</b>')).join('')}</div>
+    ${g.meeting ? btn('ledger', 'View stakes · Your pick stays secret', 'recap') : ''}`
     )
   const stake = draft.stake || 0
   return (
@@ -673,7 +675,9 @@ function laneControls(m, header, stub) {
   const end = routes[selected]
   const start = g.runners[g.turn]
   const ahead = blockerAhead(start)
-  const guide = m.die === 6 ? 'One inward step allowed' : 'Inward step needs a 6'
+  const guide =
+    (routes.length > 4 ? routes.length + ' routes · ' : '') +
+    (m.die === 6 ? 'One inward step allowed' : 'Inward step needs a 6')
   const desc = []
   for (let j = 1; j < end.path.length; j++) {
     const delta = end.path[j].lane - end.path[j - 1].lane
@@ -719,7 +723,7 @@ function diceControls() {
     t = tactic(),
     rival = t?.type === 'rival'
   const me = g.me === i
-  const tickets = btn('ledger', g.own ? available() + ' left' : 'Odds', 'small')
+  const tickets = btn('ledger', g.own ? available() + ' left' : 'Odds', 'small bank')
   const header = `<div class="personal">${silk(r.id, i)}<b>${me ? 'Your turn' : runnerName(i)}</b>${tickets}</div>`
   const m = g.last[0]
   const slip = g.own?.bet
@@ -733,7 +737,7 @@ function diceControls() {
     : g.own
       ? 'No bet · ' + available() + ' available'
       : 'Odds & prizes'
-  const stub = btn('ledger', recap, 'recap')
+  const stub = btn('ledger', icon('ticket') + recap, 'recap')
   if (g.phase === 'ROUND_ROUTE') return laneControls(m, header, stub)
   if (g.phase === 'ROUND_RESOLVE')
     return `<div class="rolled">${silk(r.id, i)} <b>${runnerName(i)}</b> <b class="pip">${'⚀⚁⚂⚃⚄⚅'[m.die - 1]}</b></div><small>${moveLabel(m)}</small>${stub}`
@@ -1268,69 +1272,44 @@ function flatTrack() {
     )
     .join('')
 }
-function raceCard() {
-  if (!g.runners.length || !['ROUND_COMMIT', 'ROUND_ROUTE', 'ROUND_RESOLVE'].includes(g.phase) || g.paused)
-    return ''
-  const rows = order()
-    .map((i) => {
-      const r = g.runners[i],
-        p = g.players[i]
-      return btn(
-        'runner:' + i,
-        silk(r.id, i) +
-          '<span>' +
-          horse[r.id].name +
-          '</span><small>' +
-          finishText(i) +
-          '</small><b>' +
-          (p ? (g.cash ? money(p.score) : p.score) : '—') +
-          '</b>',
-        'classRow',
-      )
-    })
-    .join('')
-  return (
-    '<div class="classList"><small>Race order <span>' +
-    (g.cash ? 'Bank' : 'Pts') +
-    '</span></small>' +
-    rows +
-    '</div>'
-  )
+function raceBar(lobbyMode) {
+  const turn = g.round ? (g.cash ? 'Turn ' : 'Round ') + g.round : ''
+  const heat = lobbyMode ? 'Race lobby' : 'Heat ' + g.heat + '/' + g.heats
+  const heading = `<b class="phase">${heat}</b>${turn ? '<span class="turn">' + turn + '</span>' : ''}<b id="time"></b>`
+  const leaders = g.runners.length
+    ? `<button data-do="standings" class="leaders" title="Race order and accounts" aria-label="${heat} ${turn} · Race order and accounts">
+        ${heading}<span class="podium">${order()
+          .slice(0, 3)
+          .map((i) => silk(g.runners[i].id, i))
+          .join('')}</span>
+        <span class="fieldLabel">Race order</span>${icon('fold')}</button>`
+    : '<div class="leaders">' + heading + '</div>'
+  const tools =
+    lobbyMode || settings.flat
+      ? ''
+      : `<div id="tools">
+    <div class="views">${[
+      ['reset', 'Reset view'],
+      ['top', 'Overhead'],
+      ['angle', 'Table angle'],
+      ['orbit', 'Rotate'],
+      ['in', 'Zoom in'],
+      ['out', 'Zoom out'],
+    ]
+      .map(([k, l]) => tool(k, l, 'view:' + k))
+      .join('')}</div>
+    ${tool('camera', 'Toggle camera controls')}</div>`
+  return tool('menu', 'Room controls', 'room') + leaders + tool('help', 'How to play') + tools
 }
 function render() {
   const lobbyMode = g.phase === 'LOBBY'
   document.body.className =
     (lobbyMode ? 'waiting' : 'playing') + (folded ? ' folded' : '') + (settings.flat ? ' simple' : '')
   const active = document.activeElement?.dataset.do
-  el('bar').innerHTML = `${tool('menu', 'Room controls', 'room')}
-    <b class="phase">${lobbyMode ? 'Race lobby' : 'Heat ' + g.heat + '/' + g.heats + (g.round ? (g.cash ? ' · T' : ' · R') + g.round : '')}</b>
-    <b id="time"></b>
-    ${
-      g.runners.length
-        ? btn(
-            'standings',
-            order()
-              .slice(0, 3)
-              .map((i) => silk(g.runners[i].id, i))
-              .join('') + '<span>Field</span>',
-            'leaders',
-          )
-        : ''
-    }
-    ${tool('help', 'How to play')}`
-  el('tools').innerHTML =
-    lobbyMode || settings.flat
-      ? ''
-      : [
-          ['reset', 'Reset view'],
-          ['top', 'Overhead'],
-          ['angle', 'Table angle'],
-          ['orbit', 'Rotate'],
-          ['in', 'Zoom in'],
-          ['out', 'Zoom out'],
-        ]
-          .map(([k, l]) => tool(k, l, 'view:' + k))
-          .join('') + tool('camera', 'Toggle camera controls')
+  const expanded = el('tools')?.classList.contains('expanded')
+  el('bar').innerHTML = raceBar(lobbyMode)
+  if (expanded) el('tools')?.classList.add('expanded')
+  el('tools')?.querySelector('[data-do="camera"]').setAttribute('aria-expanded', String(!!expanded))
   const heading =
     !g.cash && g.phase === 'ROUND_COMMIT' && g.last.length
       ? btn(
@@ -1341,10 +1320,17 @@ function render() {
       : ''
   dock.classList.toggle('rolling', !!g.cash && g.phase.startsWith('ROUND_') && !g.paused && !folded)
   dock.innerHTML =
-    (lobbyMode ? '' : tool(folded ? 'open' : 'fold', folded ? 'Show controls' : 'Hide controls', 'fold')) +
-    (folded ? '' : raceCard() + heading + dockContent())
+    (lobbyMode
+      ? ''
+      : folded
+        ? btn('fold', icon('open') + (canPlay() ? 'Your turn' : 'Show controls'), 'unfold')
+        : tool('fold', 'Hide controls', 'fold')) + (folded ? '' : heading + dockContent())
   const chosen = dock.querySelector('.destinations .chosen')
-  if (chosen) chosen.parentElement.scrollTop = chosen.offsetTop - chosen.parentElement.offsetTop
+  if (chosen)
+    chosen.parentElement.scrollTop = Math.max(
+      0,
+      chosen.offsetTop + chosen.offsetHeight - chosen.parentElement.clientHeight + 4,
+    )
   if (active && !sheet.open)
     document.querySelector('main [data-do="' + CSS.escape(active) + '"]')?.focus({ preventScroll: true })
   el('flat').hidden = !settings.flat || lobbyMode
@@ -1480,10 +1466,15 @@ document.addEventListener('click', (e) => {
     case 'runner':
       return inspectRunner(i)
     case 'camera':
-      el('tools').classList.toggle('expanded')
+      el('tools')
+        .querySelector('[data-do="camera"]')
+        .setAttribute('aria-expanded', String(el('tools').classList.toggle('expanded')))
       return
     case 'view':
-      if (arg === 'reset') el('tools').classList.remove('expanded')
+      if (arg === 'reset') {
+        el('tools').classList.remove('expanded')
+        el('tools').querySelector('[data-do="camera"]').setAttribute('aria-expanded', 'false')
+      }
       return table?.view(arg)
     case 'focus':
       sheet.close()
