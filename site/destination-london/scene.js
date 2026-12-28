@@ -121,7 +121,9 @@ export function build(table, onAction, artwork = false) {
   const oldCity = new T.Group()
   surface.add(oldCity)
   const signs = city(oldCity)
-  const classicCity = photoTable(surface, invalidate, renderer.capabilities.maxTextureSize)
+  const classicCity = photoTable(surface, invalidate, renderer.capabilities.maxTextureSize, () =>
+    onAction('lost'),
+  )
   const scenery = shiftScenery(surface)
   const markers = oldCity.children.filter((o) => o.name === 'stop-number')
   const buildings = oldCity.children.filter((m) => m.userData.places?.some(Boolean))
@@ -664,7 +666,7 @@ export function build(table, onAction, artwork = false) {
   }
   function draw(now) {
     raf = 0
-    if (settings.flat || document.hidden) return
+    if (settings.flat || document.hidden || (classicCity.visible && classicCity.userData.loading)) return
     const dt = Math.min(0.1, (now - lastTime) / 1000 || 0.016)
     if (animating && dt > 0.043) slow++
     else slow = Math.max(0, slow - 1)
@@ -766,6 +768,7 @@ export function build(table, onAction, artwork = false) {
       if (labels.length) arrangeLabels(labels)
     }
     renderer.render(scene, camera)
+    if (artwork) canvas.dataset.rendered = 'true'
     if (animating) raf = requestAnimationFrame(draw)
     else if (renderer.getPixelRatio() !== pixelRatio) {
       renderer.setPixelRatio(pixelRatio)

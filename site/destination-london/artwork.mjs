@@ -27,7 +27,7 @@ try {
     s.update(null, { motion: false })
     s.resize(0)
   })
-  await p.waitForTimeout(800)
+  await p.locator('body > canvas[data-rendered]').waitFor()
   const edition = process.env.LONDON_EDITION
   await p.screenshot({ path: edition ? join(edition, 'london-cover.jpg') : dir + 'cover.jpg', quality: 94 })
   await p.goto(url + 'cab.svg')

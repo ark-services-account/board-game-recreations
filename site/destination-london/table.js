@@ -6,14 +6,24 @@ import { data, pos, stopNumber } from './common.js'
 
 import { artwork } from './atlas.js'
 
-export function photoTable(surface, invalidate, maxTexture) {
+export function photoTable(surface, invalidate, maxTexture, onError) {
   const group = new T.Group()
   surface.add(group)
   const board = data.classic
   if (!board) return group
   const scale = Math.min(Math.floor(maxTexture / 672), navigator.deviceMemory <= 2 ? 3 : 6)
   const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artwork(board, scale))
-  const texture = new T.TextureLoader().load(src, invalidate)
+  // On a cold load WebKit may present a black texture before the SVG decodes.
+  group.userData.loading = true
+  const texture = new T.TextureLoader().load(
+    src,
+    () => {
+      group.userData.loading = false
+      invalidate()
+    },
+    undefined,
+    onError,
+  )
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 8
   const boardFace = new T.PlaneGeometry(672 / 31.5, 436 / 31.5)
