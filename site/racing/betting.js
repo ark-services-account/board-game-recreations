@@ -132,10 +132,13 @@ export function bettingKit(tray, g, targets, print) {
     die.quaternion
       .setFromEuler(new T.Euler(tau * (1 - t) * 2, Math.PI * (1 - t), tau * (1 - t)))
       .multiply(rest)
+    // Keep the entire odds matrix visible while players are choosing a stake.
+    const resting = g.circuit && state.phase === 'FORECAST' ? -apron : 0
+    touch.position.z = resting
     die.position.set(
       0.38 * Math.sin(t * tau) * (1 - t),
       0.268 + Math.abs(Math.sin(t * Math.PI * 2)) * 0.91 * (1 - t),
-      0,
+      resting,
     )
     for (const [i, note] of notes.entries()) {
       const picked = stakes[i] === stake

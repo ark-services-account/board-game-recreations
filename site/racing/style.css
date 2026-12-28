@@ -1289,7 +1289,7 @@ progress {
 .slip h3 {
   margin-top: 8px;
 }
-.slip .row b {
+.slip .row b:not(.silk) {
   min-width: 0;
 }
 .slip .row strong {
@@ -1297,6 +1297,9 @@ progress {
 }
 .rolling .personal {
   overflow-wrap: anywhere;
+}
+.playing #dock .personal .small {
+  margin-right: 40px;
 }
 .rolling .personal .small {
   max-width: 52%;
