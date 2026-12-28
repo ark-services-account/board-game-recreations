@@ -72,6 +72,12 @@ function turf() {
     c.fillStyle = '#946937'
     c.fillRect(-2.1, -2.5, 3.04, 4.82)
     label('Bookie’s Board', -3.75, -2.12, 0.32)
+    c.fillStyle = '#faf5df'
+    c.fillRect(-5.09, -1.88, 2.62, 4.06)
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = colours[i]
+      c.fillRect(-5.35, -1.11 + i * 0.56, 0.24, 0.53)
+    }
     label('Odds Table', -0.58, -2.05, 0.3)
     oddsGrid.forEach((row, i) =>
       row.forEach((n, j) => label(n + ':1', -1.78 + j * 0.47, -1.72 + i * 0.29, 0.17)),
@@ -176,15 +182,15 @@ export function printedField(deck, g, targets) {
     c.textAlign = 'center'
     c.fillStyle = '#202d46'
     c.font = 'italic 46px Georgia'
-    c.fillText(g.heat, 279, 46)
+    c.fillText(g.heat, 279, 30)
     g.runners.forEach((r, i) => {
-      const y = 181 + i * 116
+      const y = 198 + i * 117
       c.fillText(r.draw, 93, y)
       c.fillText(r.grade, 250, y)
       c.fillText(r.odds + ':1', 410, y)
     })
   })
-  panel(deck, inked, -3.8, 0.012, -0.12, 2.57, 4.18, true)
+  panel(deck, inked, -3.8, 0.012, 0.21, 2.57, 4.18, true)
   for (const [q, name] of fences) {
     const [x, z, a] = coursePoint(q + 0.5, 3.5)
     const hedge = group(deck, x, 0, z)
@@ -206,15 +212,20 @@ export function printedField(deck, g, targets) {
       const obj = new T.Object3D()
       for (let i = 0; i < 65; i++) {
         obj.position.set(
-          ((i % 7) - 3) * 0.129,
+          ((i % 7) - 3) * 0.129 + 0.028 * Math.sin(i * 34 + q),
           0.15 + 0.027 * Math.cos(7 * i),
-          side * (0.68 + Math.floor(i / 7) * 0.118),
+          side * (0.68 + Math.floor(i / 7) * 0.118 + 0.028 * Math.cos(i * 17 + q)),
         )
-        obj.scale.set(0.128, 0.069, 0.115)
+        obj.scale.set(0.134, 0.07 + 0.019 * Math.cos(i * 19), 0.119)
         obj.rotation.y = i
         obj.updateMatrix()
         brush.setMatrixAt(i, obj.matrix)
-        brush.setColorAt(i, new T.Color(['#2c6633', '#245527', '#37773b', '#21482c'][i % 4]))
+        brush.setColorAt(
+          i,
+          new T.Color(
+            ['#24552e', '#235a32', '#2b6133', '#1c4828'][Math.floor(2 + 1.99 * Math.cos(i * 43 + q))],
+          ),
+        )
       }
       hedge.add(brush)
     }
