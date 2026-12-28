@@ -177,12 +177,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       m.root.position.set(x, 0, z)
       m.root.rotation.y = Math.PI + 0.078 * x
       m.root.scale.setScalar(s)
-      m.run(2.17 + i * 1.37, 0.64)
+      m.run(1.12 + i * 1.37, 0.61)
       m.ring.visible = false
     })
   }
   function locate(runners, i) {
-    return { pos: runners[i].pos, d: laneOffset(board, i) }
+    return { pos: runners[i].pos, d: laneOffset(board, (runners[i].lane ?? i + 1) - 1) }
   }
   // Painted silk tiles and the places board are live shortcuts. No private
   // forecast or hidden choice is used in either display.
@@ -394,7 +394,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     selected = sel
     stops.forEach(({ ring }, i) => {
       const choices = sel?.moves?.filter((m) => m.sector === i) || []
-      const [x, z, a] = point(board, i, laneOffset(board, Math.max(0, g?.me ?? 0)))
+      const [x, z, a] = point(
+        board,
+        i,
+        laneOffset(board, g?.runners[g.me]?.lane ? g.runners[g.me].lane - 1 : Math.max(0, g?.me ?? 0)),
+      )
       ring.position.set(x, 0.04, z)
       ring.rotation.set(-Math.PI / 2, a, 0, 'YXZ')
       ring.visible = !!choices.length

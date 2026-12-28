@@ -38,6 +38,7 @@ test(
         flat,
       )
       await p.goto(url)
+      await tap(p, 'endTour')
       return p
     }
     const button = (p, k) => p.locator('[data-do="' + k + '"]:visible').first()

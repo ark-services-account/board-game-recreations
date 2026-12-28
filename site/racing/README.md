@@ -16,7 +16,18 @@ Visit [the racecourse](http://localhost:8080/racing/). Start solo practice to tr
 
 ### Dice & betting (default)
 
-These are house rules. The supplied material does not specify exact odds, stakes, prizes or dice modifiers. There is no payment, deposit, withdrawal or real-money value.
+The first visit opens a four-step walkthrough. Skip it at any point, or replay it from How to play. Practice bets and rolls never reach the server.
+
+- Start with £20,000 in play money. Private rooms default to six races, with two or four available. Each seat fields one horse. Solo practice lasts two races with five automated rivals.
+- At the first horse selection, open the stable plan to swap grades between races. The suggested order assigns the strongest grades to the richest races. The plan locks with the first choice. Every grade can run once. Lanes are drawn afresh after all horses are selected. The lowest lane opens and play continues in seat order.
+- Tap any runner, choose a note or enter any affordable whole-pound amount, then confirm. You can also pass. The bookmaker shows the amount staked by each seat. Only the owner sees their choice until settlement. At 5/1 a winning £2,000 stake earns £10,000 plus the £2,000 stake. Losing stakes stay with the bank.
+- The shuffled programme lists the prizes before the stable plan locks. With two runners only first is paid. Three or four runners pay two places. Five or six pay three. Crossing the line and backing the winner pay independently. Most money wins, then winning bets, then race wins, then a shared victory.
+
+The [annotated anniversary rules](https://de.scribd.com/document/480866224/trnhrg-rules) describe betting, visibility, returns and paid places. [Paul Evans’s review](https://www.pevans.co.uk/Reviews/ReallyNastyHorseRacing.htm) describes variable prize cards and pricing by grade and lane. The printed payout cards and numerical odds grid were unavailable. The six named purses, flexible whole-pound stakes and odds of 2 plus twice the grade offset and the lane offset, both measured from 1, are house values in `book.mjs`. On this course grades 1–2, 3–4 and 5–6 add 3, 2 and 1 respectively on first starting a turn in the preferred stretch. Movement and tactics remain adaptations for the 18-space course. No payments, deposits, withdrawals or real money.
+
+### Earlier dice rooms
+
+Rooms created with the original dice mode retain the following settings.
 
 - Everyone starts with £1,000 in play money and chooses one of two horses. Automated horses fill unused lanes to make six. The opening lane advances by one each heat. In first-turn order the pairs pay 4/1, 5/1 and 6/1.
 - Back any horse or pass. Tap a runner and choose one note of £25, £50, £100, £250 or £500 up to your balance, then confirm. A sealed stake is reserved. You can inspect it with the bookmaker. Other seats and spectators see the opening balance until all six finish.
@@ -60,7 +71,7 @@ node --test site/racing/browser.mjs
 node --test site/racing/mobile.mjs
 ```
 
-The dice tests exercise six heats, private slips, auto rolls, all tactics, rematches, refunds of winning stakes and resistance to forged or repeated roll commands. The full-match pace browser test uses four independent browser contexts and a spectator. It checks the scores, winners and every heat against an event replay. The mobile suite tests compact layouts, slower asset delivery, touch on 3D pieces, a card play, offline recovery, keyboard actions and 2D mode. The socket suite includes a restartable SQLite backup, 24 additional observers, invalid actions, timing, stale inputs and replayed keys. `node site/racing/cover.mjs` regenerates the catalogue image and install icons with Chromium.
+The dice tests cover two through six runners, including programme privacy and paid places. They exercise six heats, private slips, auto rolls, all tactics, rematches, refunds of winning stakes and resistance to forged or repeated roll commands. The full-match pace browser test uses four independent browser contexts and a spectator. It checks the scores, winners and every heat against an event replay. The mobile suite tests compact layouts, slower asset delivery, touch on 3D pieces, a card play, offline recovery, keyboard actions and 2D mode. The socket suite includes a restartable SQLite backup, 24 additional observers, invalid actions, timing, stale inputs and replayed keys. `node site/racing/cover.mjs` regenerates the catalogue image and install icons with Chromium.
 
 The 500-seed pace simulation uses four random legal players and four heats per match. Across 2,000 heats it averaged 9.22 rounds. Players chose Hold 21,834 times, Cruise 21,692 and Surge 18,870. The finish order contributed 34,000 points, forecasts 10,035 and tactic bonuses 1,838. Winning seats appeared 138, 112, 124 and 132 times, including shared wins. Random choices do not establish balance or family play time. No balance changes were made.
 

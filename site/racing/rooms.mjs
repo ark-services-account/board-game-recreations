@@ -134,7 +134,8 @@ function enter(ws, a, account, ip) {
       auth[uid] = { account, digest: hash(secret) }
       apply(room, {
         type: 'seat',
-        cash: create && a.mode === 'cash',
+        cash: create && ['cash', 'meeting'].includes(a.mode),
+        meeting: create && a.mode === 'meeting',
         player: { uid, name, avatar },
         now: Date.now(),
       })
@@ -199,7 +200,10 @@ function command(ws, a) {
   const event = { type, i, now }
   if (type === 'settings') event.heats = heats
   if (type === 'transfer' || type === 'remove') event.next = next
-  if (type === 'select_horse') event.id = id
+  if (type === 'select_horse') {
+    event.id = id
+    if (g.meeting && g.heat === 1) event.plan = a.plan
+  }
   if (type === 'commit_forecast') event.target = target
   if (type === 'bet') Object.assign(event, { target, stake: a.stake })
   if (type === 'roll') Object.assign(event, { target, tacticId })

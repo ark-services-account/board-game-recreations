@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { ink, mesh, group, panel, tau } from './models.js'
-import { stakes, money, prizes, rollMs } from './book.mjs'
+import { denominations, money, awards, rollMs } from './book.mjs'
 
 const normals = [
   [0, 1, 0],
@@ -45,6 +45,19 @@ function makeDie(tray) {
 }
 export function bettingKit(tray, g, targets) {
   const die = makeDie(tray)
+  const stakes = denominations(g),
+    prizes = awards(g)
+  die.scale.setScalar(0.52)
+  const touch = mesh(
+    tray,
+    new T.BoxGeometry(0.99, 0.55, 0.9),
+    new T.MeshBasicMaterial({ visible: false }),
+    0,
+    0.285,
+    0,
+  )
+  touch.userData.hit = die.userData.hit
+  targets.push(touch)
   targets.push(die)
   const notes = stakes.map((n, i) => {
     const note = group(tray, (i - 2) * 0.78, 0.058, 1.995)
@@ -64,7 +77,7 @@ export function bettingKit(tray, g, targets) {
       c.textAlign = 'center'
       c.fillStyle = '#122f26'
       c.font = 'bold 64px Georgia'
-      c.fillText(money(n), 128, 79)
+      c.fillText(money(n), 128, 79, 222)
       c.font = 'bold 20px Arial'
       c.fillText('PLAY MONEY', 128, 111)
     })
@@ -98,7 +111,9 @@ export function bettingKit(tray, g, targets) {
         })
       } else {
         c.font = 'bold 37px Georgia'
-        prizes.forEach((n, i) => c.fillText(['1st', '2nd', '3rd'][i] + '    ' + money(n), 160, 89 + i * 44))
+        prizes.forEach((n, i) =>
+          c.fillText(['1st', '2nd', '3rd'][i] + '    ' + money(n), 160, 89 + i * 44, 298),
+        )
       }
     })
     mesh(rack, new T.BoxGeometry(1.52, 0.08, 0.995), new T.MeshStandardMaterial({ color: '#c69955' }))
@@ -115,7 +130,7 @@ export function bettingKit(tray, g, targets) {
       .multiply(rest)
     die.position.set(
       0.38 * Math.sin(t * tau) * (1 - t),
-      0.51 + Math.abs(Math.sin(t * Math.PI * 2)) * 1.36 * (1 - t),
+      0.268 + Math.abs(Math.sin(t * Math.PI * 2)) * 0.91 * (1 - t),
       0,
     )
     for (const [i, note] of notes.entries()) {

@@ -1185,3 +1185,149 @@ progress {
 .rolling .personal .small {
   font-size: 13px;
 }
+.lesson {
+  display: grid;
+  gap: 14px;
+}
+.lesson > small,
+.lesson > h2 {
+  text-align: center;
+  color: var(--gold);
+}
+.lesson p {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.steps,
+.miniRace {
+  display: flex;
+  gap: 6px;
+}
+.steps i {
+  flex: 1;
+  height: 4px;
+  background: #ffffff30;
+  border-radius: 9px;
+}
+.steps i.lit {
+  background: var(--gold);
+}
+.lessonArt {
+  padding: 16px;
+  background: linear-gradient(130deg, #34754d, #145844);
+  border: 1px solid #dfb062;
+  border-radius: 12px;
+  text-align: center;
+}
+.miniRace {
+  justify-content: space-between;
+  align-items: center;
+  padding-block: 10px;
+  font-size: 15px;
+}
+.miniRace + .miniRace {
+  border-top: 1px dashed #fff8;
+}
+.practiceLane {
+  background: repeating-linear-gradient(90deg, #f5e5ac66 0 2px, transparent 2px 20%);
+  border: 1px solid #fff7;
+  border-left: 0;
+  font-size: 40px;
+  text-align: left;
+  color: #ffe5a8;
+  margin-bottom: 10px;
+}
+.practiceLane b {
+  display: inline-block;
+  width: 20%;
+  text-align: center;
+  transition: transform 0.65s ease;
+}
+.practiceLane b.gallop {
+  transform: translateX(400%);
+}
+.demoDie {
+  background: #a32818;
+  color: #fff3d9;
+}
+.racePlan {
+  color: var(--gold);
+  line-height: 1.35;
+}
+[data-heat] {
+  border-radius: 8px;
+  background: #134438;
+  color: var(--ivory);
+  border: 1px solid #ffffff66;
+  min-height: 44px;
+  font-size: 16px;
+}
+#stakeError {
+  color: #ffaca1;
+}
+.slip .row strong {
+  margin-left: auto;
+}
+.slip .small[data-do='custom'] {
+  background: #175347;
+  margin: 0 0 5px;
+  color: var(--ivory);
+}
+.book span small {
+  display: block;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .practiceLane b {
+    transition: none;
+  }
+}
+.slip p,
+.slip h3 {
+  color: #193729;
+}
+.slip h3 {
+  margin-top: 8px;
+}
+.slip .row b {
+  min-width: 0;
+}
+.slip .row strong {
+  max-width: 50%;
+}
+.rolling .personal {
+  overflow-wrap: anywhere;
+}
+.rolling .personal .small {
+  max-width: 52%;
+}
+.lesson .flex {
+  position: sticky;
+  bottom: 0;
+  background: #0a302b;
+  border-radius: 12px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  dialog:has(.lesson) {
+    width: min(96vw, 740px);
+  }
+  dialog:has(.lesson) .sheetHead {
+    margin-bottom: 3px;
+  }
+  .lesson {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 6px 14px;
+  }
+  .lesson > h2,
+  .lesson > small,
+  .lesson > .steps,
+  .lesson > .flex {
+    grid-column: 1 / -1;
+  }
+  .lesson > p {
+    font-size: 14px;
+    margin: 4px;
+  }
+}

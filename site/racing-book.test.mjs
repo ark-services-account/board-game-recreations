@@ -139,3 +139,52 @@ test('six races, six players, automatic rolls, seats and bank conservation', () 
   }
   assert.equal(g.phase, 'MATCH_END')
 })
+test('graded meetings pay by field size, reveal amounts only, and preserve stable plans over six races', () => {
+  for (let n = 2; n <= 6; n++) {
+    let g = lobby('ABCD12', false)
+    for (let i = 0; i < n; i++)
+      g = act(g, null, 'seat', { cash: true, meeting: true, player: { uid: String(i), name: 'Rider ' + i } })
+    for (let i = 1; i < n; i++) g = act(g, i, 'ready')
+    assert.equal(g.heats, 6)
+    assert.equal(g.players[0].score, 20000)
+    g = act(g, 0, 'start_match', { seed: 77 })
+    assert.equal(new Set(g.programme).size, 6)
+    const plan = [6, 4, 2, 5, 1, 3]
+    for (const invalid of [[1, 1, 2, 3, 4, 5], [], [0, 1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 7]])
+      assert.throws(() => act(g, 0, 'select_horse', { id: g.players[0].candidates[0], plan: invalid }))
+    for (let heat = 1; heat <= 6; heat++) {
+      for (let i = 0; i < n; i++) g = act(g, i, 'select_horse', { id: g.players[i].candidates[0], plan })
+      assert.equal(g.runners.length, n)
+      assert.equal(new Set(g.runners.map((r) => r.lane)).size, n)
+      assert.equal(g.runners[g.first].lane, Math.min(...g.runners.map((r) => r.lane)))
+      assert.equal(g.runners[0].grade, plan[heat - 1])
+      assert.deepEqual(project(g, 0).own.plan, plan)
+      assert.ok(!JSON.stringify(project(g, -1)).includes('"plan"'))
+      for (const s of [-1, 1.5, g.players[0].score + 1, '3000'])
+        assert.throws(() => act(g, 0, 'bet', { stake: s, target: g.first }))
+      const winner = g.first
+      for (let i = 0; i < n; i++)
+        g = act(g, i, 'bet', i === 1 ? { stake: 0 } : { stake: 3127, target: winner })
+      const observer = project(g, -1)
+      assert.equal(observer.players[0].stake, 3127)
+      assert.equal(observer.players[1].stake, 0)
+      assert.ok(!JSON.stringify(observer).includes('"runner":'))
+      assert.equal(g.turn, winner)
+      g.runners[winner].pos = 17
+      while (g.phase.startsWith('ROUND_')) g = tick(g, 4)
+      const rows = g.results.at(-1).rows
+      const count = n === 2 ? 1 : n <= 4 ? 2 : 3
+      assert.equal(rows.filter((r) => r.prize > 0).length, count)
+      assert.equal(rows[1].returned, 0)
+      const odds = 2 + 2 * (plan[heat - 1] - 1) + g.runners[winner].lane - 1
+      assert.equal(rows[0].returned, (1 + odds) * 3127)
+      assert.equal(rows[0].total, rows[0].opening + 3127 * odds + rows[0].prize)
+      if (heat < 6) g = act(g, 0, 'next')
+    }
+    assert.equal(g.phase, 'MATCH_END')
+    g = act(g, 0, 'rematch')
+    assert.equal(g.players[0].score, 20000)
+    assert.equal(g.programme, undefined)
+    assert.ok(g.meeting)
+  }
+})
