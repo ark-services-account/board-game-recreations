@@ -16,7 +16,7 @@ try {
   await p.goto(url)
   await p.locator('canvas').waitFor()
   await p.evaluate(async () => {
-    document.body.className = 'art'
+    document.body.className = 'art' + (document.body.classList.contains('classic') ? ' classic' : '')
     document.querySelector('main').hidden = true
     document.querySelector('header').style.display = 'none'
     document.querySelector('#table').style.display = 'none'

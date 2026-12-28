@@ -1,7 +1,9 @@
+import { artwork } from './atlas.js'
+let mapSrc
 import { data, label, esc, colours, myGoals } from './common.js'
 const board = data.classic
 export const classicRules = `
-<p><b>Destination London · Classic</b> uses the supplied open-board photograph. The road bends and junctions follow the photo. Obscured divisions, small attraction labels, fares and the traffic deck are reconstructed. The online rule transcription may differ from this printing.</p>
+<p><b>Destination London · Classic</b> follows the photographed board. Match the numbered red stops with the numbers on your cards. Obscured divisions, small attraction labels, fares and the traffic deck are reconstructed. The online rule transcription may differ from this printing.</p>
 <h3>Start at the rank</h3><p>Each driver has £300, three fuel cards, a clean licence, a log book and three private destinations. The server rolls for first place and breaks ties. See Log for the rolls. Play proceeds in seat order.</p>
 <h3>Roll, choose, drive</h3><p>Tap the die. Amber shows the preview and mint shows possible stops. Tap Routes or a lit square, then Drive. Follow one-way arrows. Reach a ticket and stop even with pips left. The bank pays you and replaces your ticket while the deck lasts. Tap a ticket to locate it.</p>
 <p>A six gives another turn. Open Your taxi before rolling to buy Turbo Taxi for £150. It gives you two dice and another turn for doubles. A light draws a traffic card after any fare. Four speeding cards mean 12 points and a £200 licence renewal.</p>
@@ -29,7 +31,7 @@ export function controls(g, p, chosen, btn) {
         .filter(([k]) => can(g, k))
         .map(([k, t]) => btn(k, t, '', k === 'decline' || k === 'wait' ? 'secondary' : 'gold'))
         .join('') +
-      (can(g, 'roll') ? btn('roll', p.turbo ? '⚄ ⚂ Roll dice' : '⚄ Roll die', '', 'gold dice') : '')
+      (can(g, 'roll') ? btn('roll', p.turbo ? 'Roll dice' : 'Roll die', 'dice', 'gold dice') : '')
     )
   return (
     btn('route', 'Routes (' + g.plans.length + ')', 'map', 'secondary') +
@@ -81,9 +83,27 @@ export function map(g, selected, via) {
   const goals = myGoals(g)
   const xy = (id) => board.squares[id].at.map((v, i) => v * 31.5 + (i ? 224 : 385))
   const ends = new Set(g.plans.map((o) => o.to))
-  return `<svg viewBox="51 6 669 435" role="group" aria-label="London board">
- <image href="${new URL('./london-table.png', import.meta.url).href}" width="787" height="557"/>
- ${board.roads.map(([ids]) => '<polyline stroke="#25395a" stroke-opacity=".2" fill="none" stroke-width="15" points="' + ids.map((id) => xy(id).join(',')).join(' ') + '"/>').join('')}
+  const captions = []
+  const caption = (id) => {
+    const [x, y] = xy(id)
+    const text = label(id),
+      width = Math.min(159, text.length * 8.7 + 8)
+    const cx = Math.max(52 + width / 2, Math.min(718 - width / 2, x))
+    const cy = [-17, 26, -36, 45, -55, 64]
+      .map((offset) => y + offset)
+      .find(
+        (ty) =>
+          ty > 20 &&
+          ty < 439 &&
+          captions.every(([u, v, w]) => Math.abs(ty - v) > 17 || Math.abs(u - cx) > (w + width) / 2),
+      )
+    if (!cy) return ''
+    captions.push([cx, cy, width])
+    return `<text x="${cx - x}" y="${cy - y}" textLength="${width - 6}" lengthAdjust="spacingAndGlyphs" style="font-size:14px;paint-order:stroke;stroke:white;stroke-width:4px">${esc(text)}</text>`
+  }
+  mapSrc ??= 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artwork(board, 3, true))
+  return `<svg viewBox="49 6 672 436" role="group" aria-label="London board">
+ <image href="${mapSrc}" x="49" y="6" width="672" height="436"/>
  ${Object.keys(board.squares)
    .map((id) => {
      const [x, y] = xy(id),
@@ -98,8 +118,8 @@ export function map(g, selected, via) {
            ? '#c52328'
            : 'transparent'
      return `<g transform="translate(${x} ${y})" data-ui="${key}" tabindex="0" role="button" aria-label="${esc(label(id))}">
- <circle r="9" fill="${color}" stroke="${target ? 'white' : 'none'}" stroke-width="2"/>
- ${target ? '<text y="-14" style="font-size:15px;paint-order:stroke;stroke:white;stroke-width:4px">' + esc(label(id)) + '</text>' : ''}
+ <circle r="9" fill="transparent" stroke="${color}" stroke-width="3"/>
+ ${target ? caption(id) : ''}
  ${cars.map((p, i) => '<circle cx="' + (i * 9 - 4 * (cars.length - 1)) + '" r="9" stroke="white" stroke-width="2" fill="' + colours[p.colour] + '"/>').join('')}</g>`
    })
    .join('')}</svg>`

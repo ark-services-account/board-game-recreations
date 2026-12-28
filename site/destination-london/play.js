@@ -62,16 +62,18 @@ async function animateRide(ride) {
         ? p.name + ' · Express fare'
         : ride.flex
           ? p.name + ' · Bonus drive'
-          : (ride.faces || [ride.die]).map((d) => '⚀⚁⚂⚃⚄⚅'[d - 1]).join('') +
-            '  ' +
-            p.name +
-            ' rolled ' +
-            ride.die) +
+          : p.name + ' rolled ' + (ride.faces?.join(' + ') || ride.die)) +
       ' · ' +
       i +
       ' / ' +
       ride.steps.length +
       ' squares'
+    if (g.classic) {
+      const meter = document.createElement('progress')
+      meter.max = ride.steps.length
+      meter.value = 0
+      timer.append(meter)
+    }
     show(count(0))
     await until(delay)
     for (let i = 0; i <= ride.steps.length; i++) {
@@ -79,6 +81,7 @@ async function animateRide(ride) {
         delay += 500
         await until(delay)
         show(count(i))
+        if (g.classic) timer.lastElementChild.value = i
         fx('drive')
         if (flat()) drawMap(ride.seat, ride.steps[i - 1])
       }
@@ -90,6 +93,7 @@ async function animateRide(ride) {
       }
     }
     if (g.shift && ride.receipts.length) {
+      timer.classList.add('settled')
       timer.innerHTML =
         '<div class="receipt"><strong>' +
         (ride.event
@@ -361,7 +365,7 @@ function home() {
   main.innerHTML = `<section class="hero">
  <div class="crest"><i></i><img src="/destination-london/cab.svg" alt=""><i></i></div>
  <h1>Destination <span>London</span></h1><div class="strap">Where to Guv?</div>
- <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} ${data.classic ? 'Classic board' : 'River shift'}</div>
+ <div class="facts">${icon('people')} 2–6 players <i></i> ${icon(data.classic ? 'dice' : 'clock')} ${data.classic ? 'Classic board' : 'River shift'}</div>
  <div class="stack">${code ? btn('resume', 'Resume ' + esc(code), 'play', 'gold') : ''}
  ${btn('create', 'Create room', 'plus', code ? 'glass' : 'gold')}
  <div class="split">${btn('join', 'Join room', 'key', 'glass')}${btn('solo', 'Play solo', 'person', 'glass')}</div>
@@ -378,7 +382,7 @@ function setup(mode, code = '') {
  ${join ? '<label>Room code<input name="code" value="' + esc(code || '') + '" required minlength="6" maxlength="6" placeholder="ABC123" autocapitalize="characters"></label>' : ''}
  <label>Driver name<div class="row">${window.arkUser ? '<img alt="" class="avatar" src="/avatars/' + window.arkAvatar?.id + '">' : '<button type="button" data-ui="avatar" class="portrait" aria-label="Change avatar"><img class="avatar" alt="" src="/avatars/' + avatar + '"></button>'}<input name="driver" placeholder="Your name" maxlength="20" value="${esc(name)}" ${window.arkUser ? 'readonly' : ''} required></div></label>
  <label>Choose your taxi</label><div class="paints">${swatches(colour)}</div>
- ${join ? '' : '<fieldset class="edition"><legend>Game</legend>' + (data.classic ? '<label><input type="radio" name="gameMode" value="classic" checked> Classic · Photographed board</label>' : '') + '<label><input type="radio" name="gameMode" value="shift" ' + (data.classic ? '' : 'checked') + '> River shift · Private destinations</label><label><input type="radio" name="gameMode" value="dispatch"> Dispatch · Eight rounds</label></fieldset>'}
+ ${join ? '' : '<fieldset class="edition"><legend>Game</legend>' + (data.classic ? '<label><input type="radio" name="gameMode" value="classic" checked> Classic · London board</label>' : '') + '<label><input type="radio" name="gameMode" value="shift" ' + (data.classic ? '' : 'checked') + '> River shift · Private destinations</label><label><input type="radio" name="gameMode" value="dispatch"> Dispatch · Eight rounds</label></fieldset>'}
  <button type="submit" class="gold wide">${join ? 'Join as driver' : mode === 'solo' ? 'Start game' : 'Create room'} ${icon('right')}</button>
  ${join ? '<button type="button" data-ui="watch" class="plain wide">Watch as spectator</button>' : ''}</form>`,
   )
@@ -460,7 +464,13 @@ function inspect(id) {
 let swipe
 dialog.onpointerdown = (e) => (swipe = e.clientX)
 dialog.onpointerup = (e) => {
-  if (dialog.dataset.kind === 'card' && Math.abs(e.clientX - swipe) > 50) browse(e.clientX < swipe ? 1 : -1)
+  if (dialog.dataset.kind === 'card' && Math.abs(e.clientX - swipe) > 50) {
+    const step = e.clientX < swipe ? 1 : -1
+    // Keep the touched element mounted until the browser dispatches touchend.
+    requestAnimationFrame(() => {
+      if (dialog.open && dialog.dataset.kind === 'card') browse(step)
+    })
+  }
 }
 function browse(step) {
   const cards = g.shift ? mine()?.hand || [] : g.market
@@ -507,7 +517,7 @@ function routeList(routes) {
 function streetControls(p, chosen) {
   if (g.classic) return classic.controls(g, p, chosen, btn)
   if (!turn()) return '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>'
-  if (!chosen) return btn('roll', '<span>⚄</span> Roll die', '', 'gold dice')
+  if (!chosen) return btn('roll', 'Roll die', 'dice', 'gold dice')
   return (
     btn('route', 'Routes (' + g.plans.length + ')', 'map', 'secondary') +
     btn('drive', 'Drive ' + chosen.via.length, 'right', 'gold')
@@ -607,7 +617,10 @@ function drawMap(seat, node) {
 function render() {
   main.dataset.revision = g?.rev || 0
   const inGame = !!g?.round
-  document.body.className = (inGame ? 'playing' : g ? 'waiting' : 'welcome') + (flat() ? ' flat' : '')
+  document.body.className =
+    (inGame ? 'playing' : g ? 'waiting' : 'welcome') +
+    (flat() ? ' flat' : '') +
+    ((g?.classic ?? data.classic) ? ' classic' : '')
   window.arkRoom = g?.phase === 'lobby' && mine() ? { game: 'destination-london', code: g.code } : null
   if (!g) home()
   else if (!inGame) {

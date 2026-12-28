@@ -1511,3 +1511,344 @@ dialog[data-kind='card'] .fare {
   max-height: 100%;
   overflow: auto;
 }
+
+/* Classic table. Keep the ink, paper and cab colours consistent across zoom levels. */
+body.classic {
+  font-family: system-ui, sans-serif;
+  --paper: #fff8e7;
+  --gold: #ffca60;
+  background: radial-gradient(ellipse at 54% 38%, #326569, #1a444e 59%, #0c2537);
+  font-weight: 700;
+}
+.classic:before {
+  opacity: 0.23;
+}
+.classic button,
+.classic a {
+  font-weight: 700;
+}
+.classic .glass {
+  background: #102e40b8;
+  border-color: #fffffd47;
+}
+.classic .gold {
+  background: linear-gradient(175deg, #ffda77, #ffba3f);
+  color: #15273d;
+  box-shadow:
+    inset 0 1px #fff2b6,
+    0 2px #ac6723,
+    0 4px 9px #0d122833;
+}
+.classic.playing header button,
+.classic.playing #camera,
+.classic .dock {
+  background: #0d2239f7;
+  border: 1px solid #e7dbba47;
+  box-shadow:
+    0 5px 15px #04152033,
+    inset 0 1px #ffffff0a;
+}
+.classic.playing #camera {
+  gap: 0;
+  border-radius: 24px;
+  padding: 2px;
+}
+.classic.playing #camera .tool,
+.classic .wallet .tool,
+.classic .turn .tool {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: #e4efef;
+}
+.classic.playing #camera .tool:active,
+.classic .turn .tool:active {
+  background: #ffffff21;
+}
+.classic.playing header .row {
+  gap: 6px;
+}
+.classic.playing header .row svg {
+  color: var(--gold);
+}
+.classic .hand {
+  gap: 7px;
+}
+.classic .fareSlip {
+  background: linear-gradient(160deg, #fffffa, #fff5dc);
+  border: 1px solid #efdcbc;
+  border-top: 3px solid #ca3440;
+  border-radius: 7px;
+  box-shadow:
+    0 2px 0 #c9bda2,
+    0 4px 6px #0002;
+  white-space: normal;
+}
+.classic .hand .fareSlip {
+  padding: 6px 7px;
+  row-gap: 5px;
+}
+.classic .fareSlip span {
+  font-weight: 750;
+  text-wrap: pretty;
+  line-height: 1.16;
+}
+.classic .hand .fareSlip small {
+  color: #505868;
+  font-size: 11px;
+  font-weight: 700;
+}
+.classic .hand .fareSlip small strong {
+  font-size: 15px;
+  line-height: 1;
+  color: #b42130;
+  font-weight: 950;
+}
+.stopNo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  font:
+    900 11px/1 system-ui,
+    sans-serif;
+  background: #bb2636;
+  color: white;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 5px;
+  letter-spacing: 0;
+}
+.classic .wallet button {
+  color: #f4ecd9;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.classic .wallet button svg {
+  color: var(--gold);
+  width: 19px;
+}
+.classic .dock.shift {
+  padding: 7px 11px 1px;
+  border-radius: 18px;
+}
+.classic .shiftBody {
+  gap: 8px;
+}
+.classic .turn small {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.classic .turn b {
+  font-weight: 750;
+  line-height: 1.17;
+}
+.classic .moves button {
+  border-radius: 11px;
+}
+.classic #tags span {
+  box-shadow: 0 1px 3px #00273f66;
+  padding: 0.21em 0.43em;
+  font-weight: 700;
+  background: #fff9e9;
+  color: #152d4d;
+  border-radius: 5px;
+}
+.classic #tags .target,
+.classic #tags .here {
+  background: #b92332;
+  color: #fffdfa;
+  box-shadow:
+    0 0 0 1px #fff9e6,
+    0 2px 5px #091e3c55;
+}
+.classic #tags .here {
+  background: #142a47;
+}
+.classic .postcard {
+  background: #fffdf6;
+  box-shadow:
+    inset 0 0 0 4px #fffdf6,
+    inset 0 0 0 5px #b9945d,
+    0 5px 12px #0b1c3426;
+  padding: 19px;
+  border: 1px solid #b9945d;
+  border-radius: 8px;
+}
+.classic .postcard small:first-child {
+  display: block;
+  padding: 9px 3px;
+  background: #b92131;
+  color: #fffdf6;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  border: none;
+}
+.classic .postcard strong {
+  font-size: 46px;
+  color: #b62331;
+}
+.classic .postcard p {
+  margin: 4px 0 9px;
+}
+.classic .postcard button {
+  font-size: 16px;
+  background: #ecf2ee;
+  color: #194e51;
+}
+.stamp {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 13px 3px 8px;
+}
+.stamp::before,
+.stamp::after {
+  content: '';
+  flex: 1;
+  border-top: 3px double #c7ac7c;
+}
+.stamp .stopNo {
+  font-size: 18px;
+  margin: 0;
+}
+.classic .licence b {
+  flex: 1;
+  font-style: italic;
+  text-align: center;
+  color: #152e5a;
+  border: 0;
+  border-right: 1px dashed #976578;
+  font-size: clamp(15px, 4.7vw, 26px);
+  padding: 3px 1px;
+}
+.classic .licence b:last-child {
+  border: 0;
+}
+.classic .papers > div {
+  padding: 8px;
+  min-width: 0;
+}
+.classic dialog {
+  background: #fff9eb;
+}
+.classic .journey {
+  background: #10263afa;
+}
+.classic .turn,
+.classic .hand,
+.classic .wallet {
+  letter-spacing: -0.015em;
+}
+.classic .receipt {
+  line-height: 1.5;
+}
+.classic .receipt strong {
+  color: var(--gold);
+}
+.classic .lastMove {
+  background: #21394c;
+}
+.classic .hand .fareSlip.dealt {
+  animation-name: slideTicket;
+}
+@keyframes slideTicket {
+  from {
+    transform: translateY(8px);
+    opacity: 0.25;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@media (orientation: portrait) {
+  .classic.playing #camera {
+    right: 50%;
+    transform: translateX(50%);
+    top: calc(var(--top) + 52px);
+  }
+  .classic.playing header .round {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px), (orientation: landscape) and (max-height: 590px) {
+  .classic .hand .fareSlip {
+    padding: 5px;
+  }
+  .classic .hand .fareSlip small {
+    font-size: 0;
+  }
+  .classic .wallet button {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .classic .hand .fareSlip span {
+    font-size: 12px;
+  }
+  .classic .stopNo {
+    font-size: 10px;
+    margin-right: 3px;
+  }
+  .classic .hand {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .classic .hand .fareSlip.dealt,
+  .classic dialog,
+  .classic .postcard,
+  .classic .receipt {
+    animation: none !important;
+  }
+}
+
+.classic .dock.shift:has(.journey) .shiftBody {
+  pointer-events: none;
+}
+.classic .dock.shift .journey:not(.settled) {
+  bottom: auto;
+  min-height: min(100%, 115px);
+  gap: 5px;
+  align-content: center;
+  border-radius: 16px 16px 10px 10px;
+  background: #0d2239;
+}
+.classic .journey progress {
+  appearance: none;
+  width: min(220px, 80%);
+  height: 5px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #304b61;
+  accent-color: var(--gold);
+}
+.classic .journey progress::-webkit-progress-bar {
+  background: #304b61;
+}
+.classic .journey progress::-webkit-progress-value {
+  background: var(--gold);
+  transition: width 0.32s;
+}
+.classic .journey progress::-moz-progress-bar {
+  background: var(--gold);
+}
+.classic .journey.settled {
+  background: #0d2239;
+}
+.classic .journey.settled .receipt {
+  color: var(--ink);
+  background: #fffaf0;
+  border-top: 6px solid var(--gold);
+  border-radius: 8px;
+  width: min(100%, 340px);
+}
+.classic .journey.settled strong {
+  color: #ab2632;
+  display: block;
+}

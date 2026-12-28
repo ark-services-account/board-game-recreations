@@ -1,3 +1,4 @@
+import { artwork, segments, xy } from './destination-london/atlas.js'
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -209,4 +210,28 @@ test('Classic · last voucher, saved express fare and extra fuel', () => {
   doIt(g, 'fuel')
   assert.equal(p.fuel, 6)
   assert.throws(() => doIt(g, 'fuel'))
+})
+
+test('Classic · one perpendicular divider for every connected pair of squares', () => {
+  const edges = segments(classic)
+  assert.equal(
+    edges.length,
+    classic.roads.reduce((n, [ids]) => n + ids.length - 1, 0),
+  )
+  for (const { from, to, a, b, c, d, mid, t, cut } of edges) {
+    assert.deepEqual(a, xy(classic.squares[from]))
+    assert.deepEqual(b, xy(classic.squares[to]))
+    assert.ok(classic.links[from].includes(to))
+    const tangent = b.map((x, i) => 0.75 * (x - a[i] + d[i] - c[i]))
+    assert.ok(Math.abs(t[0] * tangent[1] - t[1] * tangent[0]) < 1e-8)
+    assert.ok(cut[0] >= -9.5 && cut[0] <= 0 && cut[1] >= 0 && cut[1] <= 9.5)
+    for (let k = 0; k < 2; k++) {
+      const left = (a[k] + 2 * c[k] + d[k]) / 4,
+        right = (c[k] + 2 * d[k] + b[k]) / 4
+      assert.ok(Math.abs(mid[k] - (left + right) / 2) < 1e-8)
+    }
+  }
+  const svg = artwork(classic, 6, true)
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity|london-table.png/)
+  assert.equal((svg.match(/M0 [-.0-9]+V[.0-9]+"/g) || []).length, edges.length)
 })

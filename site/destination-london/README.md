@@ -4,7 +4,7 @@ An independent 3D taxi game for two to six drivers. Classic is selected when the
 
 ## Classic edition
 
-Mount the paired board data and photo as `london-board.json` and `london-table.png` alongside the site database, or set `LONDON_EDITION` to their directory. The optional `london-cover.jpg` comes from running `node site/destination-london/artwork.mjs` with that variable set. Keep the three files together outside Git and back them up with saved rooms. The client receives the photograph and public road data during play.
+Mount the paired board data and photo as `london-board.json` and `london-table.png` alongside the site database, or set `LONDON_EDITION` to their directory. The optional `london-cover.jpg` comes from running `node site/destination-london/artwork.mjs` with that variable set. Keep the three files together outside Git and back them up with saved rooms. The original photograph stays on the server. Classic generates the illustrated board from the road data for both 3D and map mode. Board numbers use the existing ticket order. Preserve that order when updating the map.
 
 Classic uses the first open-board upload, with rules informed by the [RulesPal transcription](https://www.rulespal.com/destination-london/rulebook). Some labels, divisions, fares and traffic cards are reconstructions. The in-game guide lists house conventions. Keep the coordinate IDs stable across releases for existing rooms.
 

@@ -1,5 +1,5 @@
 import { message } from './classic.js'
-import { label, esc, shift, stopName } from './common.js'
+import { stopNumber, label, esc, shift, stopName } from './common.js'
 export const shiftRules = `
 <p><b>Destination London · River shift</b> is a house game. Finish with the most money. Equal balances share the win.</p>
 <h3>Read your tickets</h3>
@@ -19,7 +19,7 @@ function value(g, id, amount, tip) {
 export function ticket(g, id) {
   const j = shift.tickets[id],
     tip = g.players[g.me]?.stamped?.includes(id) || g.players.some((p) => p.payments?.[id] > j.amount)
-  return `<button class="ticket fareSlip" data-ui="card:${id}"><span>${label(j.dropoff)}</span><small>${g.distances?.[id] != null ? g.distances[id] + ' away' : 'Paid'} <strong>£${value(g, id, j.amount, tip)}</strong></small></button>`
+  return `<button class="ticket fareSlip" data-ui="card:${id}"><span>${g.classic ? `<i class="stopNo">${stopNumber(id)}</i>` : ''}${label(j.dropoff)}</span><small>${g.distances?.[id] != null ? g.distances[id] + ' away' : 'Paid'} <strong>£${value(g, id, j.amount, tip)}</strong></small></button>`
 }
 export function front(g, id, btn, tool) {
   const j = shift.tickets[id],
@@ -27,6 +27,7 @@ export function front(g, id, btn, tool) {
     tip = p?.stamped?.includes(id) || g.players.some((player) => player.payments?.[id] > j.amount),
     held = p?.hand?.includes(id)
   return `<article class="fare postcard"><small>DESTINATION LONDON · ${g.classic ? 'FARE' : id}</small>
+ ${g.classic ? `<div class="stamp"><i class="stopNo">${stopNumber(id)}</i></div>` : ''}
  <h2>${label(j.dropoff)}</h2>
  <strong>£${value(g, id, j.amount, tip)}</strong>
  <p>${g.classic ? (held ? 'Return one fuel voucher' : 'Fare settled') : tip ? '✓ £25 tip secured' : 'Via ' + label(j.pickup) + ' · £25 optional tip'}</p>
@@ -80,7 +81,7 @@ export function shiftPanel(g, { btn, tool, face, title, chosen, turn, host, coll
      : `<div class="shiftBody">
  <div class="moves street">${turn ? controls(p, chosen) : btn('log', g.log.at(-1) ? esc(g.log.at(-1)) : 'Turn log', 'book', 'plain lastMove')}</div>
  ${me?.hand.length ? '<div class="hand">' + me.hand.map((id) => ticket(g, id)).join('') + '</div>' : ''}
- <div class="between wallet">${me ? btn('dashboard', '£' + me.score + ' · Fuel ' + me.fuel + (me.bonus ? ' incl. ' + me.bonus + ' bonus' : '/5'), 'person', 'plain') : btn('players', 'Watching', 'people', 'plain')}
+ <div class="between wallet">${me ? btn('dashboard', '£' + me.score + ' · Fuel ' + me.fuel + (me.bonus ? ' incl. ' + me.bonus + ' bonus' : '/5'), 'wallet', 'plain') : btn('players', 'Watching', 'people', 'plain')}
  ${host && g.skip ? btn('skip', 'Skip offline turn') : btn('log', 'Log', 'book', 'plain')}
  ${tool('rules', 'How to play', 'map')}</div></div>`
  }

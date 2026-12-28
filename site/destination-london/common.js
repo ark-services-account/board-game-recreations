@@ -19,6 +19,8 @@ if (data.classic) {
   Object.assign(jobs, data.classic.tickets)
   Object.assign(shift.tickets, data.classic.tickets)
 }
+const ticketIds = Object.keys(data.classic?.tickets || {})
+export const stopNumber = (id) => String(ticketIds.indexOf(id) + 1).padStart(2, '0')
 export const label = (id) => data.squares[id].label
 export const pos = (id) => data.squares[id].at
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -43,10 +45,12 @@ const paths = {
   copy: 'M4 16H2V3h13v2M8 9h13v13H8z',
   check: 'M4 12l5 5L20 6',
   share: 'M12 15V2M7 7l5-5 5 5M4 11v10h16V11',
+  wallet: 'M4 7h15a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2l12-2v4m4 5h-6v3h6',
+  dice: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM8 8h.2M16 8h.2M12 12h.2M8 16h.2M16 16h.2',
   card: 'M3 5h18v14H3zM3 10h18m-14 5h4',
   up: 'M5 16l7-7 7 7',
   down: 'M5 9l7 7 7-7',
-  rotate: 'M2 12a10 6 0 1 1 4 5l-3-2m0 5v-5h5',
+  rotate: 'M3 12a9 6 0 1 1 4 5M3 8v5h5M12 3v4m0 10v4',
   play: 'M6 4v16l13-8z',
   pause: 'M8 5v14m8-14v14',
   tune: 'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6zM14 14h4v6h-4z',
