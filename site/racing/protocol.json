@@ -46,7 +46,10 @@
     "reconnectToken"
   ],
   "dice_mode": {
-    "create_room": { "mode": "cash" },
+    "create_room": { "mode": "meeting" },
+    "legacy_mode": "cash",
+    "first_selection": { "type": "select_horse", "id": "copper", "plan": [5, 3, 1, 4, 6, 2] },
+    "meeting": "Use a unique grade from 1 through 6 per race. The authenticated seat sees its plan. Programme order, drawn lanes, current grades, odds and committed amounts are public. Picks become public only after settlement.",
     "public": ["cash", "first", "turn"],
     "bet": {
       "type": "bet",

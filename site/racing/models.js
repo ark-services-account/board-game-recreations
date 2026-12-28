@@ -27,7 +27,47 @@ export function mesh(parent, geo, mat, x = 0, y = 0, z = 0) {
   return o
 }
 // Batch the painted parts of each rigid body into one draw per primitive.
-function parts(parent) {
+// Cross sections of the cast pieces. Keep each component smooth across its
+// seam, and batch the different paint colours into a single indexed mesh.
+const rounded = new T.SphereGeometry(1, 14, 10)
+const lacquer = new T.MeshStandardMaterial({ roughness: 0.39, metalness: 0.04 })
+function sculpture(parent) {
+  const xyz = [],
+    rgb = [],
+    tri = []
+  function shape(colour, sections, upright = false, flute = 0) {
+    const N = 18,
+      c = new T.Color(colour)
+    for (const [i, [x, y, depth, width, z = 0]] of sections.entries()) {
+      for (let j = 0; j < N; j++) {
+        const angle = (tau * j) / N
+        const r = 1 + flute * Math.cos(6 * angle + 0.36 * i)
+        const w = r * depth * Math.cos(angle)
+        const h = r * width * Math.sin(angle)
+        const a = xyz.length / 3,
+          b = j === N - 1 ? a - N + 1 : a + 1
+        xyz.push(x + (upright ? w : 0), y + (upright ? 0 : w), z + h)
+        const tone = 0.9 + 0.1 * (upright ? Math.cos(angle * 2) : Math.cos(angle))
+        rgb.push(c.r * tone, c.g * tone, c.b * tone)
+        if (i) {
+          if (upright) tri.push(a - N, a, b - N, b - N, a, b)
+          else tri.push(a - N, b - N, a, b - N, b, a)
+        }
+      }
+    }
+  }
+  function finish() {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+    geometry.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    geometry.setIndex(tri)
+    geometry.computeVertexNormals()
+    const cast = mesh(parent, geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.44 }))
+    cast.castShadow = cast.receiveShadow = true
+  }
+  return { shape, finish }
+}
+function parts(parent, fine = false) {
   const buckets = new Map()
   function put(geo, c, x, y, z, w, h, d, a = 0, b = 0, q = null) {
     if (!buckets.has(geo)) buckets.set(geo, [])
@@ -40,7 +80,7 @@ function parts(parent) {
   }
   return {
     box: (...args) => put(cube, ...args),
-    ball: (...args) => put(sphere, ...args),
+    ball: (...args) => put(fine ? rounded : sphere, ...args),
     cyl: (c, x, y, z, r, h) => put(tube, c, x, y, z, r, h, r),
     cone: (c, x, y, z, r, h) => put(spike, c, x, y, z, r, h, r),
     rod(c, r, x, y, z, X, Y, Z) {
@@ -61,7 +101,7 @@ function parts(parent) {
     },
     finish() {
       for (const [geo, items] of buckets) {
-        const inst = new T.InstancedMesh(geo, painted, items.length)
+        const inst = new T.InstancedMesh(geo, fine ? lacquer : painted, items.length)
         items.forEach(([m, c], i) => {
           inst.setMatrixAt(i, m)
           inst.setColorAt(i, c)
@@ -128,58 +168,203 @@ export function miniature(parent, h, index, number) {
     silk = h.color,
     coat = coats[index],
     dark = index === 3 ? '#8f653f' : '#2a1b1c'
-  const b = parts(body)
+  const b = parts(body, true)
   const skin = ['#ffd1a1', '#c57f55', '#f1b480'][number % 3]
   shadow(root, 0, 0.008, 0, 1.8, 0.6).material.userData.shared = true
-  // Barrel, quarters, shoulder, arched neck, poll and tapered muzzle.
-  b.ball(coat, 0, 0.66, 0, 0.51, 0.233, 0.186)
-  b.ball(coat, -0.32, 0.67, 0, 0.258, 0.244, 0.196)
-  b.ball(coat, 0.324, 0.68, 0, 0.22, 0.247, 0.182)
-  b.ball(coat, 0.476, 0.892, 0, 0.34, 0.173, 0.142, 1.003)
-  b.ball(coat, 0.692, 1.09, 0, 0.245, 0.133, 0.119, -0.45)
-  b.ball(coat, 0.824, 1.004, 0, 0.174, 0.105, 0.091, -0.6)
-  b.ball(dark, 0.936, 0.945, 0, 0.077, 0.082, 0.09, -0.5)
-  b.ball(cream, 0.818, 1.107, 0, 0.15, 0.015, 0.035, -0.57)
-  b.ball(dark, 0.372, 1, 0, 0.293, 0.085, 0.091, 1.04)
-  b.ball(dark, 0.547, 1.184, 0, 0.131, 0.063, 0.087, 0.06)
-  b.ball(dark, -0.664, 0.701, 0, 0.257, 0.088, 0.082, 0.37)
-  b.ball(dark, -0.889, 0.635, 0.024, 0.2, 0.06, 0.058, -0.03)
-  b.ball(dark, -1.023, 0.65, 0.026, 0.102, 0.035, 0.068, 0.36)
-  b.ball(black, -0.079, 0.845, 0, 0.26, 0.095, 0.209)
+  // Model the croup, flank, withers and chest as one continuous form.
+  const cast = sculpture(body)
+  cast.shape(coat, [
+    [-0.589, 0.68, 0.004, 0.003],
+    [-0.566, 0.671, 0.115, 0.09],
+    [-0.505, 0.68, 0.192, 0.163],
+    [-0.42, 0.683, 0.229, 0.197],
+    [-0.338, 0.683, 0.236, 0.205],
+    [-0.24, 0.671, 0.218, 0.192],
+    [-0.14, 0.647, 0.214, 0.18],
+    [-0.04, 0.636, 0.222, 0.183],
+    [0.08, 0.64, 0.235, 0.193],
+    [0.205, 0.655, 0.246, 0.187],
+    [0.306, 0.675, 0.256, 0.177],
+    [0.4, 0.686, 0.237, 0.169],
+    [0.48, 0.69, 0.19, 0.129],
+    [0.53, 0.705, 0.112, 0.07],
+    [0.552, 0.71, 0.004, 0.005],
+  ])
+  cast.shape(
+    coat,
+    [
+      [0.307, 0.56, 0.096, 0.06],
+      [0.339, 0.65, 0.191, 0.151],
+      [0.34, 0.773, 0.196, 0.174],
+      [0.376, 0.89, 0.178, 0.146],
+      [0.415, 1, 0.151, 0.125],
+      [0.477, 1.088, 0.145, 0.106],
+      [0.547, 1.167, 0.119, 0.099],
+      [0.59, 1.21, 0.078, 0.071],
+      [0.603, 1.236, 0.002, 0.003],
+    ],
+    true,
+  )
+  cast.shape(coat, [
+    [0.504, 1.115, 0.01, 0.01],
+    [0.57, 1.106, 0.101, 0.094],
+    [0.65, 1.093, 0.143, 0.132],
+    [0.706, 1.094, 0.134, 0.126],
+    [0.767, 1.078, 0.115, 0.105],
+    [0.829, 1.039, 0.097, 0.087],
+    [0.904, 0.982, 0.091, 0.081],
+    [0.95, 0.954, 0.072, 0.079],
+    [0.976, 0.941, 0.02, 0.039],
+  ])
+  cast.shape(dark, [
+    [0.867, 0.971, 0.032, 0.052],
+    [0.918, 0.951, 0.077, 0.087],
+    [0.963, 0.935, 0.077, 0.087],
+    [0.991, 0.931, 0.05, 0.068],
+    [1.005, 0.938, 0.003, 0.001],
+  ])
+  if (index % 3 !== 1)
+    cast.shape(cream, [
+      [0.68, 1.23, 0.008, 0.008],
+      [0.725, 1.22, 0.013, 0.039],
+      [0.77, 1.187, 0.014, 0.027],
+      [0.84, 1.127, 0.013, 0.015],
+      [0.92, 1.052, 0.008, 0.021],
+      [0.95, 1.021, 0.002, 0.004],
+    ])
+  cast.shape(
+    dark,
+    [
+      [0.21, 0.882, 0.016, 0.024],
+      [0.255, 0.965, 0.044, 0.065],
+      [0.315, 1.063, 0.048, 0.068],
+      [0.404, 1.162, 0.052, 0.061],
+      [0.53, 1.236, 0.038, 0.065],
+      [0.628, 1.244, 0.016, 0.057],
+      [0.715, 1.222, 0.003, 0.009],
+    ],
+    false,
+    0.085,
+  )
+  for (let j = 0; j < 8; j++) {
+    const t = j / 8
+    b.ball(
+      j % 2 ? dark : '#372524',
+      0.266 + 0.277 * t,
+      0.948 + 0.39 * t - 0.105 * t * t,
+      0,
+      0.08,
+      0.047,
+      0.084,
+      0.95 - 0.68 * t,
+    )
+  }
+  cast.shape(
+    dark,
+    [
+      [-1.17, 0.547, 0.004, 0.003, 0.051],
+      [-1.08, 0.52, 0.04, 0.052, 0.04],
+      [-0.974, 0.515, 0.07, 0.064, 0.02],
+      [-0.859, 0.558, 0.089, 0.079],
+      [-0.756, 0.656, 0.09, 0.076],
+      [-0.651, 0.734, 0.079, 0.07],
+      [-0.56, 0.761, 0.058, 0.055],
+      [-0.49, 0.76, 0.015, 0.01],
+    ],
+    false,
+    0.14,
+  )
+  for (let j = -1; j <= 1; j++) {
+    b.ball(dark, -1.045, 0.532 + j * 0.031, 0.036 * j, 0.146, 0.019, 0.023, 0.25 * j)
+  }
+  // Padded saddle, curved breeches and racing jersey.
+  b.ball('#381e17', -0.079, 0.845, 0, 0.276, 0.095, 0.218)
   b.box(silk, -0.096, 0.725, 0, 0.39, 0.265, 0.399)
   b.box(cream, -0.096, 0.601, 0, 0.393, 0.017, 0.401)
+  b.box(gold, -0.096, 0.625, 0, 0.393, 0.009, 0.402)
+  cast.shape(silk, [
+    [-0.16, 1.019, 0.01, 0.055],
+    [-0.095, 1.022, 0.096, 0.124],
+    [0.012, 1.065, 0.111, 0.124],
+    [0.13, 1.115, 0.113, 0.147],
+    [0.195, 1.128, 0.087, 0.122],
+    [0.233, 1.119, 0.024, 0.061],
+  ])
+  cast.finish()
   const label = ink(128, 128, (c) => {
     c.textAlign = 'center'
-    c.fillStyle = black
-    c.font = '900 112px Arial'
+    c.fillStyle = cream
+    c.strokeStyle = '#231612'
+    c.lineWidth = 9
+    c.font = '900 112px Georgia'
+    c.strokeText(number, 64, 104)
     c.fillText(number, 64, 104)
   })
   for (const side of [-1, 1]) {
     const z = side
     b.ball(coat, 0.592, 1.24, 0.067 * z, 0.037, 0.087, 0.032, -0.11)
-    b.ball(black, 0.738, 1.116, 0.113 * z, 0.027, 0.027, 0.011)
-    b.ball(white, 0.746, 1.125, 0.123 * z, 0.008, 0.008, 0.005)
+    b.ball(black, 0.738, 1.116, 0.12 * z, 0.027, 0.027, 0.011)
+    b.ball(white, 0.746, 1.125, 0.13 * z, 0.008, 0.008, 0.005)
     b.ball(black, 0.963, 0.971, 0.079 * z, 0.017, 0.012, 0.006)
-    b.rod(black, 0.014, 0.61, 1.196, 0.102 * z, 0.674, 0.966, 0.114 * z)
-    b.rod(black, 0.012, 0.673, 0.97, 0.114 * z, 0.905, 0.91, 0.084 * z)
+    b.rod(black, 0.014, 0.61, 1.196, 0.12 * z, 0.674, 0.966, 0.14 * z)
+    b.rod(black, 0.012, 0.673, 0.97, 0.14 * z, 0.905, 0.91, 0.084 * z)
     b.rod(black, 0.017, 0.853, 1.073, 0.099 * z, 0.803, 0.92, 0.099 * z)
     b.ball(gold, 0.855, 0.933, 0.107 * z, 0.025, 0.025, 0.012)
     b.rod('#532821', 0.009, 0.858, 0.931, 0.105 * z, 0.277, 0.913, 0.152 * z)
+    // Brass stirrup irons, boot tops, tailored breeches and bridle trim.
+    b.rod(gold, 0.009, 0.045, 0.552, 0.239 * z, 0.123, 0.733, 0.235 * z)
+    b.rod(gold, 0.009, 0.172, 0.552, 0.239 * z, 0.123, 0.733, 0.235 * z)
+    b.ball('#642e1b', 0.125, 0.773, z * 0.219, 0.056, 0.021, 0.053, 0.391)
+    b.ball(white, 0.019, 0.893, z * 0.162, 0.165, 0.07, 0.069, -0.58, -z * 0.36)
+    b.ball(white, 0.138, 0.816, z * 0.204, 0.066, 0.071, 0.066)
+    b.ball(black, 0.053, 0.618, z * 0.215, 0.053, 0.052, 0.052)
+    b.ball(black, 0.137, 0.6, z * 0.217, 0.064, 0.049, 0.054)
+    b.ball(silk, 0.176, 1.081, z * 0.117, 0.074, 0.086, 0.074, -0.33)
+    b.ball(white, 0.148, 0.951, z * 0.168, 0.054, 0.054, 0.053)
+    b.rod(white, 0.065, 0.163, 1.04, z * 0.131, 0.156, 1.012, z * 0.145)
+    b.ball(gold, 0.654, 1.041, z * 0.136, 0.017, 0.017, 0.009)
+    b.ball(gold, 0.853, 0.931, z * 0.114, 0.016, 0.016, 0.01)
+    b.rod('#713a23', 0.008, 0.85, 0.929, z * 0.112, 0.605, 0.868, z * 0.139)
+    b.rod('#713a23', 0.008, 0.605, 0.868, z * 0.139, 0.323, 0.929, z * 0.171)
+    b.ball('#64301e', 0.601, 1.266, z * 0.082, 0.017, 0.06, 0.014, -0.12)
+    // Visor, reflective goggles, straps and cheekbones.
+    b.rod(cream, 0.008, 0.225, 1.365, 0.117 * z, 0.342, 1.338, 0.131 * z)
+    b.ball(skin, 0.224, 1.217, z * 0.109, 0.026, 0.039, 0.019, 0.3)
+    b.ball('#142133', 0.368, 1.232, z * 0.085, 0.082, 0.047, 0.041, -0.22, z * 0.46)
+    b.ball('#7eaaba', 0.397, 1.247, z * 0.103, 0.029, 0.006, 0.009, -0.17, z * 0.47)
+    b.rod(black, 0.009, 0.224, 1.274, z * 0.108, 0.281, 1.106, z * 0.061)
+    b.ball(white, 0.265, 1.378, z * 0.098, 0.091, 0.012, 0.022, -0.21)
     const n = panel(body, label, -0.134, 0.737, 0.202 * z, 0.22, 0.22)
     if (z < 0) n.rotation.y = Math.PI
     for (const front of [false, true]) {
       const pivot = group(body, front ? 0.347 : -0.347, 0.635, z * 0.099)
-      const leg = parts(pivot),
+      const leg = parts(pivot, true),
         k = front ? 0.045 : -0.071,
         foot = front ? 0.08 : 0.002
       leg.ball(coat, 0, -0.095, 0, 0.095, 0.18, 0.078, front ? 0.11 : -0.35)
-      leg.rod(coat, 0.051, 0, -0.15, 0, k, -0.326, 0)
+      leg.ball(coat, k * 0.47, -0.215, 0, 0.063, 0.123, 0.061, front ? 0.22 : -0.39)
+      leg.rod(coat, 0.047, 0, -0.15, 0, k, -0.326, 0)
       leg.ball(coat, k, -0.321, 0, 0.052, 0.061, 0.053)
-      leg.rod(dark, 0.038, k, -0.326, 0, foot, -0.53, 0)
-      leg.rod(cream, 0.04, foot, -0.487, 0, foot, -0.56, 0)
-      leg.box(black, foot + 0.021, -0.59, 0, 0.127, 0.07, 0.094, -0.1)
       leg.finish()
-      limbs.push({ pivot, front, z })
+      const shin = group(pivot, k, -0.326, 0),
+        lower = parts(shin, true),
+        toe = foot - k
+      lower.rod(dark, 0.034, 0, 0, 0, toe, -0.2, 0)
+      lower.ball(dark, toe, -0.19, 0, 0.044, 0.05, 0.042)
+      lower.rod(
+        (index + Number(front) + z) % 3 === 0 ? dark : cream,
+        0.038,
+        toe,
+        -0.19,
+        0,
+        toe + 0.012,
+        -0.244,
+        0,
+      )
+      lower.ball(black, toe + 0.022, -0.266, 0, 0.073, 0.044, 0.053, -0.15)
+      lower.box('#312622', toe + 0.023, -0.289, 0, 0.111, 0.013, 0.087, -0.08)
+      lower.finish()
+      limbs.push({ pivot, shin, front, z })
     }
     // Bent knee, boot, stirrup, striped sleeve and gloves.
     b.rod(white, 0.065, -0.098, 0.968, 0.106 * z, 0.142, 0.818, 0.207 * z)
@@ -192,15 +377,17 @@ export function miniature(parent, h, index, number) {
     b.ball(black, 0.327, 0.939, 0.157 * z, 0.053, 0.048, 0.045)
   }
   b.ball(white, -0.105, 0.976, 0, 0.138, 0.092, 0.147)
-  b.ball(silk, 0.054, 1.071, 0, 0.24, 0.13, 0.143, 0.44)
-  b.ball(white, 0.065, 1.074, 0, 0.051, 0.139, 0.15, 0.44)
+  b.ball(white, 0.174, 1.177, 0, 0.061, 0.066, 0.09, 0.46)
+  b.ball(skin, 0.408, 1.181, 0, 0.033, 0.029, 0.034)
+  b.ball(skin, 0.353, 1.13, 0, 0.059, 0.052, 0.061)
+  b.ball(white, 0.065, 1.074, 0, 0.043, 0.118, 0.139, 0.44)
   b.ball(skin, 0.296, 1.211, 0, 0.126, 0.14, 0.118, -0.25)
   b.ball(black, 0.337, 1.235, 0, 0.112, 0.055, 0.136, -0.175)
   b.ball(silk, 0.278, 1.31, 0, 0.159, 0.129, 0.153, -0.27)
   b.ball(silk, 0.374, 1.292, 0, 0.129, 0.023, 0.156, -0.2)
   b.ball(cream, 0.26, 1.437, 0, 0.032, 0.027, 0.032)
   b.finish()
-  const base = parts(root)
+  const base = parts(root, true)
   base.ball('#523420', 0, 0.026, 0, 0.72, 0.045, 0.222)
   base.ball(gold, 0, 0.044, 0, 0.712, 0.04, 0.216)
   base.ball(silk, 0, 0.057, 0, 0.69, 0.041, 0.209)
@@ -211,11 +398,13 @@ export function miniature(parent, h, index, number) {
     body,
     limbs,
     run(phase, strength) {
-      body.position.y = 0.075 + (0.068 + 0.068 * Math.sin(phase * 2)) * strength
+      body.position.y = 0.064 + (0.012 + 0.023 * Math.sin(phase * 2)) * strength
       body.rotation.z = strength * 0.049 * Math.cos(phase)
-      for (const { pivot, front, z } of limbs)
-        pivot.rotation.z =
-          z * (front ? 0.23 : -0.21) + strength * 0.75 * Math.sin(phase + (front ? 0 : 3.45) + z * 0.74)
+      for (const { pivot, shin, front, z } of limbs) {
+        const cycle = phase + (front ? 0 : 3.45) + z * 0.74
+        shin.rotation.z = (front ? -1 : 1) * strength * 0.96 * Math.max(0, Math.cos(cycle))
+        pivot.rotation.z = z * (front ? 0.23 : -0.21) + strength * 0.89 * Math.sin(cycle)
+      }
     },
   }
 }

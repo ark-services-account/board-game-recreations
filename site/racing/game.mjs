@@ -1,4 +1,4 @@
-import { bank, descriptions, openBook, payout, stakes } from './book.mjs'
+import { funds, boost, descriptions, openBook, payout, stakes, races } from './book.mjs'
 import config from './config.json' with { type: 'json' }
 import { advance } from './course.mjs'
 import board from './board.json' with { type: 'json' }
@@ -47,6 +47,13 @@ export function lobby(code, solo = false) {
   }
 }
 function deal(g) {
+  if (g.meeting && g.heat === 0) {
+    g.programme = shuffle(
+      g,
+      races.map((_, i) => i),
+    ).slice(0, g.heats)
+    g.automaticPlans = Array.from({ length: g.solo ? 5 : 0 }, () => shuffle(g, [1, 2, 3, 4, 5, 6]))
+  }
   const stable = shuffle(
     g,
     horses.map((h) => h.id),
@@ -88,7 +95,11 @@ function field(g) {
     g,
     horses.map((h) => h.id).filter((id) => !ids.includes(id)),
   )
-  while (ids.length < (g.cash ? board.track.lanes : config.minimum_runners)) ids.push(extras.pop())
+  while (
+    ids.length <
+    (g.meeting && !g.solo ? g.players.length : g.cash ? board.track.lanes : config.minimum_runners)
+  )
+    ids.push(extras.pop())
   g.tie = shuffle(g, ids)
   g.runners = ids.map((id, i) => ({
     id,
@@ -97,6 +108,13 @@ function field(g) {
     stamina: config.stamina_max,
     used: false,
   }))
+  if (g.meeting) {
+    const lanes = shuffle(g, [1, 2, 3, 4, 5, 6])
+    for (const [i, r] of g.runners.entries()) {
+      r.lane = lanes[i]
+      r.grade = (g.players[i]?.plan ?? g.automaticPlans[i - g.players.length])[g.heat - 1]
+    }
+  }
   if (g.cash) openBook(g)
   g.phase = 'FORECAST'
 }
@@ -107,7 +125,11 @@ function bet(g, p, a, now) {
     p.bet = null
   } else {
     check(Number.isInteger(a.target) && g.runners[a.target], 'Choose a runner.')
-    check(stakes.includes(a.stake) && a.stake <= p.score, 'Choose an affordable stake.')
+    check(
+      (g.meeting ? Number.isSafeInteger(a.stake) && a.stake > 0 : stakes.includes(a.stake)) &&
+        a.stake <= p.score,
+      'Choose an affordable stake.',
+    )
     p.bet = { runner: a.target, stake: a.stake }
   }
   if (g.players.every((player) => player.bet !== undefined)) nextTurn(g, now)
@@ -160,9 +182,9 @@ function roll(g, i, a, now, automatic = false) {
   r.slow = r.traffic = 0
   const bonus = advance(board, horse[r.id], r, { move: 0 }, null, null).bonus
   if (bonus) {
-    move++
+    move += boost(r.grade)
     r.used = true
-    notes.push(bonus + ' +1')
+    notes.push(bonus + ' +' + boost(r.grade))
   }
   if (['advance_1', 'late_advance', 'hold_advance'].includes(effect)) {
     const extra =
@@ -338,8 +360,14 @@ export function transition(state, { type, i, now, ...a }) {
       !g.players.some((other) => other.name.toLowerCase() === a.player.name.toLowerCase()),
       'That name is taken.',
     )
-    if (!g.players.length && a.cash === true) g.cash = true
-    g.players.push({ ...a.player, ready: false, score: g.cash ? bank : 0, correct: 0, wins: 0 })
+    if (!g.players.length && a.cash === true) {
+      g.cash = true
+      if (a.meeting === true) {
+        g.meeting = true
+        g.heats = g.solo ? 2 : 6
+      }
+    }
+    g.players.push({ ...a.player, ready: false, score: g.cash ? funds(g) : 0, correct: 0, wins: 0 })
   } else if (type === 'transfer' || type === 'claim') {
     check(type === 'claim' || host, 'Only the host can pass control.')
     const next = type === 'claim' ? i : a.next
@@ -386,6 +414,17 @@ export function transition(state, { type, i, now, ...a }) {
       deal(g)
     } else if (type === 'select_horse' && g.phase === 'HORSE_SELECTION') {
       check(!p.pick && p.candidates.includes(a.id), 'Choose one of your two horses once.')
+      if (g.meeting && g.heat === 1) {
+        const plan = a.plan
+        check(
+          Array.isArray(plan) &&
+            plan.length === g.heats &&
+            new Set(plan).size === g.heats &&
+            plan.every((n) => Number.isInteger(n) && n >= 1 && n <= 6),
+          'Choose a different grade for every race.',
+        )
+        p.plan = [...plan]
+      }
       p.pick = a.id
       if (g.players.every((p) => p.pick)) field(g)
       simultaneous = true
@@ -408,7 +447,7 @@ export function transition(state, { type, i, now, ...a }) {
         name,
         avatar,
         uid,
-        score: g.cash ? bank : 0,
+        score: g.cash ? funds(g) : 0,
         correct: 0,
         wins: 0,
         ready: false,
@@ -416,6 +455,10 @@ export function transition(state, { type, i, now, ...a }) {
       if (g.cash) {
         g.turn = null
         g.first = null
+      }
+      if (g.meeting) {
+        delete g.programme
+        delete g.automaticPlans
       }
       Object.assign(g, lobby(g.code, g.solo), {
         players,
@@ -460,6 +503,7 @@ export function project(g, i) {
       score,
       correct,
       wins,
+      ...(g.meeting && bet !== undefined ? { stake: bet?.stake ?? 0 } : {}),
       ready:
         phase === 'HORSE_SELECTION'
           ? !!pick
@@ -494,6 +538,7 @@ export function project(g, i) {
     discard,
     winners,
     players,
+    ...(g.meeting ? { meeting: true, programme: g.programme } : {}),
     ...(g.cash ? { cash: true, turn: g.turn, first: g.first } : {}),
     me: i,
     roomId: code,
@@ -505,6 +550,7 @@ export function project(g, i) {
     revealedChoicesAfterLock: last,
     own: p
       ? {
+          ...(g.meeting ? { plan: p.plan } : {}),
           ...(g.cash ? { bet: p.bet } : {}),
           seatId: i,
           horseCandidates: p.candidates,
