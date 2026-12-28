@@ -674,10 +674,13 @@ export function build(table, onAction, artwork = false) {
       for (const marker of markers) marker.rotation.set(-Math.PI / 2, view.yaw, 0, 'YXZ')
       const d = screen(die.position)
       canvas.dataset.die = [Math.round(d.x), Math.round(d.y)].join(',')
+      const labels = []
       for (const s of stops) {
         if (!!s.photo !== classicCity.visible) continue
         const p = screen(s.point)
         projected.set(s.id, p)
+        if (s.tag.hidden) continue
+        if (s.photo) labels.push(s.tag)
         const size = clamp(unit * 0.41, unit < 13 ? 10 : 12, 19)
         const width = unit * (s.photo ? 4.6 : 2.84)
         const shrink = Math.min(
@@ -697,9 +700,28 @@ export function build(table, onAction, artwork = false) {
           (p.y + Math.max(10, unit * 0.52)) +
           'px'
       }
+      if (labels.length) arrangeLabels(labels)
     }
     renderer.render(scene, camera)
     if (animating) raf = requestAnimationFrame(draw)
+  }
+  // Read all label bounds together. Separate adjacent destinations at phone scale
+  // without moving their rings, which mark the exact squares.
+  function arrangeLabels(labels) {
+    const boxes = labels.map((tag) => tag.getBoundingClientRect())
+    const placed = []
+    boxes.forEach((r, i) => {
+      if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) return
+      const left = clamp(r.left, 5, innerWidth - r.width - 5)
+      const right = left + r.width
+      const neighbours = placed.filter((b) => b.left < right + 4 && b.right + 4 > left)
+      const choices = [r.top, ...neighbours.flatMap((b) => [b.top - r.height - 4, b.bottom + 4])]
+      choices.sort((a, b) => Math.abs(a - r.top) - Math.abs(b - r.top))
+      const top =
+        choices.find((y) => neighbours.every((b) => y + r.height + 3 <= b.top || b.bottom + 3 <= y)) ?? r.top
+      placed.push({ left, right, top, bottom: top + r.height })
+      labels[i].style.translate = left - r.left + 'px ' + (top - r.top) + 'px'
+    })
   }
   function resize(height = bottom) {
     bottom = height
