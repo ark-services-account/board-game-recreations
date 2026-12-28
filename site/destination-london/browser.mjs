@@ -1,12 +1,18 @@
 import { test } from 'node:test'
 import { once } from 'node:events'
+import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { chromium, webkit, firefox } from 'playwright'
 import { bot, streetPlans } from './game.mjs'
 process.env.DATABASE_PATH = ':memory:'
 process.env.RISK_DATABASE = ':memory:'
 delete process.env.PUBLIC_ORIGIN
-const { site } = await import('../server.mjs')
+const { site: app } = await import('../server.mjs')
+const { attachLondon } = await import('./rooms.mjs')
+// Dispatch can legitimately end with zero fares. Use a repeatable deal and
+// rolls so the scripted Marylebone detour also exercises completed fares.
+const site = createServer((req, res) => app.emit('request', req, res))
+attachLondon(site, () => 'dispatch')
 const { db } = await import('../records.mjs')
 const engine = process.env.LONDON_BROWSER || 'chromium'
 const ui = (p, key) => p.locator('[data-ui="' + key + '"]').first()

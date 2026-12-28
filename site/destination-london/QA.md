@@ -26,3 +26,10 @@ All peers used local networking. One restart check retained an in-memory databas
 ## Roll-first revision
 
 Verify every starting square and face, mandatory arrival stops, no movement during a roll, duplicate roll and drive rejection, pause and reconnect with the same roll, previews on phones, and completion by two to six players. The street game uses the same movement cost on all squares. Original action-point tests still cover older saved rooms.
+
+## Classic photographed edition
+
+- Verified legal paths for every roll from 1 to 12 from all 213 measured squares. Seeded games with two to six drivers check card conservation and termination. A synthetic map exercises the same rule code on CI without the edition files.
+- Two-driver browser games with a spectator ran in Chromium and WebKit using phone viewports. Checked hand privacy, tapping and browsing cards, Turbo Taxi, pause, reloading a roll, the full map and final scores. A public Chromium game finished after 159 drives with 42 completed fares and matching results. The server can end play while other players still hold cards.
+- Checked regular motion separately in Chromium and verified adjacent Waterloo and Tate Modern labels across eight WebKit rotations. The full game automation uses reduced motion for speed. Physical phone performance remains unmeasured.
+- Dispatch browser coverage uses a fixed deal and die stream through the existing server seed parameter. An arbitrary eight-round deal can legitimately end before either driver completes a fare.
