@@ -1,6 +1,6 @@
 import { funds, boost, descriptions, openBook, payout, stakes, races } from './book.mjs'
 import config from './config.json' with { type: 'json' }
-import { advance } from './course.mjs'
+import { advance, laneRoutes } from './course.mjs'
 import board from './board.json' with { type: 'json' }
 import horses from './horses.json' with { type: 'json' }
 import tactics from './tactics.json' with { type: 'json' }
@@ -112,6 +112,7 @@ function field(g) {
     const lanes = shuffle(g, [1, 2, 3, 4, 5, 6])
     for (const [i, r] of g.runners.entries()) {
       r.lane = lanes[i]
+      if (g.lanes) r.draw = r.lane
       r.grade = (g.players[i]?.plan ?? g.automaticPlans[i - g.players.length])[g.heat - 1]
     }
   }
@@ -193,12 +194,49 @@ function roll(g, i, a, now, automatic = false) {
     notes.push(card[tacticId].name + (extra ? ' +' + extra : ' missed'))
   }
   const from = r.pos
+  if (g.lanes) {
+    const steps = Math.max(0, move)
+    g.last = [{ i, from, steps, move: 0, die, tacticId, target, notes, timeout: automatic && !r.bot }]
+    const routes = optionsForRoll(g)
+    if (!automatic && routes.length > 1) {
+      g.phase = 'ROUND_ROUTE'
+      g.deadline = now + 30000
+      return
+    }
+    return moveAlong(g, routes[0], now)
+  }
   r.pos = Math.min(board.sectors, r.pos + Math.max(0, move))
   if (r.pos === board.sectors) g.finish.push(i)
   g.last = [{ i, from, move: r.pos - from, die, tacticId, target, notes, timeout: automatic && !r.bot }]
   r.lastRoll = g.last[0]
   g.phase = 'ROUND_RESOLVE'
   g.deadline = now + (r.bot ? 1150 : 1700)
+}
+function optionsForRoll(g) {
+  const m = g.last[0]
+  return laneRoutes(board, g.runners, g.turn, m.die, m.steps)
+}
+function moveAlong(g, route, now) {
+  const i = g.turn,
+    r = g.runners[i],
+    m = g.last[0]
+  const planned = g.phase === 'ROUND_ROUTE'
+  m.path = route.path
+  m.planned = planned
+  m.move = route.pos - r.pos
+  const blocker = g.runners.findIndex(
+    (other) => other.pos === r.pos + 1 && other.lane === r.lane && other.pos < board.sectors,
+  )
+  if (blocker >= 0) m.notes.push('Blocked by #' + (blocker + 1))
+  if (r.lane !== route.lane) m.notes.push('Lane ' + r.lane + ' → ' + route.lane)
+  if (route.stuck) m.notes.push('Boxed in')
+  if (route.blocks >= 0) m.notes.push('Blocks #' + (route.blocks + 1))
+  r.pos = route.pos
+  r.lane = route.lane
+  r.lastRoll = m
+  if (r.pos === board.sectors) g.finish.push(i)
+  g.phase = 'ROUND_RESOLVE'
+  g.deadline = now + (r.bot ? 1150 : planned ? 1250 : 1700)
 }
 function choosing(g, now) {
   g.phase = 'ROUND_COMMIT'
@@ -364,6 +402,7 @@ export function transition(state, { type, i, now, ...a }) {
       g.cash = true
       if (a.meeting === true) {
         g.meeting = true
+        if (a.lanes === true) g.lanes = true
         g.heats = g.solo ? 2 : 6
       }
     }
@@ -387,7 +426,10 @@ export function transition(state, { type, i, now, ...a }) {
     check(!g.paused, 'The race is paused.')
     if (type === 'tick') {
       check(due, 'Clock still running.')
-      if (g.cash && g.phase === 'ROUND_COMMIT') roll(g, g.turn, { die: a.die }, now, true)
+      if (g.phase === 'ROUND_ROUTE') {
+        g.last[0].timeout = true
+        moveAlong(g, optionsForRoll(g)[0], now)
+      } else if (g.cash && g.phase === 'ROUND_COMMIT') roll(g, g.turn, { die: a.die }, now, true)
       else if (g.phase === 'ROUND_COMMIT') resolve(g, now)
       else if (g.finish.length === g.runners.length) settle(g)
       else if (g.cash) nextTurn(g, now)
@@ -433,6 +475,11 @@ export function transition(state, { type, i, now, ...a }) {
       simultaneous = true
     } else if (g.cash && type === 'roll' && g.phase === 'ROUND_COMMIT') {
       roll(g, i, a, now)
+    } else if (g.lanes && type === 'move' && g.phase === 'ROUND_ROUTE') {
+      check(i === g.turn, 'Wait for your turn to move.')
+      const route = optionsForRoll(g).find((v) => v.pos === a.pos && v.lane === a.lane)
+      check(route, 'Choose a highlighted destination. You cannot pass through another horse.')
+      moveAlong(g, route, now)
     } else if (!g.cash && type === 'commit_forecast' && g.phase === 'FORECAST') {
       check(p.forecast === null && Number.isInteger(a.target) && g.runners[a.target], 'Choose a runner once.')
       p.forecast = a.target
@@ -538,6 +585,7 @@ export function project(g, i) {
     discard,
     winners,
     players,
+    ...(g.lanes ? { lanes: true } : {}),
     ...(g.meeting ? { meeting: true, programme: g.programme } : {}),
     ...(g.cash ? { cash: true, turn: g.turn, first: g.first } : {}),
     me: i,
@@ -550,6 +598,7 @@ export function project(g, i) {
     revealedChoicesAfterLock: last,
     own: p
       ? {
+          ...(g.phase === 'ROUND_ROUTE' && i === g.turn ? { routes: optionsForRoll(g) } : {}),
           ...(g.meeting ? { plan: p.plan } : {}),
           ...(g.cash ? { bet: p.bet } : {}),
           seatId: i,

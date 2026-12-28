@@ -4,7 +4,7 @@ A fan-made game for two to six players using the supplied original race design, 
 
 ## Play
 
-Both modes use the six-lane, 18-space course. Follow the arrows clockwise from the start to the chequered line. Every horse stays in its numbered lane and clears the four hedges automatically. Tap a silk to select or inspect a runner. The places board fills with the first three finishers. Tap it for the full results.
+Both modes use the six-lane, 18-space course. Follow the arrows clockwise from the start to the chequered line. Each horse keeps its silk number, even when switching lanes. The four hedges are cleared automatically. Tap a silk to select or inspect a runner. The places board fills with the first three finishers. Tap it for the full results.
 
 From the repository root, use Node 24.15 or later. This one-line setup works in a POSIX shell or PowerShell 7.
 
@@ -22,6 +22,10 @@ The first visit opens a four-step walkthrough. Skip it at any point, or replay i
 - At the first horse selection, open the stable plan to swap grades between races. The suggested order assigns the strongest grades to the richest races. The plan locks with the first choice. Every grade can run once. Lanes are drawn afresh after all horses are selected. The lowest lane opens and play continues in seat order.
 - Tap any runner, choose a note or enter any affordable whole-pound amount, then confirm. You can also pass. The bookmaker shows the amount staked by each seat. Only the owner sees their choice until settlement. At 5/1 a winning £2,000 stake earns £10,000 plus the £2,000 stake. Losing stakes stay with the bank.
 - The shuffled programme lists the prizes before the stable plan locks. With two runners only first is paid. Three or four runners pay two places. Five or six pay three. Crossing the line and backing the winner pay independently. Most money wins, then winning bets, then race wins, then a shared victory.
+
+**Lane changes and blocking.** New dice rooms use the [movement principles described in this review](https://www.andrew.cmu.edu/user/gc00/reviews/rnhrg.html) on the existing 18-space course. Lane 1 is the inside rail. Each step goes forward or out one lane. A natural six also allows one inward step anywhere in the turn. Card and grade bonuses add steps without changing the face of the die. No diagonals, immediate reversals, moving backwards, sharing a space or passing through a horse. Spend all steps unless trapped or finished.
+
+Tap a ring or a lane button to see the path. Gold shows the selected path. A coral ring marks a square directly ahead of a rival. Drag your runner to a ring to select it, then confirm with **Move**. Blocking forces a detour or a stop. A sole legal destination is automatic. Unattended rolls, bots and the 30-second route timeout prioritise forward progress. The server preserves the die, cards and available destinations on reconnect. The starting draw still determines the odds. Finished pieces leave the track. Earlier dice saves and pace games keep their fixed lanes.
 
 The [annotated anniversary rules](https://de.scribd.com/document/480866224/trnhrg-rules) describe betting, visibility, returns and paid places. [Paul Evans’s review](https://www.pevans.co.uk/Reviews/ReallyNastyHorseRacing.htm) describes variable prize cards and pricing by grade and lane. The printed payout cards and numerical odds grid were unavailable. The six named purses, flexible whole-pound stakes and odds of 2 plus twice the grade offset and the lane offset, both measured from 1, are house values in `book.mjs`. On this course grades 1–2, 3–4 and 5–6 add 3, 2 and 1 respectively on first starting a turn in the preferred stretch. Movement and tactics remain adaptations for the 18-space course. No payments, deposits, withdrawals or real money.
 

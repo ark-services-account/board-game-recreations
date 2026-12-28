@@ -2,7 +2,7 @@ import { rollMs, travelMs } from './book.mjs'
 import { bettingKit } from './betting.js'
 import * as T from 'three'
 import { paperLetters } from './lettering.js'
-import { point, laneOffset, jumpHeight } from './course.mjs'
+import { point, laneOffset, jumpHeight, traceRoute } from './course.mjs'
 import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
@@ -91,6 +91,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     display,
     activeMove = '',
     motion = 0,
+    dieStart = 0,
     dealt = 0,
     celebrate = 0,
     selected,
@@ -387,11 +388,56 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     })
     dirty = true
   }
+  // Thin route discs sit on the turf. Separate picking geometry makes them
+  // easier to tap and leaves the normal sector/runner hit areas unchanged.
+  const markers = []
+  const trail = new T.InstancedMesh(
+    new T.CircleGeometry(0.059, 10),
+    new T.MeshBasicMaterial({ color: '#ffe27a' }),
+    160,
+  )
+  trail.frustumCulled = false
+  trail.count = 0
+  scene.add(trail)
+  function markRoutes(routes = [], selected = 0) {
+    const matrix = new T.Matrix4().makeRotationX(-Math.PI / 2)
+    trail.count = 0
+    markers.forEach((o) => (o.visible = false))
+    if (!routes?.length) return
+    const path = routes[selected].path
+    for (let k = 1; k < path.length; k++) {
+      const steps = path[k - 1].lane === path[k].lane ? 10 : 3
+      for (let j = 1; j <= steps; j++) {
+        const v = traceRoute(board, path, (k - 1 + j / steps) / (path.length - 1))
+        const [x, z] = point(board, v.pos, v.d)
+        trail.setMatrixAt(trail.count++, matrix.setPosition(x, 0.081, z))
+      }
+    }
+    trail.instanceMatrix.needsUpdate = true
+    routes.forEach(({ pos, lane, blocks }, i) => {
+      if (!markers[i]) {
+        const hit = mesh(scene, new T.CircleGeometry(0.39, 16), new T.MeshBasicMaterial({ visible: false }))
+        hit.rotation.x = -Math.PI / 2
+        hit.userData.hit = { route: i }
+        mesh(hit, new T.CircleGeometry(0.232, 24), new T.MeshBasicMaterial({ color: '#10372b' }))
+        mesh(hit, new T.RingGeometry(0.133, 0.205, 24), new T.MeshBasicMaterial(), 0, 0, 0.006)
+        mesh(hit, new T.CircleGeometry(0.086, 16), new T.MeshBasicMaterial({ color: '#ffcf4d' }), 0, 0, 0.009)
+        markers.push(hit)
+      }
+      const hit = markers[i]
+      const [x, z] = point(board, pos, laneOffset(board, lane - 1))
+      hit.visible = true
+      hit.position.set(x, 0.095, z)
+      hit.children[1].material.color.set(i === selected ? '#ffcb48' : blocks >= 0 ? '#ff9173' : '#ecfffb')
+      hit.children[2].visible = i === selected
+    })
+  }
   function update(g, sel) {
     const old = state
     if (g?.cash && g.results.length > (old?.results.length ?? Infinity)) paid = performance.now()
     state = g
     selected = sel
+    markRoutes(sel?.routes, sel?.route)
     stops.forEach(({ ring }, i) => {
       const choices = sel?.moves?.filter((m) => m.sector === i) || []
       const [x, z, a] = point(
@@ -417,8 +463,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       key !== activeMove &&
       old?.heat === g.heat &&
       old.match === g.match &&
-      ((old.phase === 'ROUND_COMMIT' && old.round === g.round) ||
+      ((['ROUND_COMMIT', 'ROUND_ROUTE'].includes(old.phase) && old.round === g.round) ||
         (old.phase === 'ROUND_RESOLVE' && old.round + 1 === g.round))
+    if (g?.phase === 'ROUND_ROUTE' && old?.phase === 'ROUND_COMMIT' && g.round === old.round)
+      dieStart = performance.now()
+    else if (g?.phase !== 'ROUND_ROUTE') dieStart = 0
     if (id !== identity) {
       identity = id
       rebuild(g)
@@ -436,7 +485,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       if (start) {
         activeMove = key
         motion = performance.now()
-        if (g.finish.length > old.finish.length) celebrate = motion + 1100
+        if (g.finish.length > old.finish.length) celebrate = motion + (g.last[0]?.planned ? 870 : 1100)
       }
       pieces.forEach((m, i) => {
         if (start) m.from = locate(old.runners, i)
@@ -455,6 +504,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       new T.Vector2(((x - rect.left) / width) * 2 - 1, 1 - ((y - rect.top) / height) * 2),
       camera,
     )
+    const marker = ray.intersectObjects(markers, false).find((hit) => hit.object.visible)
+    if (marker) return marker.object.userData.hit
     for (const hit of ray.intersectObjects(targets, true)) {
       let o = hit.object
       if (!o.visible) continue
@@ -503,7 +554,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     clearTimeout(hold)
     p.x = e.clientX
     p.y = e.clientY
-    if (tap?.object?.card != null) return
+    if (tap?.object?.card != null || (selected?.routes && tap?.object?.i === state.me)) return
     tap = null
     locked = true
     dirty = true
@@ -531,7 +582,8 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     clearTimeout(hold)
     if (tap?.object) {
       const target = pick(e.clientX, e.clientY)
-      if (tap.object.card != null && target?.i != null) choose({ ...tap.object, drop: target.i })
+      if (selected?.routes && tap.object.i === state.me && target?.route != null) choose(target)
+      else if (tap.object.card != null && target?.i != null) choose({ ...tap.object, drop: target.i })
       else if (Math.hypot(tap.x - e.clientX, tap.y - e.clientY) < 9) choose(tap.object)
     }
     pointers.delete(e.pointerId)
@@ -658,9 +710,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     const bot = state.cash && state.runners[state.turn]?.bot
     const settleT = paid && !reduced ? clamp((now - paid) / 790, 0, 1) : 1
     if (settleT < 1) dirty = true
-    kit?.(state, elapsed, selected?.stake, settleT)
+    const planned = state.last[0]?.planned
+    const dieElapsed = dieStart && !reduced ? now - dieStart : planned ? Infinity : elapsed
+    if (dieElapsed < rollMs(bot)) dirty = true
+    kit?.(state, dieElapsed, selected?.stake, settleT)
     const u = state.cash
-        ? clamp((elapsed - rollMs(bot)) / travelMs(bot), 0, 1)
+        ? clamp((elapsed - (planned ? 0 : rollMs(bot))) / travelMs(bot), 0, 1)
         : !motion || reduced
           ? 1
           : clamp((now - motion) / 1450, 0, 1),
@@ -672,15 +727,22 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
       m.ring.material.color.set(selected?.runner === i ? '#ffc638' : '#ccffd3')
       m.root.position.y = selected?.runner === i ? 0.13 : 0.024
       if (m.to) {
-        const pos = m.from.pos + (m.to.pos - m.from.pos) * f
-        const lateral = m.from.d + (m.to.d - m.from.d) * f
+        const path = state.lanes && state.turn === i && u < 1 ? state.last[0]?.path : null
+        const cell = path ? traceRoute(board, path, f) : null
+        const pos = cell?.pos ?? m.from.pos + (m.to.pos - m.from.pos) * f
+        const lateral = cell?.d ?? m.from.d + (m.to.d - m.from.d) * f
+        m.root.visible = !(state.lanes && pos >= board.sectors)
+        if (!m.root.visible) {
+          m.badge.visible = false
+          return
+        }
         const [x, z, a] = point(board, pos, lateral)
         Object.assign(m.root.position, { x, z })
         const lift = jumpHeight(board, pos)
         m.root.position.y += lift
         m.root.rotation.y = a
         m.root.rotation.z = (jumpHeight(board, pos + 0.04) - jumpHeight(board, pos - 0.04)) * 1.5
-        m.run(u * 24 + i, m.to.pos !== m.from.pos ? Math.sin(Math.PI * u) : 0)
+        m.run(u * 24 + i, m.to.pos !== m.from.pos || m.to.d !== m.from.d ? Math.sin(Math.PI * u) : 0)
         const badge = m.badge
         badge.visible = zoom < 2.4
         const size = Math.min(0.56, clamp(width * 0.038, 14, 19) * panScale)
@@ -712,7 +774,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     spent.forEach((o, i) => {
       const latest = state.last.filter((m) => m.tacticId)
       const play = latest[i - spent.length + latest.length]
-      const t = play && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
+      const t = play && !planned && state.phase === 'ROUND_RESOLVE' ? Math.min(1, u * 2.5) : 1
       o.position.x = pileX * t + (play?.i === state.me ? 0 : -pileX) * (1 - t)
       o.position.y = 0.04 + i * 0.027 + Math.sin(t * Math.PI) * 1.4
       o.rotation.z = (1 - t) * Math.PI

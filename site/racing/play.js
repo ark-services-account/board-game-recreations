@@ -116,14 +116,12 @@ function clickSound(hooves = false) {
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   const dice = hooves && g.cash
   const automated = dice && g.runners[g.turn].bot
-  const rollTime = dice ? rollMs(automated) / 1000 : 0
+  const rollTime = dice && !g.last[0]?.planned ? rollMs(automated) / 1000 : 0
   const impacts = hooves ? [0, 0.083, 0.2, 0.35, 0.433, 0.55, 0.7, 0.783, 0.9, 1.05, 1.133, 1.25] : [0]
   const beats = dice
     ? [
-        rollTime * 0.5,
-        rollTime * 0.89,
-        rollTime,
-        ...(g.last[0].move
+        ...(rollTime ? [rollTime * 0.5, rollTime * 0.89, rollTime] : []),
+        ...(g.last[0].move || g.last[0].path?.length > 1
           ? impacts.filter((t) => t < travelMs(automated) / 1000).map((t) => t + rollTime + 0.05)
           : []),
       ]
@@ -300,7 +298,11 @@ function openRoom(input) {
     window.arkRoom = g.phase === 'LOBBY' ? { game: 'racing', code: g.code } : null
     const key = [g.match, g.heat, g.round, g.phase].join('/')
     if (key !== actionKey) {
-      if (g.phase === 'ROUND_RESOLVE' && before?.phase === 'ROUND_COMMIT') clickSound(true)
+      if (
+        (g.phase === 'ROUND_ROUTE' && before?.phase === 'ROUND_COMMIT') ||
+        (g.phase === 'ROUND_RESOLVE' && ['ROUND_COMMIT', 'ROUND_ROUTE'].includes(before?.phase))
+      )
+        clickSound(true)
       draft = {}
       actionKey = key
       folded = false
@@ -352,12 +354,14 @@ document.addEventListener('visibilitychange', () => {
 })
 let lesson = 0,
   sampleStake = 2000,
-  practiceRoll = false
+  practiceRoll = false,
+  practiceBlock = false
 function tour(step = 0) {
   lesson = step
   if (step === 0) {
     sampleStake = 2000
     practiceRoll = false
+    practiceBlock = false
   }
   const pages = [
     [
@@ -378,11 +382,18 @@ function tour(step = 0) {
     ],
     [
       'Take a turn',
-      'The lowest drawn lane starts. You can play a tactic before tapping the die. Watch for a bonus in your favourite stretch. First across space 18 wins.',
+      g && !g.lanes
+        ? 'The lowest lane starts. Play a tactic if you like, then roll. First across space 18 wins.'
+        : practiceBlock
+          ? 'Three steps forward and one out put you in front of the blue horse. It must change lanes or stop if trapped. In a race, pick a marker and confirm with Move.'
+          : 'The lowest lane starts. Roll after any tactic. Moving one lane out costs one step. A natural 6 allows one step in. Try rolling, then block the blue horse.',
       '<div class="lessonArt"><div class="practiceLane"><b class="' +
-        (practiceRoll ? 'gallop' : '') +
+        (practiceBlock ? 'cutAcross' : practiceRoll ? 'gallop' : '') +
         '">♞</b></div>' +
-        btn('sampleRoll', practiceRoll ? '⚃  Rolled 4 · Move 4' : '⚄  Try the die', 'demoDie') +
+        (g && !g.lanes ? '' : '<div class="practiceLane rivalLane"><b>♞</b></div>') +
+        (practiceRoll && (!g || g.lanes) && !practiceBlock
+          ? btn('sampleBlock', 'Rolled 4 · Try blocking', 'demoDie')
+          : btn('sampleRoll', practiceRoll ? 'Reset example' : '⚄  Try the die', 'demoDie')) +
         '</div>',
     ],
     [
@@ -412,6 +423,7 @@ function meetingHelp() {
  <h3>Plan before the draw</h3><p>Start with £20,000 in play money. Each player races one horse. Practice adds five automated rivals. Choose a unique grade per race in your private stable plan, then lock it with your first horse. Grades 1–2 earn +3, 3–4 earn +2 and 5–6 earn +1 the first time a turn starts in that horse’s favourite stretch.</p>
  <h3>Read the book</h3><p>Each race draws new lanes. The runner number identifies the silk. A lower grade number and an inside lane give shorter odds. Bet any whole amount up to your bank on one winner, or pass. Stakes are public, picks are secret. At 5/1 a winning £2,000 returns £12,000 including your stake.</p>
  <h3>Race to 18</h3><p>Lowest lane starts, then turns follow the numbered silks. You have 30 seconds. Tap a card to inspect it and choose a rival if needed. Tap the die to roll. Timeouts roll without a card. Hedges are automatic.</p>
+ ${!g || g.lanes ? '<h3>Change lanes and block</h3><p>Lane 1 is inside. Each step moves forward or one lane out. A natural 6 also allows one step in. No diagonal moves, immediate reversals or passing through horses. Finish directly ahead of a rival to block their next step. They must detour or stop if boxed in.</p><p>Tap a marked space or a lane button to preview the path. Confirm with Move. Forced moves happen automatically. After 30 seconds the server chooses the route with the most forward progress. Crossing the line clears the lane. Changing lanes never changes the odds.</p>' : ''}
  <h3>Settle up</h3><p>Two runners pay first place. Three or four pay the first two. Five or six pay the first three. The biggest bank wins, then most winning bets, then race wins. Identical records share victory.</p>
  <p>House values apply to the prize cards, grade bonuses and odds. The odds are 2/1 plus two per grade above 1 and one per lane beyond the inside.</p>
  ${btn('close', 'Got it', 'primary')}</div>`,
@@ -512,7 +524,7 @@ function ledger() {
     'Bookmaker',
     `<div class="slip">
   ${g.own ? `<b>${available()} available</b>${reserved() ? '<small>' + money(reserved()) + ' reserved · Bank ' + balance(g.me) + '</small>' : ''}<p>${ticket()}</p>` : ''}
-  ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + (g.meeting ? '<small>Grade ' + r.grade + ' · Lane ' + r.lane + '</small>' : '') + '</b><strong>' + r.odds + '/1</strong>')).join('')}
+  ${g.runners.map((r, i) => row(silk(r.id, i) + '<b>' + runnerName(i) + (g.meeting ? '<small>Grade ' + r.grade + ' · Draw ' + (r.draw ?? r.lane) + '</small>' : '') + '</b><strong>' + r.odds + '/1</strong>')).join('')}
   ${stakesList()}</div><p>${g.meeting ? raceAt(g).name : 'Prize money'} · ${awards(g).map(money).join(' / ')}</p>
   ${btn('standings', 'Race order & accounts')}${btn('close', 'Back to race', 'primary')}`,
     'ledger',
@@ -555,7 +567,7 @@ function moveLabel(m) {
     ? 'Rolled ' +
         m.die +
         (m.timeout ? ' · Auto' : '') +
-        ' · Moved ' +
+        (m.path ? ' · Forward ' : ' · Moved ') +
         m.move +
         (m.notes.length ? ' · ' + m.notes.join(' · ') : '')
     : cap(m.pace)
@@ -565,6 +577,60 @@ function rollDice() {
   const rival = tactic()?.type === 'rival'
   if (rival && draft.runner == null) return toast('Choose a rival first.')
   send('roll', { tacticId: tactic()?.id, target: rival ? draft.runner : null })
+}
+function chooseRoute(index) {
+  if (!g.own?.routes?.[index] || g.paused) return
+  draft.route = index
+  folded = false
+  sheet.close()
+  render()
+}
+function blockerAhead(r) {
+  return g.lanes
+    ? g.runners.findIndex((x) => x.pos === r.pos + 1 && x.pos < board.sectors && x.lane === r.lane)
+    : -1
+}
+function laneControls(m, header, stub) {
+  const routes = g.own?.routes
+  if (!routes) return header + '<small>Rolled ' + m.die + ' · Choosing a route</small>' + stub
+  const selected = draft.route ?? 0
+  const end = routes[selected]
+  const start = g.runners[g.turn]
+  const ahead = blockerAhead(start)
+  const guide = m.die === 6 ? 'One inward step allowed' : 'Inward step needs a 6'
+  const desc = []
+  for (let j = 1; j < end.path.length; j++) {
+    const delta = end.path[j].lane - end.path[j - 1].lane
+    const dir = delta === 0 ? 'forward' : delta === 1 ? 'out' : 'in'
+    if (desc.at(-1)?.dir === dir) desc.at(-1).count++
+    else desc.push({ dir, count: 1 })
+  }
+  const summary = desc.map((part) => part.count + ' ' + part.dir).join(' · ')
+  const effect = end.stuck
+    ? 'Boxed in after ' + (end.path.length - 1) + ' steps'
+    : end.pos === board.sectors
+      ? 'Finish'
+      : end.blocks >= 0
+        ? 'Blocks #' + (end.blocks + 1)
+        : ''
+  return `<div class="routeHead"><b class="pip">${'⚀⚁⚂⚃⚄⚅'[m.die - 1]}</b><b>${m.steps} ${m.steps === 1 ? 'step' : 'steps'} · Lane ${start.lane}</b>${btn('ledger', 'Slip', 'small')}</div>
+  <small>${ahead >= 0 ? '#' + (ahead + 1) + ' ahead · ' : ''}${guide}${m.notes.length ? ' · ' + m.notes.join(' · ') : ''}</small>
+  <div class="destinations" aria-label="Choose a destination">${routes
+    .map((r, i) =>
+      btn(
+        'lane:' + i,
+        '<b>Lane ' +
+          r.lane +
+          '</b><small>' +
+          (r.pos === board.sectors ? 'Finish' : 'Space ' + r.pos) +
+          '</small>' +
+          (r.blocks >= 0 ? '<em>Block #' + (r.blocks + 1) + '</em>' : ''),
+        i === selected ? 'chosen' : '',
+      ),
+    )
+    .join('')}</div>
+  <small class="pathText">${summary}${effect ? ' · <b>' + effect + '</b>' : ''}</small>
+  ${btn('move', 'Move to lane ' + end.lane + ' · ' + (end.pos === board.sectors ? 'Finish' : 'Space ' + end.pos), 'primary')}`
 }
 function diceControls() {
   const i = g.turn,
@@ -587,6 +653,7 @@ function diceControls() {
       ? 'No bet · ' + available() + ' available'
       : 'Odds & prizes'
   const stub = btn('ledger', recap, 'recap')
+  if (g.phase === 'ROUND_ROUTE') return laneControls(m, header, stub)
   if (g.phase === 'ROUND_RESOLVE')
     return `<div class="rolled">${silk(r.id, i)} <b>${runnerName(i)}</b> <b class="pip">${'⚀⚁⚂⚃⚄⚅'[m.die - 1]}</b></div><small>${moveLabel(m)}</small>${stub}`
   if (!me)
@@ -599,7 +666,12 @@ function diceControls() {
       '</small>' +
       stub
     )
-  const risk = [r.slow ? '−' + r.slow + ' next roll' : '', r.traffic ? '−' + 2 * r.traffic + ' on 4+' : '']
+  const blocker = blockerAhead(r)
+  const risk = [
+    blocker >= 0 ? 'Blocked by #' + (blocker + 1) : '',
+    r.slow ? '−' + r.slow + ' next roll' : '',
+    r.traffic ? '−' + 2 * r.traffic + ' on 4+' : '',
+  ]
     .filter(Boolean)
     .join(' · ')
   return (
@@ -736,13 +808,15 @@ function order() {
 }
 function finishText(i) {
   const k = g.finish.indexOf(i)
-  return k >= 0 ? '#' + (k + 1) + ' finished' : g.runners[i].pos + '/18'
+  return k >= 0
+    ? '#' + (k + 1) + ' finished'
+    : (g.lanes ? 'L' + g.runners[i].lane + ' · ' : '') + g.runners[i].pos + '/18'
 }
 function standings() {
   const list = order()
     .map((i) => {
       const r = g.runners[i],
-        m = r.lastRoll ?? g.last.find((m) => m.i === i),
+        m = g.phase === 'ROUND_ROUTE' && g.turn === i ? null : (r.lastRoll ?? g.last.find((m) => m.i === i)),
         p = g.players[i]
       return btn(
         'runner:' + i,
@@ -769,6 +843,7 @@ function inspectRunner(i) {
     horse[r.id].name,
     `<p>${silk(r.id, i)} ${esc(g.players[i]?.name || 'Automated runner')} · ${finishText(i)}</p>
     <p>Lane ${r.lane ?? i + 1}${g.meeting ? ' · Grade ' + r.grade + ' · +' + boost(r.grade) : ''} · ${g.cash ? r.odds + '/1' : r.stamina + ' of 5 stamina'} · ${region(r.id)} bonus ${r.used ? 'used' : 'available'}</p>
+    ${blockerAhead(r) >= 0 ? '<p>Blocked by #' + (blockerAhead(r) + 1) + '. Move around them or stop if boxed in.</p>' : ''}
     ${legal().includes(i) ? btn('target:' + i, g.phase === 'FORECAST' ? (g.cash ? 'Back this horse' : 'Choose for forecast') : 'Target runner', 'primary') : ''}
     ${!settings.flat ? btn('focus:' + i, 'View close up') : ''}${btn('standings', 'All runners')}`,
     'runner',
@@ -848,6 +923,9 @@ function inspectSpace(sector) {
     )
     .join('')
   const moves = previews().filter((m) => m.sector === sector)
+  const laneButtons = (g.own?.routes ?? [])
+    .map((r, i) => (r.pos === sector ? btn('lane:' + i, 'Preview lane ' + r.lane) : ''))
+    .join('')
   const choices = moves
     .map((m) =>
       btn(
@@ -869,6 +947,7 @@ function inspectSpace(sector) {
       (sector === board.sectors ? 'Finish line' : board.sectors - sector + ' to the line') +
       '</p>' +
       (runners || '<p>No runners here.</p>') +
+      laneButtons +
       (moves.length
         ? choices + '<small>Projected before rival tactics. Confirm with Lock in.</small>'
         : !g.cash && canPlay()
@@ -919,8 +998,10 @@ function visit(place) {
 function choose(hit, long = false) {
   if (!g || g.paused) return
   tap()
+  if (hit.route != null) return chooseRoute(hit.route)
   if (hit.sector != null) return inspectSpace(hit.sector)
   if (hit.ledger) return ledger()
+  if (hit.die && g.own?.routes && !long) return toast('Choose a highlighted space and confirm your move.')
   if (hit.die) return long || g.phase === 'FORECAST' ? cashHelp() : rollDice()
   if (hit.money) {
     if (g.phase === 'FORECAST' && g.own && g.own.bet === undefined && draft.runner != null) {
@@ -1040,7 +1121,7 @@ function dockContent() {
     return `<h2>Race paused</h2>${g.host === g.me ? btn('pause', 'Resume race', 'primary') : 'Waiting for the host'}`
   if (g.phase === 'LOBBY') return lobby()
   if (['HEAT_SETTLEMENT', 'MATCH_END'].includes(g.phase)) return results()
-  if (g.cash && ['ROUND_COMMIT', 'ROUND_RESOLVE'].includes(g.phase)) return diceControls()
+  if (g.cash && ['ROUND_COMMIT', 'ROUND_ROUTE', 'ROUND_RESOLVE'].includes(g.phase)) return diceControls()
   if (g.cash && g.phase === 'FORECAST') {
     if (g.own?.bet === undefined && g.own) return betting()
     return (
@@ -1073,14 +1154,15 @@ function flatTrack() {
     .map((r, i) =>
       btn(
         'target:' + i,
-        `${silk(r.id, i)}<span>${horse[r.id].name} · ${g.cash ? (r.odds ? r.odds + '/1' : '') : r.stamina + ' ⚡'}<progress max="18" value="${r.pos}"></progress></span><b>${r.pos}/18</b>`,
+        `${silk(r.id, i)}<span>${horse[r.id].name} · ${g.cash ? (r.odds ? r.odds + '/1' : '') : r.stamina + ' ⚡'}<progress max="18" value="${r.pos}"></progress></span><b>${g.lanes && r.lane ? 'L' + r.lane + ' · ' : ''}${r.pos}/18</b>`,
         'lane ' + (draft.runner === i ? 'chosen' : ''),
       ),
     )
     .join('')
 }
 function raceCard() {
-  if (!g.runners.length || !['ROUND_COMMIT', 'ROUND_RESOLVE'].includes(g.phase) || g.paused) return ''
+  if (!g.runners.length || !['ROUND_COMMIT', 'ROUND_ROUTE', 'ROUND_RESOLVE'].includes(g.phase) || g.paused)
+    return ''
   const rows = order()
     .map((i) => {
       const r = g.runners[i],
@@ -1163,6 +1245,8 @@ function render() {
     card: draft.card,
     legal: legal(),
     moves: previews(),
+    routes: !g.paused ? g.own?.routes : null,
+    route: draft.route ?? 0,
     pace: draft.pace,
     stake: draft.stake || reserved(),
   })
@@ -1174,7 +1258,7 @@ function tick() {
   const left = Math.max(0, Math.ceil((g.deadline - skew - Date.now()) / 1000))
   time.textContent = g.paused
     ? 'Paused'
-    : g.phase === 'ROUND_COMMIT' && !(g.cash && g.runners[g.turn].bot)
+    : ['ROUND_COMMIT', 'ROUND_ROUTE'].includes(g.phase) && !(g.cash && g.runners[g.turn].bot)
       ? left + 's'
       : ''
   time.classList.toggle('warn', left <= 7)
@@ -1222,7 +1306,11 @@ document.addEventListener('click', (e) => {
     case 'sample':
       sampleStake = i
       return tour(lesson)
+    case 'sampleBlock':
+      practiceBlock = true
+      return tour(lesson)
     case 'sampleRoll':
+      practiceBlock = false
       practiceRoll = !practiceRoll
       return tour(lesson)
     case 'endTour':
@@ -1311,6 +1399,13 @@ document.addEventListener('click', (e) => {
       return send('bet', { stake: 0 })
     case 'roll':
       return rollDice()
+    case 'lane':
+      return chooseRoute(i)
+    case 'move': {
+      const end = g.own?.routes?.[draft.route ?? 0]
+      if (end) return send('move', { lane: end.lane, pos: end.pos })
+      return
+    }
     case 'forecast':
       return send('commit_forecast', { target: draft.runner })
     case 'fold':

@@ -1,4 +1,6 @@
 import test from 'node:test'
+import { point, laneOffset } from './course.mjs'
+import board from './board.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium, webkit, firefox } from 'playwright'
@@ -176,10 +178,12 @@ for (const engine of [chromium, webkit, firefox]) {
         p.setDefaultTimeout(9000)
         const errors = []
         p.on('pageerror', (e) => errors.push(e.message))
-        let roll
+        process.env.RACING_PRACTICE_SEED = '16'
+        let roll, planning
         p.on('websocket', (socket) =>
           socket.on('framereceived', ({ payload }) => {
             const g = JSON.parse(payload).state
+            if (g?.phase === 'ROUND_ROUTE') planning = g
             if (g?.phase === 'ROUND_RESOLVE' && g.turn === 0) roll = g.last[0]
           }),
         )
@@ -190,7 +194,8 @@ for (const engine of [chromium, webkit, firefox]) {
             .tap()
         await p.goto(url)
         if (engine === chromium) {
-          for (const key of ['tour:1', 'sample:5000', 'tour:2', 'sampleRoll', 'tour:3']) await tap(key)
+          for (const key of ['tour:1', 'sample:5000', 'tour:2', 'sampleRoll', 'sampleBlock', 'tour:3'])
+            await tap(key)
           assert.match(await p.locator('#sheet').innerText(), /£30,000/)
         }
         await tap('endTour')
@@ -220,12 +225,38 @@ for (const engine of [chromium, webkit, firefox]) {
           await p.setViewportSize({ width: 740, height: 360 })
           await tap('roll')
         }
+        await p.locator('[data-do=move]').waitFor()
+        const choice = planning.own.routes.findIndex((opt) => opt.lane === 2)
+        assert.ok(choice >= 0)
+        const die = planning.last[0].die
+        assert.equal(planning.runners[0].pos, 0)
+        await p.reload()
+        await p.locator('[data-do=move]').waitFor()
+        assert.equal(planning.last[0].die, die)
+        if (engine === chromium) {
+          // Project the chosen cell onto the portrait camera, then exercise the actual raycaster.
+          await p.waitForTimeout(700)
+          const box = await p.locator('#table').boundingBox()
+          const dest = planning.own.routes[choice]
+          const [x, z] = point(board, dest.pos, laneOffset(board, dest.lane - 1))
+          const scale = Math.min(
+            box.width / 13.45,
+            box.height / (20.8 * Math.sin(1.22) + 2.95 * Math.cos(1.22)),
+          )
+          await p.touchscreen.tap(
+            box.x + box.width / 2 + z * scale,
+            box.y + box.height / 2 - (x * Math.sin(1.22) - 0.185 * Math.cos(1.22)) * scale,
+          )
+        } else await tap('lane:' + choice)
+        assert.match(await p.locator('[data-do=move]').innerText(), /lane 2/i)
+        await tap('move')
         await p.waitForFunction(
           () =>
             document.querySelector('.rolled') ||
             document.querySelector('#dock')?.innerText.includes('Automated runner'),
         )
-        assert.ok(roll?.die >= 1 && roll.die <= 6)
+        assert.equal(roll?.die, die)
+        assert.equal(roll.path.at(-1).lane, 2)
         await tap('ledger')
         await p.waitForTimeout(2050)
         assert.ok(await p.locator('#sheet').isVisible())

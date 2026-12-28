@@ -41,3 +41,7 @@ Record mode selection with the first seat event. Preserve existing saves and eve
 ## Meeting update
 
 Version new dice rooms separately. Use six shuffled purse cards, a private grade plan, random lane draws, a public stake and a hidden runner. Calculate awards by field size and settle win bets with returned stake. Keep the old two modes replayable. The source descriptions establish the structure, while the odds, purses and grade modifiers here are original house values. Add a skippable introductory lesson, refine the articulated miniatures, shrink the die and keep its touch target. Check saved rooms, privacy, payouts, phone interaction and the deployed build.
+
+## Lane movement
+
+Use the original 18-space course with a new version flag on meeting creation. Resolve the die and modifiers once. Enumerate legal routes, offer distinct endpoints to the active seat and validate the choice on the server. Spend one step per forward or lateral move, allow a single inward step on a natural six and prevent reversals, collisions and jumps through runners. Show the path, blocking opportunities and a lane picker. Preserve the pending roll across snapshots and animate each segment in order. Test forced moves, boxed runners, deadlines, replay and old rooms.

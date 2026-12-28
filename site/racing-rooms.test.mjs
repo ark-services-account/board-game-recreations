@@ -162,6 +162,40 @@ test(
       replay(ticket.code),
       JSON.parse(db.prepare('SELECT state FROM races WHERE code=?').get(ticket.code).state),
     )
+    // Seed 16 draws lane one and an opening bonus so even a 1 allows a choice.
+    process.env.RACING_PRACTICE_SEED = '16'
+    const solo = await connect()
+    solo.send({ type: 'create_room', name: 'Rider', mode: 'meeting', solo: true })
+    const invite = await solo.wait((m) => m.token)
+    const stable = await solo.state((s) => s.phase === 'HORSE_SELECTION')
+    solo.send(cmd('select_horse', stable, { id: stable.own.candidates[0], plan: [6, 1] }))
+    const field = await solo.state((s) => s.phase === 'FORECAST')
+    solo.send(cmd('bet', field, { stake: 0 }))
+    const readyToRoll = await solo.state((s) => s.phase === 'ROUND_COMMIT')
+    solo.send(cmd('roll', readyToRoll, { die: 99 }))
+    const preview = await solo.state((s) => s.phase === 'ROUND_ROUTE')
+    assert.equal(preview.runners[0].pos, 0)
+    assert.equal(preview.runners[0].lane, 1)
+    const next = preview.own.routes.find((r) => r.lane === 2)
+    assert.ok(next)
+    solo.socket.close()
+    const returned = await connect()
+    returned.send({ type: 'resume_seat', code: invite.code, token: invite.token })
+    const rejoined = await returned.state()
+    assert.deepEqual(rejoined.own.routes, preview.own.routes)
+    assert.equal(rejoined.last[0].die, preview.last[0].die)
+    returned.send(cmd('move', rejoined, { pos: 18, lane: 2 }))
+    assert.match(await returned.error(), /destination/)
+    const move = cmd('move', rejoined, { pos: next.pos, lane: 2, path: [{ pos: 18, lane: 1 }] })
+    returned.send(move)
+    returned.send(move)
+    const confirmed = await returned.state((s) => s.phase === 'ROUND_RESOLVE')
+    assert.deepEqual(confirmed.last[0].path, next.path)
+    assert.deepEqual(await returned.state(), confirmed)
+    assert.deepEqual(
+      replay(invite.code),
+      JSON.parse(db.prepare('SELECT state FROM races WHERE code=?').get(invite.code).state),
+    )
     const more = await Promise.all(Array.from({ length: 24 }, () => connect()))
     await Promise.all(
       more.map(async (spectator) => {
