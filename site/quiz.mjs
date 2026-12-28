@@ -53,9 +53,10 @@ function reveal(room,now) {
   room.until=now+8000
 }
 
-function next(room,now) {
+function next(room,now,play) {
   if (room.index+1===room.questions.length) {
     room.phase='finished'
+    play('quiz',room.code,room.match,true)
     room.until=null
   } else {
     room.index++
@@ -63,7 +64,7 @@ function next(room,now) {
   }
 }
 
-export function quiz({ action, code, token, questions, name, index, choice, expected, display, seconds=30 }) {
+export function quiz({ action, code, token, questions, name, index, choice, expected, display, seconds=30 }, play=()=>{}) {
   const now=Date.now()
   if (action === 'display' || action === 'send') {
     requireValid(typeof display === 'string' && /^[a-f0-9-]{36}$/.test(display))
@@ -94,13 +95,13 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
       requireValid(validText(name,24), 'Enter a host nickname of up to 24 characters.')
       players.set(host, {name:name.trim(),score:0,choice:null})
     }
-    rooms.set(code, { host, questions, players, duration:seconds*1000, index: 0, phase: 'lobby', expires: Date.now() + lifetime })
+    rooms.set(code, { code, match: randomUUID(), host, questions, players, duration:seconds*1000, index: 0, phase: 'lobby', expires: Date.now() + lifetime })
     return { code, token: host }
   }
   const room = rooms.get(code)
   requireValid(room && room.expires > Date.now(), 'Room unavailable. Check the code or ask the host.')
   if (room.phase==='question' && now>=room.until) reveal(room,now)
-  if (room.phase==='reveal' && room.until && now>=room.until) next(room,now)
+  if (room.phase==='reveal' && room.until && now>=room.until) next(room,now,play)
   const { players, phase } = room
   const host = token === room.host
   const player = players.get(token)
@@ -135,8 +136,8 @@ export function quiz({ action, code, token, questions, name, index, choice, expe
     room.until=null
   } else if (action === 'advance') {
     requireValid(host && expected===phase && index===room.index && phase!=='finished' && players.size)
-    if (phase==='lobby') startQuestion(room,now)
-    else if (phase==='reveal') next(room,now)
+    if (phase==='lobby') { startQuestion(room,now); play('quiz',code,room.match) }
+    else if (phase==='reveal') next(room,now,play)
     else {
       requireValid(now>=room.starts && (!player || player.choice!==null), 'Pick your answer before revealing.')
       reveal(room,now)

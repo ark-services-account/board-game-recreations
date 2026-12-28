@@ -31,6 +31,28 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS match_history ON matches(name,updated DESC);
 `)
 
+// Sessions last 30 days, so the oldest one dates accounts made before this column existed.
+if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name='created'").get())
+  db.exec(`ALTER TABLE users ADD COLUMN created INTEGER;
+    UPDATE users SET created=(SELECT min(expires)-2592000000 FROM sessions WHERE sessions.name=users.name)`)
+
+// One row per game started, whoever is playing. Older guest games were never recorded.
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='plays'").get())
+  db.exec(`CREATE TABLE plays (
+      game TEXT, code TEXT, match TEXT, started INTEGER NOT NULL, finished INTEGER, PRIMARY KEY(game,code,match)
+    );
+    CREATE INDEX play_started ON plays(started);
+    INSERT INTO plays SELECT game,code,match,min(updated),max(CASE WHEN status='finished' THEN updated END)
+      FROM matches GROUP BY game,code,match`)
+
+export function play(game, code, match = code, finished = false) {
+  const now = Date.now()
+  db.prepare(
+    `INSERT INTO plays VALUES(?,?,?,?,?)
+    ON CONFLICT DO UPDATE SET finished=coalesce(plays.finished,excluded.finished)`,
+  ).run(game, code, match, now, finished ? now : null)
+}
+
 export function session(digest) {
   return db.prepare('SELECT name FROM sessions WHERE digest=? AND expires>?').get(digest, Date.now())
 }
@@ -57,6 +79,7 @@ export function report({ game, code, match, players, winners, status }) {
     !['playing', 'finished', 'expired'].includes(status)
   )
     throw Error('Invalid match')
+  if (status !== 'expired') play(game, code, match, status === 'finished')
   const winner =
     players
       .filter((p) => winners.includes(p.id))

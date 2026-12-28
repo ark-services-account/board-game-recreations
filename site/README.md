@@ -17,6 +17,14 @@ The Docker image starts a second listener on `ARK_REPORT_PORT=8081` for match re
 
 Sign in before joining a game. Accounts use local usernames and passwords with 30-day sessions. Friend requests require acceptance. Invitations expire after 30 minutes. Players can return to a recorded seat while the original game room exists. Hotel Tycoon uses in-memory rooms and disconnect timers. Flutter retains its own room expiry policy. Risk persists campaigns across restarts, and the same browser can attach a guest seat to a signed-in account. Older matches from before account integration cannot be attributed retrospectively.
 
+Account names take 2 to 20 letters, numbers, spaces, dashes or underscores. Passwords need 8 characters, with no composition rules. A short list of common passwords is refused. The server returns the field at fault, and the form shows the message beside it. There is no password reset.
+
+## Admin page
+
+Set `ADMIN_ACCOUNTS` to a comma-separated list of account names. Each account must exist before the process starts. Later registrations never gain access, so restart after creating one. Administrators get an **Admin** button linking to `/admin`. Everyone else is sent to the home page, and the `stats` action returns 403.
+
+The page shows games started and finished, visits, page views, accounts and sign-in problems. `plays` holds one row per game started, guests included. A visit ends after 30 minutes without an open page. Visitors are stored as a hash of IP address and browser with a random salt that is deleted daily. No tracking cookie is set. Sign-in problems are daily counts with no names or passwords. Solo quizzes run in the browser and are not counted.
+
 See [Risk setup](../games/risk/README.md) for the required external assets.
 
 ## Really Nasty Horse Racing Game

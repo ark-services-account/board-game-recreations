@@ -1,4 +1,6 @@
 ;(() => {
+  // Load the stylesheet from the same release as this script.
+  const styles = (document.currentScript?.src || '/account.js').replace('account.js', 'account.css')
   const titles = {
     risk: 'Risk',
     'destination-london': 'Destination London',
@@ -14,8 +16,9 @@
   const host =
     document.getElementById('ark-account') || document.body.appendChild(document.createElement('div'))
   const root = host.attachShadow({ mode: 'open' })
-  root.innerHTML = `<link rel="stylesheet" href="/account.css">
+  root.innerHTML = `<link rel="stylesheet" href="${styles}">
     <button class="launch ${game ? (host.id ? 'compact' : 'floating') : ''}" aria-haspopup="dialog">Create account</button>
+    <a class="go owner" href="/admin" hidden>Admin</a>
     <dialog aria-label="ARK Game Room">
       <header><a href="/">ARK Game Room</a><button data-action="close" aria-label="Close">×</button></header>
       <main></main><div role="status"></div>
@@ -27,7 +30,9 @@
     notice = $('[role=status]')
   let state = { name: null },
     tab = 'friends',
-    busy = false,
+    current = null,
+    acting = false,
+    viewed = false,
     register = true
   const esc = (value) => String(value).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const action = (key, label, target = '') =>
@@ -177,36 +182,72 @@
     if (!state.name) {
       main.innerHTML = `<h2>${register ? 'Create account' : 'Sign in'}</h2>
         <p>Keep your wins, invite friends and pick up your Risk campaigns on another device. One account works across every game.</p>
-        <form class="auth">
-          <label>Account name<input name="name" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none"></label>
-          <label>Password<input name="password" type="password" required minlength="8" maxlength="128" placeholder="At least 8 characters" autocomplete="${register ? 'new' : 'current'}-password"></label>
+        <form class="auth" novalidate>
+          <div class="field"><label>Account name<input name="name" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="name-error name-hint"></label>
+            <p class="error" id="name-error" role="alert"></p>
+            ${register ? '<small id="name-hint">2 to 20 characters. Spaces are fine. Other players see this name.</small>' : ''}</div>
+          <div class="field"><label>Password<input name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="${register ? 'new' : 'current'}-password" aria-describedby="password-error password-hint"></label>
+            <button type="button" class="show" data-action="show" aria-label="Show password">Show</button>
+            <p class="error" id="password-error" role="alert"></p>
+            ${register ? '<small id="password-hint">At least 8 characters. You don’t need capitals, numbers or symbols. There’s no password reset yet, so keep a note of it.</small>' : ''}</div>
           <button class="go">${register ? 'Create account' : 'Sign in'}</button>
         </form>${action('switch', register ? 'I already have an account' : 'Create account')}
         ${destination ? action('guest', 'Continue as guest') : ''}
         <p>Guest play is always available. Sign in before joining a room to save your results.</p>`
     } else {
       main.innerHTML = `<div class="row"><button class="profile" data-action="avatar" aria-label="Edit avatar">${picture(state.avatar)}<span>${esc(state.name)}<small>Edit avatar</small></span></button>${action('logout', 'Sign out')}</div>
-        <nav>${action('friends', 'Friends' + (state.invites.length ? ' (' + state.invites.length + ')' : ''))}${action('games', 'My games')}${action('avatar', 'Avatar')}</nav>
+        <nav>${action('friends', 'Friends' + (state.invites.length ? ' (' + state.invites.length + ')' : ''))}${action('games', 'My games')}${action('avatar', 'Avatar')}${state.admin ? '<a class="go" href="/admin">Admin</a>' : ''}</nav>
         ${tab === 'friends' ? friends() : tab === 'avatar' ? avatars() : games()}`
       $('nav [data-action="' + tab + '"]').setAttribute('aria-pressed', 'true')
     }
     panel.scrollTop = y
   }
+  function clearErrors() {
+    for (const input of root.querySelectorAll('.auth input')) input.removeAttribute('aria-invalid')
+    for (const line of root.querySelectorAll('.auth .error')) line.textContent = ''
+  }
+  function showError({ message, field }) {
+    const input = field && $('.auth input[name="' + field + '"]')
+    if (!input) return (notice.textContent = message)
+    $('#' + field + '-error').textContent = message
+    input.setAttribute('aria-invalid', 'true')
+    input.focus()
+    input.closest('.field').scrollIntoView({ block: 'nearest' })
+  }
+  // A background sync must never swallow something the player asked for.
   async function request(action = 'sync', data = {}) {
-    if (busy) {
-      if (action !== 'sync') notice.textContent = 'Please wait a moment and try again.'
+    if (action === 'sync') {
+      if (!acting && !current) await (current = send(action, data).finally(() => (current = null)))
       return
     }
-    busy = true
+    if (acting) return
+    acting = true
+    const submit = $('.auth .go')
+    if (submit) submit.disabled = true
+    try {
+      await current
+      await send(action, data)
+    } finally {
+      acting = false
+      if (submit) submit.disabled = false
+    }
+  }
+  async function send(action, data) {
     try {
       const response = await fetch('/api/account', {
         method: 'POST',
         headers: { 'X-Ark': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, game, ...data }),
-        signal: AbortSignal.timeout(9000),
+        body: JSON.stringify({ action, game, page: path || 'home', view: !viewed, ...data }),
+        // Older iPhones have no AbortSignal.timeout.
+        signal: AbortSignal.timeout?.(20000),
+      }).catch(() => {
+        throw Error('Couldn’t reach Game Room. Check your connection and try again.')
       })
-      const next = await response.json()
-      if (!response.ok) throw Error(next.error)
+      const next = await response.json().catch(() => {
+        throw Error('Game Room is unavailable. Try again in a minute.')
+      })
+      if (!response.ok) throw Object.assign(Error(next.error), { field: next.field })
+      viewed = true
       const changed = state.name !== next.name
       const newPortrait = changed || next.avatar?.revision !== state.avatar?.revision
       state = next
@@ -225,6 +266,7 @@
         (count ? ' · ' + count : '')
       if (state.avatar) button.insertAdjacentHTML('afterbegin', picture(state.avatar))
       button.classList.toggle('alert', !!count)
+      $('.owner').hidden = !state.admin || !!game || path === 'admin'
       if (
         panel.open &&
         (changed ||
@@ -237,9 +279,7 @@
       if (state.name && destination && panel.open) return location.assign(destination)
       if (changed && game && action !== 'sync') location.reload()
     } catch (error) {
-      notice.textContent = error.message || 'Please try again.'
-    } finally {
-      busy = false
+      if (action !== 'sync') showError(error)
     }
   }
   let destination = null
@@ -297,12 +337,27 @@
     if (action === 'savePhoto') return savePhoto()
     if (action === 'cancelPhoto') return render()
     if (action === 'close') return panel.close()
+    if (action === 'show') {
+      const input = $('input[name=password]')
+      const hidden = input.type === 'password'
+      input.type = hidden ? 'text' : 'password'
+      const toggle = $('.show')
+      toggle.textContent = hidden ? 'Hide' : 'Show'
+      toggle.setAttribute('aria-label', (hidden ? 'Hide' : 'Show') + ' password')
+      return
+    }
+    if (action === 'switch') {
+      const typed = Object.fromEntries(new FormData($('.auth')))
+      register = !register
+      render()
+      for (const [key, value] of Object.entries(typed)) $('input[name=' + key + ']').value = value
+      return
+    }
     if (action === 'guest' && destination) {
       sessionStorage.arkGuest = '1'
       return location.assign(destination)
     }
-    if (action === 'switch') register = !register
-    else if (action === 'friends' || action === 'games' || action === 'avatar') {
+    if (action === 'friends' || action === 'games' || action === 'avatar') {
       tab = action
       panel.scrollTop = 0
     } else {
@@ -321,11 +376,16 @@
   }
   panel.onsubmit = (event) => {
     event.preventDefault()
+    notice.textContent = ''
+    clearErrors()
     request(
       state.name ? 'request' : register ? 'register' : 'login',
       Object.fromEntries(new FormData(event.target)),
     )
   }
+  panel.addEventListener('input', (event) => {
+    if (event.target.matches('.auth input') && event.target.hasAttribute('aria-invalid')) clearErrors()
+  })
   request()
   setInterval(() => {
     if (!document.hidden) request()

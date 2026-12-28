@@ -1,7 +1,7 @@
 import { WebSocketServer } from 'ws'
 import { randomBytes, randomInt, createHash } from 'node:crypto'
 import { identify } from '../accounts.mjs'
-import { db, record } from '../records.mjs'
+import { db, play, record } from '../records.mjs'
 import { profile } from '../avatars.mjs'
 import avatars from '../portraits.json' with { type: 'json' }
 import { check, lobby, project, transition } from './game.mjs'
@@ -62,10 +62,9 @@ function apply(room, event, key = null) {
   try {
     save.run(g.code, event.now, g.deadline, JSON.stringify(g), JSON.stringify(auth))
     append.run(g.code, g.revision, room.g.players[event.i]?.uid || null, key, JSON.stringify(event))
-    if (
-      !g.solo &&
-      (event.type === 'start_match' || (g.phase === 'MATCH_END' && room.g.phase !== 'MATCH_END'))
-    ) {
+    const ended = g.phase === 'MATCH_END' && room.g.phase !== 'MATCH_END'
+    if (event.type === 'start_match' || ended) play('racing', g.code, String(g.match), ended)
+    if (!g.solo && (event.type === 'start_match' || ended)) {
       const winner = g.winners?.map((i) => g.players[i].name).join(', ') || null
       g.players.forEach((p, i) =>
         record(

@@ -3,7 +3,7 @@ import { handInfo } from './shift.mjs'
 import { itinerary } from './streets.mjs'
 import { WebSocketServer } from 'ws'
 import { randomInt, randomBytes, createHash } from 'node:crypto'
-import { db, record } from '../records.mjs'
+import { db, play as count, record } from '../records.mjs'
 import { identify } from '../accounts.mjs'
 import { profile } from '../avatars.mjs'
 import portraits from '../portraits.json' with { type: 'json' }
@@ -76,8 +76,11 @@ function save(g, cmd, seat = 'server') {
       cmd.request || null,
       JSON.stringify({ action: cmd.action, to: cmd.to, id: cmd.id, index: cmd.index }),
     )
-    if (g.phase === 'results') matches(g, 'finished')
-    else if (cmd.action === 'start' || (cmd.solo === true && cmd.action === 'create')) matches(g, 'playing')
+    const over = g.phase === 'results'
+    if (over || cmd.action === 'start' || (cmd.solo === true && cmd.action === 'create')) {
+      count(game, g.code, g.code, over)
+      matches(g, over ? 'finished' : 'playing')
+    }
     db.exec('COMMIT')
   } catch (e) {
     db.exec('ROLLBACK')

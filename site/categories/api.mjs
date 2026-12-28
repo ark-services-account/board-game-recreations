@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 import { dirname, join } from 'node:path'
 import { read } from '../accounts.mjs'
 import { profile } from '../avatars.mjs'
-import { db, record } from '../records.mjs'
+import { db, play, record } from '../records.mjs'
 import { createGameService } from './game.mjs'
 import { fail, openBank, seedFromFile } from './store.mjs'
 
@@ -11,7 +11,7 @@ const filename = process.env.CATEGORIES_DATABASE ||
   (accountPath === ':memory:' ? ':memory:' : join(dirname(accountPath),'categories.sqlite'))
 const bank = openBank(filename)
 seedFromFile(bank)
-const game = createGameService(bank,{ record })
+const game = createGameService(bank,{ record, play })
 const existingAccount = db.prepare('SELECT name FROM users WHERE name=?')
 const configured = (process.env.CATEGORIES_ADMINS || '').split(',').map(name => name.trim()).filter(Boolean)
 const administrators = new Set(configured.map(name => existingAccount.get(name)?.name.toLowerCase()).filter(Boolean))

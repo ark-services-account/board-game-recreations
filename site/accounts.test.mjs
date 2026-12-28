@@ -60,7 +60,7 @@ test('unique identity, login, logout, pending requests, presence, invites and re
     b = client()
   assert.equal((await a.send('sync')).name, null)
   await a.send('register', { name: 'Ada', password })
-  await b.send('register', { name: 'ada', password }, 409)
+  await b.send('register', { name: 'ada', password: 'another password' }, 409)
   await b.send('register', { name: 'Ben', password })
   await b.send('logout')
   await b.send('login', { name: 'ben', password: 'incorrect' }, 401)
