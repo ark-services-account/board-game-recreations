@@ -135,6 +135,7 @@ function enter(ws, a, account, ip) {
         type: 'seat',
         cash: create && ['cash', 'meeting'].includes(a.mode),
         meeting: create && a.mode === 'meeting',
+        lanes: create && a.mode === 'meeting',
         player: { uid, name, avatar },
         now: Date.now(),
       })
@@ -174,6 +175,7 @@ function command(ws, a) {
       'commit_round',
       'bet',
       'roll',
+      'move',
       'pause',
       'transfer',
       'claim',
@@ -205,6 +207,7 @@ function command(ws, a) {
   }
   if (type === 'commit_forecast') event.target = target
   if (type === 'bet') Object.assign(event, { target, stake: a.stake })
+  if (type === 'move') Object.assign(event, { pos: a.pos, lane: a.lane })
   if (type === 'roll') Object.assign(event, { target, tacticId })
   if (type === 'commit_round') Object.assign(event, { pace, target, tacticId })
   if (type === 'start_match') event.seed = matchSeed(g)

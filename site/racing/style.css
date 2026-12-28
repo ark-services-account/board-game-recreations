@@ -1331,3 +1331,78 @@ progress {
     margin: 4px;
   }
 }
+.routeHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 38px;
+}
+.routeHead .small {
+  margin-left: auto;
+}
+.routeHead .pip {
+  font: 32px/1 Georgia;
+  background: #aa2918;
+  color: #fff1d5;
+  border-radius: 6px;
+  padding: 2px;
+}
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(76px, 23%), 1fr));
+  gap: 6px;
+}
+.destinations button {
+  padding: 6px 2px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  line-height: 1.15;
+}
+.destinations button b {
+  font-size: 15px;
+}
+.destinations button small,
+.destinations button em {
+  font-size: 12px;
+  color: inherit;
+  font-style: normal;
+}
+.destinations em {
+  font-weight: 900;
+  text-decoration: underline;
+}
+.destinations .chosen {
+  background: #ffd687;
+  color: #192e21;
+  border-color: #ffefbf;
+}
+.pathText b {
+  color: var(--gold);
+}
+@media (max-width: 370px), (orientation: landscape) and (max-height: 520px) {
+  .destinations {
+    grid-template-columns: repeat(auto-fit, minmax(22%, 1fr));
+    gap: 4px;
+  }
+  .destinations button b {
+    font-size: 14px;
+  }
+  .routeHead {
+    font-size: 14px;
+  }
+}
+.practiceLane:has(+ .rivalLane) {
+  margin-bottom: 0;
+}
+.rivalLane {
+  border-top: 0;
+  color: #9ed6ff;
+}
+.rivalLane b {
+  transform: translateX(200%);
+}
+.practiceLane b.cutAcross {
+  transform: translate(300%, 100%);
+}

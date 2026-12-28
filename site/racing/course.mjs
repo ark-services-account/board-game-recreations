@@ -61,3 +61,52 @@ export function destinations(board, config, horse, runner, effect) {
     return [{ pace, move, bonus, end, sector: Math.min(end, board.sectors) }]
   })
 }
+
+// Reachable end squares for a single turn. Equivalent prefixes have the same
+// future if the inward allowance and the previous direction also match.
+// Prefer advancing before moving sideways when multiple paths end together.
+export function laneRoutes(board, runners, seat, die, steps) {
+  const { pos, lane } = runners[seat]
+  const occupied = (x, y) =>
+    runners.findIndex((r, i) => i !== seat && r.pos < board.sectors && r.pos === x && r.lane === y)
+  const seen = new Set(),
+    ends = new Map()
+  function walk(path, inward, last) {
+    const here = path.at(-1)
+    const key = [here.pos, here.lane, inward, last, path.length].join('/')
+    if (seen.has(key)) return
+    seen.add(key)
+    let moved = false
+    if (path.length <= steps && here.pos < board.sectors) {
+      for (const delta of [0, 1, -1]) {
+        if (delta === -1 && (die !== 6 || inward)) continue
+        if (delta !== 0 && last === -delta) continue
+        const next = { pos: here.pos + (delta === 0 ? 1 : 0), lane: here.lane + delta }
+        if (next.lane < 1 || next.lane > board.track.lanes || occupied(next.pos, next.lane) >= 0) continue
+        moved = true
+        walk([...path, next], inward || delta === -1, delta)
+      }
+    }
+    if (moved) return
+    const id = here.pos + '/' + here.lane
+    if (ends.has(id)) return
+    const blocks = here.pos === board.sectors ? -1 : occupied(here.pos - 1, here.lane)
+    ends.set(id, { ...here, path, blocks, stuck: here.pos < board.sectors && path.length <= steps })
+  }
+  walk([{ pos, lane }], false, 0)
+  return [...ends.values()].sort((a, b) => b.pos - a.pos || a.path.length - b.path.length || a.lane - b.lane)
+}
+
+// Interpolate one edge at a time, including on curves. A straight interpolation
+// between the endpoints would cut diagonally through blocking horses.
+export function traceRoute(board, path, t) {
+  const end = path.length - 1
+  const f = Math.max(0, Math.min(1, t)) * end
+  const i = Math.floor(f),
+    a = path[i],
+    b = path[Math.min(i + 1, end)]
+  return {
+    pos: a.pos + (b.pos - a.pos) * (f - i),
+    d: laneOffset(board, a.lane - 1 + (b.lane - a.lane) * (f - i)),
+  }
+}

@@ -33,5 +33,5 @@
       "end": 17
     }
   ],
-  "runner_visual_offset": "One fixed lane per seat, inside to outside. All runners advance by sector."
+  "runner_visual_offset": "Lanes run from 1 inside to 6 outside. A meeting uses each runner’s current lane. Pace games use the seat index."
 }
