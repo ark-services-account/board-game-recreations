@@ -2,10 +2,11 @@ import { connectRaces } from './racing/rooms.mjs'
 import { categoriesRequest, categoriesHealthy } from './categories/api.mjs'
 import { board, lifeRequest } from './life/api.mjs'
 import { attachLondon } from './destination-london/rooms.mjs'
+import { photo, cover } from './destination-london/classic.mjs'
 import { catalogue } from './destination-london/game.mjs'
 import { quiz } from './quiz.mjs'
 import { createServer } from 'node:http'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { account, identify, read } from './accounts.mjs'
 import { profile, serveAvatar } from './avatars.mjs'
 import { db, report, session } from './records.mjs'
@@ -96,6 +97,10 @@ for (const name of readdirSync(new URL('./destination-london/', import.meta.url)
 for (const [key, bytes] of assets) {
   if (key.startsWith('/life/three/')) assets.set(release + key.slice('/life/'.length), bytes)
 }
+if (catalogue.classic) {
+  assets.set(release + 'london-table.png', readFileSync(photo))
+  if (existsSync(cover)) assets.set(release + 'cover.jpg', readFileSync(cover))
+}
 assets.set(release + 'catalogue.js', Buffer.from('export default ' + JSON.stringify(catalogue)))
 assets.set(release + 'account.js', assets.get('/account.js'))
 for (const page of ['/index.html', london + 'index.html']) {
@@ -125,7 +130,7 @@ export const site = createServer(async (req, res) => {
       db.prepare('SELECT code FROM races LIMIT 1').get()
       return json(res,200,{ok:true,version:process.env.BUILD_SHA||'local'})
     }
-    if (path === london+'healthz') return json(res,200,{ok:true,name:'Destination London',stops:catalogue.nodes.length,version:process.env.BUILD_SHA||'local'})
+    if (path === london+'healthz') return json(res,200,{ok:true,name:'Destination London',classic:!!catalogue.classic,stops:catalogue.classic?Object.keys(catalogue.classic.tickets).length:catalogue.nodes.length,version:process.env.BUILD_SHA||'local'})
     if (path === '/life/healthz') return json(res,board ? 200 : 503,{ok:!!board,edition:board?.version,spaces:board?.nodes.length,version:process.env.BUILD_SHA||'local'})
     if (path === '/life/board') return json(res,board ? 200 : 503,board || {error:'Edition unavailable.'})
     if (path === '/api/life') return json(res,200,await lifeRequest(req,user))

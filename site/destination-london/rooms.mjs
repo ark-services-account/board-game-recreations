@@ -1,3 +1,4 @@
+import { classic, classicInfo } from './classic.mjs'
 import { handInfo } from './shift.mjs'
 import { itinerary } from './streets.mjs'
 import { WebSocketServer } from 'ws'
@@ -164,8 +165,11 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
     return {
       phase,
       street: g.street,
+      classic: g.classic,
+      offer: g.offer && (me === actor ? g.offer : { driver: g.offer.driver }),
       shift: g.shift,
-      distances: g.shift && round && me >= 0 ? handInfo(g.players[me]) : undefined,
+      distances:
+        g.shift && round && me >= 0 ? (g.classic ? classicInfo : handInfo)(g.players[me]) : undefined,
       ride: g.ride,
       roll: g.roll,
       estimates:
@@ -230,10 +234,12 @@ export function attachLondon(server, seed = () => randomBytes(32).toString('hex'
       let code
       do code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
       while (get.get(code, 0))
+      check(!input.classic || classic, 'This board is unavailable.')
       g = {
+        classic: input.classic === true,
         phase: 'lobby',
-        shift: input.shift === true,
-        street: input.shift === true || input.street === true,
+        shift: input.classic === true || input.shift === true,
+        street: input.classic === true || input.shift === true || input.street === true,
         code,
         rev: 0,
         host: 0,

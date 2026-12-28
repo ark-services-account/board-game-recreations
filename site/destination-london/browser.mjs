@@ -297,6 +297,7 @@ test('River shift · private destinations, roll recovery and finish', { timeout:
   const [a, b, w] = pages
   await a.goto(url)
   await ui(a, 'create').tap()
+  await a.locator('[value=shift]').check()
   await player(a, 'Ellis')
   const join = url + '?join=' + (await a.locator('.code').innerText())
   await b.goto(join)

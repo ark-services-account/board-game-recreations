@@ -35,7 +35,7 @@ export function mesh(parent, geom, c, x, y, z, w = 1, h = 1, d = 1) {
   return m
 }
 // A colour attribute per instance keeps the hundreds of windows and street details in a handful of draws.
-function kit(group) {
+export function kit(group) {
   const batches = new Map()
   let owner = null
   function part(geo, c, x, y, z, w, h, d, ry = 0, rz = 0, rx = 0) {

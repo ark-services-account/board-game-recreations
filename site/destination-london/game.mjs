@@ -1,3 +1,12 @@
+import {
+  classic,
+  startClassic,
+  classicOptions,
+  classicPlay,
+  classicPlans,
+  classicBot,
+  skipClassic,
+} from './classic.mjs'
 import { createHmac } from 'node:crypto'
 import board from './board.json' with { type: 'json' }
 import jobs from './jobs.json' with { type: 'json' }
@@ -27,7 +36,7 @@ const landmarks = {
   bermondsey: { name: 'Riverside shops', at: [6.58, 4.64] },
   chelsea: { name: 'Chelsea shops', at: [-9.55, 1.91] },
 }
-export const catalogue = { ...board, jobs, conditions, squares, streets, landmarks, shiftBoard }
+export const catalogue = { classic, ...board, jobs, conditions, squares, streets, landmarks, shiftBoard }
 export const stops = Object.fromEntries(board.nodes.map((n) => [n.id, n.label]))
 export const fares = Object.fromEntries(jobs.map((j) => [j.id, j]))
 export function check(ok, message = 'That action is unavailable.') {
@@ -55,6 +64,7 @@ export function begin(g, seed) {
     g.rolls = 0
     for (const p of g.players) p.delivered = []
   }
+  if (g.classic) return startClassic(g, shuffle)
   const pile = shuffle(
     jobs.map((j) => j.id),
     seed,
@@ -77,7 +87,12 @@ export function begin(g, seed) {
 export function rank(players) {
   return players
     .map((_, i) => i)
-    .sort((a, b) => players[b].score - players[a].score || players[b].completed - players[a].completed)
+    .sort(
+      (a, b) =>
+        Number(!!players[a].out) - Number(!!players[b].out) ||
+        players[b].score - players[a].score ||
+        players[b].completed - players[a].completed,
+    )
 }
 function nextRound(g) {
   if (g.round === 8) {
@@ -125,6 +140,7 @@ export function routes(node, condition) {
 }
 export function options(g) {
   if (g.paused || !['dispatch', 'travel'].includes(g.phase)) return []
+  if (g.classic) return classicOptions(g)
   if (g.phase === 'dispatch')
     return [...g.market.map((id) => ({ action: 'reserve', id })), { action: 'pass' }]
   const p = g.players[g.actor],
@@ -159,6 +175,7 @@ export function play(g, seat, input) {
     }[input.action] || 'Unknown action.',
   )
   const p = g.players[seat]
+  if (g.classic) return classicPlay(g, cmd)
   const note = (text) => g.log.push(p.name + ' ' + text)
   switch (cmd.action) {
     case 'reserve': {
@@ -214,6 +231,7 @@ function deliver(g, p, note) {
 
 // Rolls and drives are separate commits. A seat can rejoin between them.
 export function streetPlans(g) {
+  if (g.classic) return classicPlans(g)
   if (g.shift) return plans(g)
   if (!g.roll) return []
   const p = g.players[g.actor],
@@ -251,6 +269,7 @@ function drive(g, p, id, note) {
 export function skipOffline(g) {
   check(!g.paused && ['dispatch', 'travel'].includes(g.phase), 'Cannot skip this turn.')
   g.log.push(g.players[g.actor].name + ' missed the turn while offline')
+  if (g.classic) return skipClassic(g)
   if (g.shift) return advanceShift(g)
   advance(g)
 }
@@ -271,6 +290,7 @@ export function path(from, to, condition) {
   }
 }
 export function bot(g) {
+  if (g.classic) return classicBot(g)
   const p = g.players[g.actor],
     list = options(g)
   if (g.street && g.phase === 'travel') return list[0]

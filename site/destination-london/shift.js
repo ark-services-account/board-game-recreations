@@ -1,3 +1,4 @@
+import { message } from './classic.js'
 import { label, esc, shift, stopName } from './common.js'
 export const shiftRules = `
 <p><b>Destination London · River shift</b> is a house game. Finish with the most money. Equal balances share the win.</p>
@@ -11,20 +12,24 @@ export const shiftRules = `
 <h3>Back to the rank</h3>
 <p>There are eight tickets per driver, up to 36 in total. When the deck and your hand are empty, finish a roll exactly on the taxi rank. The first cab home earns £250 and ends the shift.</p>
 <p>Drag to pan, pinch to zoom and twist to turn. Hold a landmark to inspect it. Rejoin a saved room within 30 days. Hosts can skip a driver after a minute offline.</p>`
+function value(g, id, amount, tip) {
+  if (!g.classic) return amount + (tip ? 25 : 0)
+  return g.players.find((p) => id in p.payments)?.payments[id] ?? amount
+}
 export function ticket(g, id) {
   const j = shift.tickets[id],
     tip = g.players[g.me]?.stamped?.includes(id) || g.players.some((p) => p.payments?.[id] > j.amount)
-  return `<button class="ticket fareSlip" data-ui="card:${id}"><span>${label(j.dropoff)}</span><small>${g.distances?.[id] != null ? g.distances[id] + ' away' : 'Paid'} <strong>£${j.amount + (tip ? 25 : 0)}</strong></small></button>`
+  return `<button class="ticket fareSlip" data-ui="card:${id}"><span>${label(j.dropoff)}</span><small>${g.distances?.[id] != null ? g.distances[id] + ' away' : 'Paid'} <strong>£${value(g, id, j.amount, tip)}</strong></small></button>`
 }
 export function front(g, id, btn, tool) {
   const j = shift.tickets[id],
     p = g.players[g.me],
     tip = p?.stamped?.includes(id) || g.players.some((player) => player.payments?.[id] > j.amount),
     held = p?.hand?.includes(id)
-  return `<article class="fare postcard"><small>DESTINATION LONDON · ${id}</small>
+  return `<article class="fare postcard"><small>DESTINATION LONDON · ${g.classic ? 'FARE' : id}</small>
  <h2>${label(j.dropoff)}</h2>
- <strong>£${j.amount + (tip ? 25 : 0)}</strong>
- <p>${tip ? '✓ £25 tip secured' : 'Via ' + label(j.pickup) + ' · £25 optional tip'}</p>
+ <strong>£${value(g, id, j.amount, tip)}</strong>
+ <p>${g.classic ? (held ? 'Return one fuel voucher' : 'Fare settled') : tip ? '✓ £25 tip secured' : 'Via ' + label(j.pickup) + ' · £25 optional tip'}</p>
  ${held ? '<p>' + (g.distances[id] === 0 ? 'Leave and return to collect.' : g.distances[id] + ' squares by the shortest route.') + '</p>' : ''}
  ${btn('inspect:' + j.dropoff, 'Inspect stop', 'pin', 'wide')}</article>
  <div class="row">${held ? tool('prev', 'Previous destination', 'back') : ''}${btn('close', 'Back to board', '', 'gold grow')}${held ? tool('next', 'Next destination', 'right') : ''}</div>`
@@ -51,21 +56,23 @@ export function shiftPanel(g, { btn, tool, face, title, chosen, turn, host, coll
     btn('players', 'Drivers', 'people', 'round') +
     '</div>'
   if (g.phase === 'results') return [head, btn('results', 'View results', 'people', 'gold finished')]
-  const message = g.roll
-    ? turn
-      ? chosen.remaining
-        ? 'Towards ' + stopName(chosen.goal) + ' · ' + chosen.remaining + ' left'
-        : 'Stop at ' + stopName(chosen.to)
-      : 'Choosing a route'
-    : !p.handCount
-      ? 'Return to the rank · exact roll'
-      : turn
-        ? p.fuel <= 1
-          ? 'Low fuel · Victoria or Tower Hill'
-          : 'Roll to reach a destination'
-        : label(p.node)
+  const instruction = g.classic
+    ? message(g, chosen, turn)
+    : g.roll
+      ? turn
+        ? chosen.remaining
+          ? 'Towards ' + stopName(chosen.goal) + ' · ' + chosen.remaining + ' left'
+          : 'Stop at ' + stopName(chosen.to)
+        : 'Choosing a route'
+      : !p.handCount
+        ? 'Return to the rank · exact roll'
+        : turn
+          ? p.fuel <= 1
+            ? 'Low fuel · Victoria or Tower Hill'
+            : 'Roll to reach a destination'
+          : label(p.node)
   const body = `<div class="dock shift">
- <div class="turn between">${face(p)}<div class="grow" aria-live="polite"><small>${turn ? 'Your turn' : esc(p.name) + (p.online ? '' : ' · Offline')} · ${g.roll ? 'Rolled ' + g.roll.die : 'Round ' + g.round}</small><b>${message}</b></div>
+ <div class="turn between">${face(p)}<div class="grow" aria-live="polite"><small>${turn ? 'Your turn' : esc(p.name) + (p.online ? '' : ' · Offline')} · ${g.roll ? (g.roll.flex ? 'Bonus drive' : 'Rolled ' + (g.roll.faces?.join(' + ') || g.roll.die)) : 'Round ' + g.round}</small><b>${instruction}</b></div>
  ${tool('collapse', collapsed ? 'Expand controls' : 'Collapse controls', collapsed ? 'up' : 'down')}</div>
  ${
    collapsed
@@ -73,7 +80,7 @@ export function shiftPanel(g, { btn, tool, face, title, chosen, turn, host, coll
      : `<div class="shiftBody">
  <div class="moves street">${turn ? controls(p, chosen) : btn('log', g.log.at(-1) ? esc(g.log.at(-1)) : 'Turn log', 'book', 'plain lastMove')}</div>
  ${me?.hand.length ? '<div class="hand">' + me.hand.map((id) => ticket(g, id)).join('') + '</div>' : ''}
- <div class="between wallet">${me ? btn('dashboard', '£' + me.score + ' · Fuel ' + me.fuel + '/5', 'person', 'plain') : btn('players', 'Watching', 'people', 'plain')}
+ <div class="between wallet">${me ? btn('dashboard', '£' + me.score + ' · Fuel ' + me.fuel + (me.bonus ? ' incl. ' + me.bonus + ' bonus' : '/5'), 'person', 'plain') : btn('players', 'Watching', 'people', 'plain')}
  ${host && g.skip ? btn('skip', 'Skip offline turn') : btn('log', 'Log', 'book', 'plain')}
  ${tool('rules', 'How to play', 'map')}</div></div>`
  }

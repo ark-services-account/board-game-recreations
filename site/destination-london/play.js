@@ -1,3 +1,4 @@
+import * as classic from './classic.js'
 import { shiftRules, ticket, front, routeHint, shiftPanel } from './shift.js'
 import { shift, stopName } from './common.js'
 import { cityText, colours, paints, nodes, jobs, label, esc, icon, flatMap, data } from './common.js'
@@ -24,7 +25,7 @@ async function animateRoll(roll) {
   timer.textContent = g.players[roll.seat].name + ' rolls…'
   $('.dock')?.append(timer)
   try {
-    if (!flat()) scene?.rollDie(roll.die)
+    if (!flat()) scene?.rollDie(roll.die, roll.faces)
     for (let i = 0; i < 4; i++) {
       await sleep(215)
       fx('tap')
@@ -57,11 +58,15 @@ async function animateRide(ride) {
     if (!flat()) scene?.travel(ride)
     let delay = 0
     const count = (i) =>
-      '⚀⚁⚂⚃⚄⚅'[ride.die - 1] +
-      '  ' +
-      p.name +
-      ' rolled ' +
-      ride.die +
+      (!ride.die
+        ? p.name + ' · Express fare'
+        : ride.flex
+          ? p.name + ' · Bonus drive'
+          : (ride.faces || [ride.die]).map((d) => '⚀⚁⚂⚃⚄⚅'[d - 1]).join('') +
+            '  ' +
+            p.name +
+            ' rolled ' +
+            ride.die) +
       ' · ' +
       i +
       ' / ' +
@@ -247,7 +252,14 @@ function connect(input) {
     retry = 0
     const prev = g
     const { ride, roll } = m.state
-    if (prev && roll && roll.number !== prev.roll?.number && settings.motion && !document.hidden) {
+    if (
+      prev &&
+      roll &&
+      !roll.flex &&
+      roll.number !== prev.roll?.number &&
+      settings.motion &&
+      !document.hidden
+    ) {
       await animateRoll(roll)
       if (ws !== socket) return
     }
@@ -273,7 +285,7 @@ function connect(input) {
         if (!g.shift && (!g.street || !settings.motion))
           notify(p.name + '  +' + (p.score - prev.players[prev.actor].score) + ' points')
       } else fx(p && p.node !== prev.players[prev.actor].node ? 'drive' : 'tap')
-      if (prev.phase !== g.phase || prev.actor !== g.actor || g.roll) collapsed = false
+      if (prev.phase !== g.phase || prev.actor !== g.actor || g.roll || g.offer) collapsed = false
       if (
         ['confirm', 'action'].includes(dialog.dataset.kind) ||
         (dialog.dataset.kind === 'card' &&
@@ -305,6 +317,7 @@ function connect(input) {
         if (!prev?.players[g.me]?.hand?.includes(el.dataset.ui.slice(5))) el.classList.add('dealt')
       }
     }
+    if (g.offer && turn() && dialog.open && !g.paused) dialog.close()
     if (g.phase === 'results' && prev?.phase !== 'results') results()
     else if (dialog.open && dialog.dataset.kind === 'players') players()
   }
@@ -348,7 +361,7 @@ function home() {
   main.innerHTML = `<section class="hero">
  <div class="crest"><i></i><img src="/destination-london/cab.svg" alt=""><i></i></div>
  <h1>Destination <span>London</span></h1><div class="strap">Where to Guv?</div>
- <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} River shift</div>
+ <div class="facts">${icon('people')} 2–6 players <i></i> ${icon('clock')} ${data.classic ? 'Classic board' : 'River shift'}</div>
  <div class="stack">${code ? btn('resume', 'Resume ' + esc(code), 'play', 'gold') : ''}
  ${btn('create', 'Create room', 'plus', code ? 'glass' : 'gold')}
  <div class="split">${btn('join', 'Join room', 'key', 'glass')}${btn('solo', 'Play solo', 'person', 'glass')}</div>
@@ -365,7 +378,7 @@ function setup(mode, code = '') {
  ${join ? '<label>Room code<input name="code" value="' + esc(code || '') + '" required minlength="6" maxlength="6" placeholder="ABC123" autocapitalize="characters"></label>' : ''}
  <label>Driver name<div class="row">${window.arkUser ? '<img alt="" class="avatar" src="/avatars/' + window.arkAvatar?.id + '">' : '<button type="button" data-ui="avatar" class="portrait" aria-label="Change avatar"><img class="avatar" alt="" src="/avatars/' + avatar + '"></button>'}<input name="driver" placeholder="Your name" maxlength="20" value="${esc(name)}" ${window.arkUser ? 'readonly' : ''} required></div></label>
  <label>Choose your taxi</label><div class="paints">${swatches(colour)}</div>
- ${join ? '' : '<fieldset class="edition"><legend>Game</legend><label><input type="radio" name="gameMode" value="shift" checked> River shift · Private destinations</label><label><input type="radio" name="gameMode" value="dispatch"> Dispatch · Eight rounds</label></fieldset>'}
+ ${join ? '' : '<fieldset class="edition"><legend>Game</legend>' + (data.classic ? '<label><input type="radio" name="gameMode" value="classic" checked> Classic · Photographed board</label>' : '') + '<label><input type="radio" name="gameMode" value="shift" ' + (data.classic ? '' : 'checked') + '> River shift · Private destinations</label><label><input type="radio" name="gameMode" value="dispatch"> Dispatch · Eight rounds</label></fieldset>'}
  <button type="submit" class="gold wide">${join ? 'Join as driver' : mode === 'solo' ? 'Start game' : 'Create room'} ${icon('right')}</button>
  ${join ? '<button type="button" data-ui="watch" class="plain wide">Watch as spectator</button>' : ''}</form>`,
   )
@@ -391,6 +404,7 @@ dialog.onsubmit = (e) => {
   connect({
     action: mode === 'join' ? 'join' : 'create',
     street: true,
+    classic: form.elements.gameMode?.value === 'classic',
     shift: form.elements.gameMode?.value === 'shift',
     code,
     name,
@@ -404,12 +418,12 @@ function roster(lobby = false) {
   return g.players
     .map(
       (p, i) =>
-        `<div class="driver ${g.actor === i ? 'active' : ''}">${face(p)}<div class="grow"><b>${esc(p.name)}${i === g.me ? ' · You' : ''}</b><small>${p.bot ? 'Bot · ' : !p.online ? 'Offline · ' : ''}${lobby ? (g.host === i ? 'Host' : p.ready ? 'Ready' : 'Choosing a taxi') : g.shift ? stopName(p.node) + ' · ' + p.fuel + ' fuel · ' + p.handCount + ' left' : label(p.node) + ' · ' + p.credits + ' credits · ' + p.completed + ' jobs'}</small></div>${lobby ? (host() && i !== g.me ? tool('remove:' + i, 'Remove ' + esc(p.name), 'close') : '') : btn('locate:' + i, g.shift ? '£' + p.score : p.score + ' pts', 'focus', 'plain')}</div>`,
+        `<div class="driver ${g.actor === i ? 'active' : ''}">${face(p)}<div class="grow"><b>${esc(p.name)}${i === g.me ? ' · You' : ''}</b><small>${p.bot ? 'Bot · ' : !p.online ? 'Offline · ' : ''}${lobby ? (g.host === i ? 'Host' : p.ready ? 'Ready' : 'Choosing a taxi') : p.out ? 'Out of play' : g.shift ? stopName(p.node) + ' · ' + p.fuel + ' fuel · ' + p.handCount + ' left' : label(p.node) + ' · ' + p.credits + ' credits · ' + p.completed + ' jobs'}</small></div>${lobby ? (host() && i !== g.me ? tool('remove:' + i, 'Remove ' + esc(p.name), 'close') : '') : btn('locate:' + i, g.shift ? '£' + p.score : p.score + ' pts', 'focus', 'plain')}</div>`,
     )
     .join('')
 }
 function lobby() {
-  main.innerHTML = `<div class="lobby panel"><small>PRIVATE ROOM</small><div class="between"><h2 class="code">${g.code}</h2><div class="row">${tool('copy', 'Copy link', 'copy')}${btn('share', 'Invite', 'share')}</div></div>
+  main.innerHTML = `<div class="lobby panel"><small>PRIVATE ROOM · ${g.classic ? 'CLASSIC' : g.shift ? 'RIVER SHIFT' : 'DISPATCH'}</small><div class="between"><h2 class="code">${g.code}</h2><div class="row">${tool('copy', 'Copy link', 'copy')}${btn('share', 'Invite', 'share')}</div></div>
  ${roster(true)}
  ${mine() ? '<div class="paints">' + swatches(mine().colour) + '</div>' : '<p>Watching the lobby</p>'}
  <div class="row">${host() ? (g.players.length < 6 ? btn('bot', 'Add bot', 'plus') : '') + btn('start', 'Start game', 'play', 'gold grow') : mine() ? btn('ready', mine().ready ? 'Ready · undo' : 'Ready', 'check', 'gold grow') : ''}</div>
@@ -454,6 +468,7 @@ function browse(step) {
   if (i >= 0) inspect(cards[(i + step + cards.length) % cards.length])
 }
 function routeName(route) {
+  if (g.classic) return route.directions.map(label).join(' → ')
   const legs = route.directions.map(label).join(' → ')
   return (nodes[route.to] ? 'To ' : 'Towards ') + legs
 }
@@ -490,6 +505,7 @@ function routeList(routes) {
   )
 }
 function streetControls(p, chosen) {
+  if (g.classic) return classic.controls(g, p, chosen, btn)
   if (!turn()) return '<span>' + esc(p.name) + ' · ' + label(p.node) + '</span>'
   if (!chosen) return btn('roll', '<span>⚄</span> Roll die', '', 'gold dice')
   return (
@@ -583,7 +599,10 @@ function gameplay() {
 }
 function drawMap(seat, node) {
   const game = node ? { ...g, players: g.players.map((p, i) => (i === seat ? { ...p, node } : p)) } : g
-  $('#flat').innerHTML = flatMap(g?.round ? game : null, selected, turn() ? plan()?.via : [])
+  $('#flat').innerHTML =
+    g?.classic && g.round
+      ? classic.map(game, selected, turn() ? plan()?.via : [])
+      : flatMap(g?.round ? game : null, selected, turn() ? plan()?.via : [])
 }
 function render() {
   main.dataset.revision = g?.rev || 0
@@ -631,7 +650,7 @@ function results() {
   modal(
     'results',
     'Final scores',
-    `<div class="victory">${g.winners.map((i) => esc(g.players[i].name)).join(' & ')} ${g.winners.length > 1 ? 'share victory' : 'wins'}!</div>
+    `<div class="victory">${g.winners.length ? g.winners.map((i) => esc(g.players[i].name)).join(' & ') + (g.winners.length > 1 ? ' share victory!' : ' wins!') : 'No eligible drivers'}</div>
  ${g.rank
    .map((i) => {
      const p = g.players[i]
@@ -642,7 +661,10 @@ function results() {
        esc(p.name) +
        '</b><small>' +
        (g.shift
-         ? p.completed + ' fares</small></div><strong>£' + p.score + '</strong></div>'
+         ? (p.out ? 'Out of play' : p.completed + ' fares') +
+           '</small></div><strong>£' +
+           p.score +
+           '</strong></div>'
          : p.credits +
            ' credits + ' +
            p.completed +
@@ -656,6 +678,42 @@ function results() {
   )
 }
 function showStop(id, inspectOnly = false) {
+  if (g?.classic && g.round && data.classic.squares[id]) {
+    selected = id
+    scene?.select(id)
+    const matches = g.plans.filter((o) => o.via.includes(id))
+    const building = data.classic.squares[id].building
+    const at = g.players.filter((p) => p.node === id).map((p) => esc(p.name))
+    return modal(
+      'action',
+      label(id),
+      (at.length ? '<p>' + at.join(' · ') + ' here</p>' : '') +
+        (id === 'garage'
+          ? '<p>Fuel vouchers cost £5. Stop here to buy up to five.</p>'
+          : id === 'rank'
+            ? '<p>Start here. Finish here on an exact roll for £250.</p>'
+            : data.classic.squares[id].light
+              ? '<p>Draw a traffic card when you finish here.</p>'
+              : '') +
+        (mine()?.hand || [])
+          .filter((k) => jobs[k].dropoff === id)
+          .map(routeCard)
+          .join('') +
+        (matches.length
+          ? routeList(matches)
+          : turn()
+            ? '<p>' + (g.roll ? 'No route through here on this roll.' : 'Roll to preview routes.') + '</p>'
+            : '') +
+        (!flat()
+          ? btn(
+              (building ? 'landmark:' : 'focus:') + id,
+              building ? 'View building' : 'Look closer',
+              'focus',
+              'wide',
+            )
+          : ''),
+    )
+  }
   if (!g?.round || !nodes[id]) return
   const matching = g.plans?.filter((o) => o.directions.includes(id)) || []
   const streetPlan = matching[0]
@@ -747,6 +805,7 @@ function showStop(id, inspectOnly = false) {
   )
 }
 function rules() {
+  if (g?.classic || (!g && data.classic)) return modal('rules', 'How to play', classic.classicRules)
   if (!g || g.shift) return modal('rules', 'How to play', shiftRules)
   modal(
     'rules',
@@ -888,6 +947,7 @@ function handle(action, arg) {
       )
     case 'dashboard': {
       const p = mine()
+      if (g.classic) return modal('dashboard', 'Your taxi', classic.garage(g, btn, routeCard))
       if (g.shift)
         return modal(
           'dashboard',
@@ -933,6 +993,8 @@ function handle(action, arg) {
       if (!turn() || g.phase !== 'travel')
         return notify(g.phase === 'dispatch' ? 'Choose fares before rolling.' : 'Wait for your turn.')
       if (g.roll) return handle('route')
+      if (g.classic && !classic.can(g, 'roll'))
+        return notify(g.offer ? 'Choose a response first.' : 'Refuel before rolling.')
       return send('roll')
     case 'route':
       if (!turn() || !plan() || travelling) return
@@ -942,8 +1004,14 @@ function handle(action, arg) {
         (g.shift
           ? '<p>Choose a route, then Drive. You stop at your first matching destination.</p>'
           : '<p>Preview a route, then tap Drive. Your taxi stops at pickup or drop-off.</p>') +
+          (g.classic ? btn('garageRoute', 'Nearest garage route', 'pin', 'wide') : '') +
           routeList(g.plans),
       )
+    case 'garageRoute': {
+      const route = g.plans.slice().sort((a, b) => a.garage - b.garage || a.via.length - b.via.length)[0]
+      if (route) return handle('via', route.id)
+      return
+    }
     case 'square': {
       if (!turn() || !plan() || travelling) return
       const choices = g.plans.filter((o) => o.to === arg)
@@ -1054,7 +1122,7 @@ function handle(action, arg) {
     case 'locate':
     case 'focus': {
       const id = action === 'focus' ? arg : g.players[arg].node
-      if (flat()) return nodes[id] ? showStop(id, true) : notify(label(id))
+      if (flat()) return g.classic || nodes[id] ? showStop(id, true) : notify(label(id))
       dialog.close()
       scene?.control('focus', id)
       return

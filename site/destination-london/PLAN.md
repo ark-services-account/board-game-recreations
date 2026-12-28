@@ -37,3 +37,11 @@ The supplied game data and 3D set remain the basis. Use the box reference, gener
 1. Keep old room protocols. Add two waterfront links, directional streets, signal spaces, shared rank, garages, traffic deck and private three-ticket hands. Adapt the supplied job pairs into direct fares with optional via bonuses.
 2. Filter hands and suggested routes by seat. Check deterministic rolls, stops, fuel, special squares, final returns, ties, bots and reconnects.
 3. Draw continuous roads, signs, arrows, fuel and cards in both renderers. Verify touch, spectators, full games and the public release.
+
+## Photographed board
+
+The first of the three uploads gives a complete view with partial obstructions from notes and pieces. Use its landscape road network, separate rank, garage, traffic lights, one-way arrows and Thames crossings. The second shows a numbered variant behind a closed booklet. The third matches the first and shows four licence sections, a log book, £5 fuel, £5/10/20/50 notes, red destination cards, yellow traffic cards, six cabs and dice.
+
+1. Store the supplied board texture and coordinate table outside the public code and container image. Use the same coordinates for WebGL, map, pathfinding and input.
+2. Add a saved room format and private hands, opening roll, service and finance decisions, player interactions and endgame. Use the researched rules transcription. Mark unresolved spaces, names, fares and card effects as reconstructions.
+3. Keep earlier saves intact. Test directed travel, reaction turns, player privacy, reloads, scoring and the live game.

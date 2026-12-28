@@ -1,10 +1,10 @@
 import data from './catalogue.js'
 export { data }
 export const shift = data.shiftBoard
-Object.assign(data.squares, shift.extra)
+Object.assign(data.squares, shift.extra, data.classic?.squares)
 export const myGoals = (g) => {
   const hand = g?.shift && g.players[g.me]?.hand
-  return hand ? (hand.length ? hand.map((id) => jobs[id].dropoff) : [shift.home]) : []
+  return hand ? (hand.length ? hand.map((id) => jobs[id].dropoff) : [g.classic ? 'rank' : shift.home]) : []
 }
 export function stopName(id) {
   if (id === shift.home) return 'Paddington · Rank'
@@ -15,6 +15,10 @@ export const colours = ['#171a25', '#d93228', '#2964bd', '#a772e3', '#ffb91d', '
 export const paints = ['Black', 'Red', 'Blue', 'Violet', 'Gold', 'Lime']
 export const nodes = Object.fromEntries(data.nodes.map((n) => [n.id, n]))
 export const jobs = Object.fromEntries(data.jobs.map((j) => [j.id, j]))
+if (data.classic) {
+  Object.assign(jobs, data.classic.tickets)
+  Object.assign(shift.tickets, data.classic.tickets)
+}
 export const label = (id) => data.squares[id].label
 export const pos = (id) => data.squares[id].at
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -50,7 +54,7 @@ const paths = {
 export const icon = (k) =>
   k ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>' : ''
 export function cityText(card, street) {
-  return street && card.effect?.startsWith('extra_') ? 'One square per pip. No extra cost.' : card.text
+  return street && card.effect?.startsWith?.('extra_') ? 'One square per pip. No extra cost.' : card.text
 }
 export function flatMap(g, selected, via = []) {
   const ends = new Set(!g?.paused && g?.me === g?.actor ? g?.plans?.map((o) => o.to) : [])

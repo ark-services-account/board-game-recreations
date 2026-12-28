@@ -1,4 +1,5 @@
 // Produce the catalogue art from the same procedural models that players see.
+import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
@@ -27,9 +28,10 @@ try {
     s.resize(0)
   })
   await p.waitForTimeout(800)
-  await p.screenshot({ path: dir + 'cover.jpg', quality: 94 })
+  const edition = process.env.LONDON_EDITION
+  await p.screenshot({ path: edition ? join(edition, 'london-cover.jpg') : dir + 'cover.jpg', quality: 94 })
   await p.goto(url + 'cab.svg')
-  for (const size of [192, 512]) {
+  for (const size of edition ? [] : [192, 512]) {
     await p.setViewportSize({ width: size, height: size })
     await p.screenshot({ path: dir + 'icon-' + size + '.png', omitBackground: true })
   }

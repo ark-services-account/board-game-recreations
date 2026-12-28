@@ -1,3 +1,4 @@
+import { photoTable } from './table.js'
 import * as T from 'three'
 import { shift as board, myGoals, stopName } from './common.js'
 import { city, shiftScenery, taxi, dieModel, mesh, print, lettering } from './models.js'
@@ -14,7 +15,7 @@ const circle = new T.CircleGeometry(1, 36)
 const basic = (color) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
 function card(id, street, shift) {
   const j = jobs[id],
-    event = [...data.conditions, ...board.traffic].find((c) => c.id === id)
+    event = [...data.conditions, ...board.traffic, ...(data.classic?.events || [])].find((c) => c.id === id)
   const group = new T.Group()
   group.name = id
   const back = !(j || event)
@@ -27,7 +28,7 @@ function card(id, street, shift) {
     0.026,
     0,
     (ctx, w, h) => {
-      ctx.fillStyle = back ? dark : cream
+      ctx.fillStyle = back ? (id === 'pile' ? '#c92328' : '#e1a41c') : cream
       ctx.fillRect(0, 0, w, h)
       ctx.lineWidth = 0.018
       ctx.strokeStyle = back ? gold : dark
@@ -43,10 +44,17 @@ function card(id, street, shift) {
       } else {
         ctx.fillStyle = j ? dark : '#b9442c'
         ctx.fillRect(0.083, 0.083, w - 0.166, 0.3)
-        lettering(ctx, j ? 'JOB ' + id : 'CITY ' + id, w / 2, 0.24, 0.124, cream)
+        lettering(
+          ctx,
+          j?.amount ? 'DESTINATION' : id[0] === 'L' ? 'TRAFFIC LIGHT' : j ? 'JOB ' + id : 'CITY ' + id,
+          w / 2,
+          0.24,
+          0.124,
+          cream,
+        )
         if (j && shift) {
           lettering(ctx, label(j.dropoff), w / 2, 0.7, 0.22, dark, 1.07)
-          lettering(ctx, 'via ' + label(j.pickup), w / 2, 1, 0.138, dark, 1.05)
+          lettering(ctx, j.amount ? 'LONDON' : 'via ' + label(j.pickup), w / 2, 1, 0.138, dark, 1.05)
           lettering(ctx, '£' + board.tickets[id].amount, w / 2, 1.36, 0.24, '#bb352b')
         } else if (j) {
           lettering(ctx, label(j.pickup), w / 2, 0.64, 0.149, dark, 1.04)
@@ -98,12 +106,16 @@ export function build(table, onAction, artwork = false) {
   )
   ground.rotation.x = -Math.PI / 2
   ground.castShadow = false
-  const signs = city(surface)
+  const oldCity = new T.Group()
+  surface.add(oldCity)
+  const signs = city(oldCity)
+  const classicCity = photoTable(surface, invalidate)
   const scenery = shiftScenery(surface)
-  const markers = surface.children.filter((o) => o.name === 'stop-number')
-  const buildings = surface.children.filter((m) => m.userData.places?.some(Boolean))
+  const markers = oldCity.children.filter((o) => o.name === 'stop-number')
+  const buildings = oldCity.children.filter((m) => m.userData.places?.some(Boolean))
   const die = dieModel()
-  surface.add(die)
+  const second = dieModel()
+  surface.add(die, second)
   const dieFace = [
     [0, 0],
     [0, 0],
@@ -113,7 +125,26 @@ export function build(table, onAction, artwork = false) {
     [Math.PI / 2, 0],
     [Math.PI, 0],
   ]
-  function poseDie(value, t = 1) {
+  function poseDie(value, t = 1, faces) {
+    const classic = classicCity.visible
+    if (classic) {
+      const dice = faces || [value]
+      second.visible = dice.length === 2
+      for (const [i, face] of dice.entries()) {
+        const obj = i ? second : die,
+          f = 1 - t
+        const [rx, rz] = dieFace[face]
+        obj.position.set(
+          (i ? 1 : -1) * (second.visible ? 0.84 : 0) + f * 0.9,
+          0.23 + 2.2 * Math.abs(Math.sin(3 * Math.PI * t)) * f,
+          7.88 - f * 1.4,
+        )
+        obj.rotation.set(rx + Math.PI * 4 * f * f, 0.2 + Math.PI * 2 * f, rz + Math.PI * 3 * f * f, 'YXZ')
+        obj.scale.setScalar(1.37 + f * 0.46)
+      }
+      return
+    }
+    second.visible = false
     const [rx, rz] = dieFace[value],
       f = 1 - t
     const bounce = Math.abs(Math.sin(t * Math.PI * 3)) * f
@@ -141,7 +172,7 @@ export function build(table, onAction, artwork = false) {
       const chosen = route.includes(id)
       tile.visible = chosen || ends.has(id)
       tile.material.color.set(chosen ? '#ff8c00' : '#3eface')
-      tile.scale.setScalar(ends.has(id) ? 1.28 : 1)
+      tile.scale.setScalar((ends.has(id) ? 1.28 : 1) * (g?.classic ? 0.8 : 1))
     })
     invalidate()
   }
@@ -168,7 +199,7 @@ export function build(table, onAction, artwork = false) {
   function animateTrip(now) {
     const { ride, car, start, path } = trip
     const elapsed = now - start
-    poseDie(ride.die)
+    if (ride.die && !ride.flex) poseDie(ride.die, 1, ride.faces)
     let t = Math.max(0, elapsed)
     if (ride.pickup != null) t -= clamp(t - ride.pickup * 500, 0, 650)
     const k = Math.min(Math.floor(t / 500), path.length - 2)
@@ -218,7 +249,12 @@ export function build(table, onAction, artwork = false) {
   const tags = document.createElement('div')
   tags.id = 'tags'
   table.append(tags)
-  const stops = data.nodes.map((n) => {
+  const stops = [
+    ...data.nodes,
+    ...Object.entries(data.classic?.squares || {})
+      .filter(([id, s]) => s.building || id === 'rank' || id === 'garage')
+      .map(([id]) => ({ id, photo: true })),
+  ].map((n) => {
     const [x, z] = pos(n.id)
     const glow = mesh(surface, ring, basic(gold), x, 0.365, z)
     glow.rotation.x = -Math.PI / 2
@@ -226,7 +262,7 @@ export function build(table, onAction, artwork = false) {
     const tag = document.createElement('span')
     tag.dataset.node = n.id
     tags.append(tag)
-    return { id: n.id, point: v(x, 0.39, z), glow, tag }
+    return { photo: n.photo, id: n.id, point: v(x, 0.39, z), glow, tag }
   })
   const cards = new Map()
   function getCard(id) {
@@ -385,7 +421,10 @@ export function build(table, onAction, artwork = false) {
   }
   function refreshPieces(previous) {
     const playing = mode === 'play'
-    scenery.visible = !playing || !!g.shift
+    const photo = !!(data.classic && (playing ? g.classic : (g?.classic ?? true)))
+    classicCity.visible = photo
+    oldCity.visible = !photo
+    scenery.visible = !photo && (!playing || !!g.shift)
     const goals = myGoals(g)
     const players = playing
       ? g.players
@@ -399,11 +438,18 @@ export function build(table, onAction, artwork = false) {
     const legal = g?.options.filter((o) => o.to) || []
     die.visible = !playing || !!g.street
     if (!trip) {
-      poseDie(g?.roll?.die || g?.ride?.die || 5)
+      poseDie(g?.roll?.die || g?.ride?.die || 5, 1, (g?.roll || g?.ride)?.faces)
       showRoute(g?.street ? preview : legal.flatMap((o) => routeIds(current.node, o.to)))
     }
     projected.clear()
     for (const [i, s] of stops.entries()) {
+      s.tag.hidden =
+        photo !== !!s.photo ||
+        (photo && !(goals.includes(s.id) || s.id === selected || s.id === 'rank' || s.id === 'garage'))
+      if (photo !== !!s.photo) {
+        s.glow.visible = false
+        continue
+      }
       const move = legal.find((o) => o.to === s.id),
         active = current?.node === s.id
       s.glow.visible =
@@ -425,7 +471,7 @@ export function build(table, onAction, artwork = false) {
           : s.id === target || goals.includes(s.id)
             ? 'target'
             : ''
-      signs[i].visible = !playing
+      if (signs[i]) signs[i].visible = !playing
     }
     tags.hidden = !playing
     for (const car of cars) car.visible = false
@@ -440,13 +486,23 @@ export function build(table, onAction, artwork = false) {
       const dz = many ? (Math.floor(slot / 2) - (Math.ceil(peers.length / 2) - 1) / 2) * 0.49 : 0
       const moved = previous?.players[i]?.node && previous.players[i].node !== p.node
       const showCab = !playing && i < 2
-      const dest = showCab
-        ? v(i === 0 ? -1.45 : 2.09, 0.35, 5.56)
-        : v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
+      const dest =
+        photo && !playing && !showCab
+          ? v(
+              ...[
+                [-5, 0.35, -3.3],
+                [3, 0.35, 3.9],
+                [5, 0.35, -1.8],
+                [-7, 0.35, 3],
+              ][i - 2],
+            )
+          : showCab
+            ? v(i === 0 ? -1.45 : 2.09, 0.35, 5.56)
+            : v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
       if (moved && !g.street) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
       else if (!previous?.round || !playing) car.rotation.y = [0.16, -0.24, 0.15, 1.26, 0.23, 1.57][p.colour]
       if (showCab) car.rotation.y = i === 0 ? -1.34 : -1.69
-      car.scale.setScalar(showCab ? 4.35 : many ? 0.91 : playing ? 1.43 : 1.93)
+      car.scale.setScalar(showCab ? 4.35 : many ? 0.86 : playing ? (photo ? 1.06 : 1.43) : 1.93)
       if (car !== dragging && car !== trip?.car) {
         const via = moved && !g.street ? routeIds(previous.players[i].node, p.node) : null
         if (via && settings.motion) {
@@ -503,7 +559,11 @@ export function build(table, onAction, artwork = false) {
       }
       if (g.remaining) place('pile', -8, -8.49, -0.25, null, 'pile')
       if (g.past.length) place(g.past.at(-1), -9.68, -8.49, -0.25, 'take', 'past')
-      const cityLeft = g.shift ? 8 - g.past.length - Number(!!g.condition) : 12 - g.round
+      const cityLeft = g.classic
+        ? 30 - g.past.length - Number(!!g.condition)
+        : g.shift
+          ? 8 - g.past.length - Number(!!g.condition)
+          : 12 - g.round
       stacks.forEach((obj, i) => {
         obj.visible = !![g.remaining, cityLeft, g.done.length, g.past.length][i]
         obj.position.set([-8, 7.8, 9.47, -9.68][i], -0.315, -8.49)
@@ -592,7 +652,7 @@ export function build(table, onAction, artwork = false) {
     }
     if (rolling) {
       const f = clamp((now - rolling.start) / 980, 0, 1)
-      poseDie(rolling.die, f)
+      poseDie(rolling.die, f, rolling.faces)
       renderer.shadowMap.needsUpdate = true
       if (f === 1) rolling = null
       else animating = true
@@ -615,11 +675,17 @@ export function build(table, onAction, artwork = false) {
       const d = screen(die.position)
       canvas.dataset.die = [Math.round(d.x), Math.round(d.y)].join(',')
       for (const s of stops) {
+        if (!!s.photo !== classicCity.visible) continue
         const p = screen(s.point)
         projected.set(s.id, p)
         const size = clamp(unit * 0.41, unit < 13 ? 10 : 12, 19)
-        const width = unit * 2.84
-        const shrink = Math.min(1, width / (s.tag.textContent.length * size * 0.494 + size * 0.6))
+        const width = unit * (s.photo ? 4.6 : 2.84)
+        const shrink = Math.min(
+          1,
+          width /
+            ((s.photo ? Math.min(12, s.tag.textContent.length) : s.tag.textContent.length) * size * 0.494 +
+              size * 0.6),
+        )
         s.tag.style.cssText =
           '--shrink:' +
           shrink +
@@ -659,7 +725,7 @@ export function build(table, onAction, artwork = false) {
     if (action === 'zoomIn' || action === 'zoomOut')
       goal.zoom = clamp(goal.zoom * (action === 'zoomIn' ? 1.35 : 1 / 1.35), 0.59, 5.8)
     if (action === 'building') {
-      const [x, z] = data.landmarks[id].at
+      const [x, z] = data.classic?.squares[id]?.building || data.landmarks[id]?.at || pos(id)
       Object.assign(goal, { x, z, zoom: 3, tilt: 0.79 })
     }
     if (action === 'focus') {
@@ -693,11 +759,12 @@ export function build(table, onAction, artwork = false) {
     const dp = screen(die.position)
     if (die.visible && (ray.intersectObject(die, true).length || Math.hypot(x - dp.x, y - dp.y) < 22))
       return 'roll'
+    if (second.visible && ray.intersectObject(second, true).length) return 'roll'
     for (const card of cards.values())
       if (card.visible && ray.intersectObject(card, true).length) return card.userData.act
     for (const p of g.players)
       if (cars[p.colour] !== dragging && ray.intersectObject(cars[p.colour], true).length)
-        return nodes[p.node] ? 'stop:' + p.node : 'locate:' + g.players.indexOf(p)
+        return g.classic || nodes[p.node] ? 'stop:' + p.node : 'locate:' + g.players.indexOf(p)
     if (counter.visible && ray.intersectObject(counter).length) return 'players'
     if (chips.some((chip) => chip.visible && ray.intersectObject(chip).length)) return 'players'
     for (const [i, p] of g.players.entries())
@@ -723,6 +790,14 @@ export function build(table, onAction, artwork = false) {
           .intersectObject(scenery, true)
           .find((h) => h.object.userData.places?.[h.instanceId])
         if (service) return 'inspect:' + service.object.userData.places[service.instanceId]
+      }
+      if (g.classic) {
+        for (const h of ray.intersectObject(classicCity, true)) {
+          const id = h.object.userData.stop || h.object.userData.places?.[h.instanceId]
+          if (h.object.userData.paper) return g.me >= 0 ? 'dashboard' : 'players'
+          if (id) return 'building:' + id
+        }
+        return
       }
       const building = ray
         .intersectObjects(buildings, false)
@@ -857,8 +932,8 @@ export function build(table, onAction, artwork = false) {
     resize,
     travel,
     showRoute,
-    rollDie(die) {
-      rolling = { die, start: performance.now() }
+    rollDie(die, faces) {
+      rolling = { die, faces, start: performance.now() }
       invalidate()
     },
     finishRide() {

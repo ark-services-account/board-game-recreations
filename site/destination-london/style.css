@@ -1427,3 +1427,87 @@ dialog[data-kind='card'] .fare {
 .hand .fareSlip.dealt:nth-child(3) {
   animation-delay: 0.18s;
 }
+
+.papers {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.papers > div {
+  padding: 10px;
+  border: 2px solid #e5c0cf;
+  background: #f8d4dd;
+  color: #15264a;
+  box-shadow: 0 4px 7px #19173216;
+  border-radius: 4px;
+}
+.papers > div + div {
+  background: #bcdfdf;
+  border-color: #97cccc;
+}
+.papers p {
+  margin: 6px 0;
+}
+.licence {
+  display: flex;
+  margin-top: 8px;
+}
+.licence b {
+  font: 18px Display;
+  padding: 6px 3px;
+  border: 1px dashed #814356;
+}
+.shift .street button {
+  white-space: normal;
+}
+.shift .street .lastMove {
+  font-size: 13px;
+}
+.shift .hand .fareSlip {
+  align-content: space-between;
+}
+@media (max-width: 400px) {
+  .shift .hand .fareSlip span {
+    font-size: 13px;
+    line-height: 1.08;
+  }
+}
+
+.hand .fareSlip {
+  white-space: normal;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  line-height: 1.12;
+  row-gap: 4px;
+  align-content: space-between;
+}
+.hand .fareSlip span {
+  min-width: 0;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.hand .fareSlip small {
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.hand .fareSlip small strong {
+  margin-left: auto;
+}
+#tags .target {
+  max-width: 120px;
+  white-space: normal;
+  line-height: 1.05;
+  text-align: center;
+}
+.edition label {
+  cursor: pointer;
+}
+.edition {
+  min-width: 0;
+}
+.receipt {
+  padding: 10px;
+  max-height: 100%;
+  overflow: auto;
+}
