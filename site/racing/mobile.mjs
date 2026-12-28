@@ -11,6 +11,33 @@ site.listen(0, '127.0.0.1')
 await once(site, 'listening')
 test.after(() => site.close())
 const url = 'http://127.0.0.1:' + site.address().port + '/racing/'
+test('the racing miniature clears adjoining spaces throughout its stride', async () => {
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  try {
+    const p = await browser.newPage()
+    await p.goto(url)
+    const limits = await p.evaluate(async () => {
+      const base = document.querySelector('script[src$="/play.js"]').src
+      const { miniature } = await import(new URL('models.js', base))
+      const { fitRunner } = await import(new URL('table.js', base))
+      const T = await import('three')
+      const horse = miniature(new T.Group(), { color: '#9b3021' }, 0, 1)
+      fitRunner(horse)
+      const bounds = new T.Box3()
+      for (let i = 0; i < 24; i++) {
+        horse.run((i * Math.PI) / 12, i === 0 ? 0 : 1)
+        bounds.expandByObject(horse.root, true)
+      }
+      return [bounds.min.x, bounds.max.x, bounds.min.z, bounds.max.z]
+    })
+    const halfSpace = 4.88 / 10
+    assert.ok(limits[0] > -halfSpace && limits[1] < halfSpace, JSON.stringify(limits))
+    assert.ok(limits[1] - limits[0] > 0.84)
+    assert.ok(limits[2] > -0.295 && limits[3] < 0.295)
+  } finally {
+    await browser.close()
+  }
+})
 test(
   'portrait taps inspect the three landmarks and select a pace from the track without committing',
   { timeout: 45000 },

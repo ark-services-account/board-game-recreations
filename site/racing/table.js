@@ -6,6 +6,12 @@ import * as T from 'three'
 import { point, laneOffset, jumpHeight, traceRoute } from './course.mjs'
 import { miniature, course, group, mesh, panel, ink, tau } from './models.js'
 
+// Nose +1.005, tail -1.19. Centre the body on its base and leave a
+// small gap even on the two short straights (4.88 / 5 per space).
+export function fitRunner(m) {
+  m.body.position.x = 0.0925
+  m.root.scale.setScalar(((4.88 / 5) * 0.93) / 2.195)
+}
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 function dispose(group) {
   group.removeFromParent()
@@ -75,7 +81,17 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
   rim.position.set(1, 4, -7)
   scene.add(sun, rim, new T.HemisphereLight('#fffdf1', '#dfad85', 1.45))
   const oldTable = group(scene)
-  const printed = printTable(scene, () => (dirty = true))
+  const printWidth =
+    settings.light || navigator.deviceMemory <= 2
+      ? 2048
+      : Math.min(innerWidth, innerHeight) <= 760
+        ? 3072
+        : 4096
+  const printed = printTable(
+    scene,
+    () => (dirty = true),
+    Math.min(printWidth, renderer.capabilities.maxTextureSize),
+  )
   const { stand, gantry, numbers, stops, front, stables, stewards, alignPrint, obstacles, wood } = course(
     oldTable,
     board,
@@ -148,7 +164,12 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
     width = rect.width
     height = rect.height
     aspect = width / height
-    renderer.setPixelRatio(Math.min(devicePixelRatio, low || settings.light ? 1 : 1.65))
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        settings.light ? 1 : low ? 1.35 : Math.min(2.5, Math.max(1, Math.sqrt(3200000 / (width * height)))),
+      ),
+    )
     renderer.setSize(width, height, false)
     renderer.shadowMap.enabled = !(low || settings.light)
     hero.aspect = aspect
@@ -291,7 +312,7 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
           seat,
           seat + 1,
         )
-        m.root.scale.setScalar(0.47)
+        fitRunner(m)
         m.root.rotation.y = -Math.PI / 2
         m.root.position.set(-1.59 + i * 0.9, 0.02, i === 1 ? 1.03 : 1.26)
         m.root.userData.hit = { results: true }
@@ -347,7 +368,18 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         horses.find((h) => h.id === id),
         i,
       )
-      m.root.scale.setScalar(draft ? 1.4 : g.circuit ? 0.49 : 0.615)
+      if (g.circuit && !draft) {
+        fitRunner(m)
+        // Preserve a full touch target around the smaller casting.
+        mesh(
+          m.root,
+          new T.BoxGeometry(2.13, 1.25, 0.94),
+          new T.MeshBasicMaterial({ visible: false }),
+          0,
+          0.63,
+          0,
+        )
+      } else m.root.scale.setScalar(draft ? 1.4 : 0.615)
       if (draft) {
         m.root.position.set(i ? 1.5 : -1.5, 0, 1.42)
         m.root.rotation.y = i ? Math.PI - 0.24 : 0.24
@@ -804,11 +836,11 @@ export function makeTable(canvas, board, horses, cards, choose, settings) {
         m.run(u * 24 + i, m.to.pos !== m.from.pos || m.to.d !== m.from.d ? Math.sin(Math.PI * u) : 0)
         const badge = m.badge
         badge.visible = zoom < 2.4
-        const size = Math.min(0.56, clamp(width * 0.038, 14, 19) * panScale)
+        const size = Math.min(full ? 0.48 : 0.56, clamp(width * 0.038, 14, 19) * panScale)
         badge.scale.setScalar(size)
         badge.quaternion.copy(camera.quaternion)
         // Keep numbers in the runner's own lane, just behind its tail.
-        const tail = full ? 0.29 : 0.57 + size * 0.28
+        const tail = full ? 0.33 : 0.57 + size * 0.28
         badge.position.set(x - tail * Math.cos(a), 0.35 + lift, z + tail * Math.sin(a))
       }
     })
