@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crossing, delivery } from './harvest.js'
 import { station, campus, race, cycle, circuit } from './landscape.js'
 
 const { PI, sin, cos } = Math
@@ -24,6 +25,7 @@ pennant.computeVertexNormals()
 // Vignettes are drawn with the same instanced parts as the farm. Local +X
 // points forward on a figure, so the same joints work on foot and on a bike.
 export function vignettes({ patch, joint, box, ball, post, part, leaf, moving, animation, fence }) {
+  const clamp01 = (x) => Math.max(0, Math.min(1, x))
   const spots = []
   function sceneAt(id, x, z, w, d) {
     spots.push({ id, x, z, w, d })
@@ -116,6 +118,64 @@ export function vignettes({ patch, joint, box, ball, post, part, leaf, moving, a
     return { p, torso, head, limbs, stride }
   }
 
+  // The cottage path crosses the outflow on its way to the original pier.
+  const piers = patch(-5.62, 2.27, 4.37, 2.42)
+  for (const [x, z, n] of [
+    [-7.53, 2.37, 10],
+    [-4.93, 2.59, 9],
+  ]) {
+    for (let i = 0; i < n; i++)
+      box(piers, i % 2 ? leather : '#b77a45', x + 5.62, 0.091, z - 2.27 + i * 0.101, 0.316, 0.065, 0.096)
+    for (const side of [-1, 1]) {
+      post(piers, leather, x + 5.62 + side * 0.147, 0.104, z - 2.27, 0.029, 0.203, 0.029)
+      post(piers, ivory, x + 5.62 + side * 0.147, 0.207, z - 2.27, 0.029, 0.027, 0.029)
+    }
+  }
+  // Carry the coastal road over the stream north of the high road.
+  const footbridge = patch(7.18, -8.45, 0.46, 1.12)
+  for (let i = -5; i <= 5; i++)
+    box(footbridge, i % 2 ? leather : '#ad7239', 0, 0.061, 0.1 * i, 0.386, 0.062, 0.097)
+  for (const side of [-1, 1]) {
+    for (const k of [-0.49, 0, 0.49]) post(footbridge, leather, 0.175 * side, 0.112, k, 0.023, 0.21, 0.023)
+    box(footbridge, ivory, 0.175 * side, 0.199, 0, 0.038, 0.036, 1.08)
+  }
+  // Move the traveller continuously from deck to landing to front door.
+  const guest = person(piers, 0, 0, 0.57, scarlet, 1, 'stand')
+  box(guest.p, leather, 0, 0.214, 0.155, 0.173, 0.124, 0.072)
+  box(guest.p, gold, 0, 0.224, 0.193, 0.034, 0.021, 0.009)
+  moving(guest.p)
+  animation.push((t) => {
+    const { visitorX, visitorY, visitorZ, walk, heading, forward } = crossing(t)
+    guest.p.position.set(visitorX + 5.62, visitorY, visitorZ - 2.27)
+    guest.p.rotation.y = heading + (!forward && walk > 0 ? PI : 0)
+    const stride = walk > 0.001 && walk < 0.999 ? sin(24 * walk) : 0
+    for (const { hip, arm, side } of guest.limbs) {
+      hip.rotation.z = 0.53 * side * stride
+      arm.rotation.z = -0.44 * side * stride
+    }
+  })
+  // Three customers leave the promenade in turn, then carry a loaf back
+  // past the lighthouse. The stall stock falls as each sale completes.
+  const promenade = patch(9.19, -7.36, 0.73, 1.84)
+  for (const [i, sale] of [33, 40, 48].entries()) {
+    const customer = person(promenade, 0, 0, 0.56, [mint, gold, blue][i], i, 'stand')
+    const loaf = ball(customer.p, '#f7b946', 0.135, 0.303, 0, 0.064, 0.066, 0.139)
+    moving(customer.p)
+    animation.push((t) => {
+      const u = delivery(t).s - sale
+      const way = clamp01((u + 3) / 3) - clamp01((u - 1) / 3)
+      customer.p.position.z = -0.78 + way * (1.53 - i * 0.297)
+      customer.p.position.x = -0.148 + 0.29 * (1 - way)
+      customer.p.rotation.y =
+        -PI * 0.54 * (1 - clamp01((u + 0.48) / 0.48)) + PI * 0.46 * clamp01((u - 0.8) / 0.62)
+      customer.p.scale.setScalar(0.56 * Math.max(0.001, Math.min(1, way * 6)))
+      loaf.scale.set(0.064, 0.066, 0.139).multiplyScalar(Math.max(0.001, clamp01(u * 2)))
+      for (const { hip, arm, side } of customer.limbs) {
+        hip.rotation.z = 0.57 * side * sin(way * 22)
+        arm.rotation.z = u > 0.28 ? 0.9 : -hip.rotation.z
+      }
+    })
+  }
   // Textbooks, desks, the degree ceremony and the open situations column
   // occupy the narrow green island inside the university loop.
   const school = sceneAt(11, campus.x, campus.z, 6.91, 0.87)

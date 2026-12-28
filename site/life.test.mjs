@@ -1,9 +1,60 @@
 import test from 'node:test'
-import { circuit, cycle, race } from './life/landscape.js'
+import { cropAt, delivery, crossing } from './life/harvest.js'
+import { canal, circuit, cycle, race } from './life/landscape.js'
 import { cashEffect, roadOptions, advance, duration, progress, driveMs, wheelView, spinMs, settleMs } from './life/motion.mjs'
 import assert from 'node:assert/strict'
 import { begin, bot, choices, driver, play } from './life/game.mjs'
 import { existsSync, readFileSync } from 'node:fs'
+
+test('the plough, seedlings and harvested stubble follow the tractor across the field', () => {
+  for (const u of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    const stage = t => cropAt(delivery(t), u)
+    assert.equal(stage(0).tilled, false)
+    assert.equal(stage(10).tilled, true)
+    assert.equal(stage(10).height, 0)
+    assert.ok(stage(22).height > 0 && stage(22).height < 1)
+    assert.equal(stage(33).ripe, 1)
+    assert.equal(stage(33).height, 1)
+    assert.equal(stage(44).cut, true)
+    assert.equal(stage(44).height, 0)
+    for (const t of [4, 15, 38]) {
+      const day = delivery(t)
+      const ahead = u < day.tractor
+      if (t === 4) assert.equal(stage(t).tilled, !ahead)
+      if (t === 15) assert.equal(stage(t).height > 0, ahead)
+      if (t === 38) assert.equal(stage(t).cut, !ahead)
+    }
+  }
+})
+
+test('both quays wait for cargo and the bakery serves three shoppers after delivery', () => {
+  for (let t = 52; t <= 56; t += 0.125) {
+    assert.equal(delivery(t).truck, 1)
+    assert.equal(delivery(t).hull, canal.west)
+  }
+  for (let t = 81; t <= 85; t += 0.125) assert.equal(delivery(t).hull, canal.east)
+  assert.ok(Math.abs(delivery(72).hull - delivery(71.999).hull) < 0.001)
+  assert.equal(delivery(89).cart, 0)
+  assert.equal(delivery(93).bread, 1)
+  for (const t of [25, 26, 27, 28]) {
+    const {cart, bread, stock} = delivery(t)
+    assert.equal(cart, 1)
+    assert.equal(stock + bread, 1)
+  }
+  for (const [i, t] of [30, 35, 43, 50].entries()) {
+    assert.ok(Math.abs(delivery(t).stock - (3 - i) / 3) < 1e-7)
+  }
+})
+
+test('the traveller boards before each departure and walks continuously across the loop', () => {
+  let previous = crossing(0)
+  for (let i = 1; i < 4800; i++) {
+    const now = crossing(i / 100)
+    if (now.west > 0 && now.west < 1) assert.equal(now.walk, 0)
+    assert.ok(Math.hypot(now.visitorX - previous.visitorX, now.visitorZ - previous.visitorZ) < .02)
+    previous = now
+  }
+})
 
 test('runners and cyclists stay on the painted straights and bends across the lap seam', () => {
   for (const track of [cycle, race]) {
