@@ -44,6 +44,7 @@ test(
     const tap = (p, k) => button(p, k).tap()
     const join = async (p, name, code) => {
       await tap(p, code ? 'join' : 'host')
+      if (!code) await p.selectOption('#mode', 'pace')
       if (code) await p.fill('#code', code)
       await p.fill('#nickname', name)
       await p.locator('#entry button[type=submit]').tap()

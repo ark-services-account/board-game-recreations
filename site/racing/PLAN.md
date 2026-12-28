@@ -1,6 +1,6 @@
 # Really Nasty Horse Racing Game
 
-## Inventory and development plan
+## Pace mode inventory and initial development plan
 
 Reviewed all 21 entries. The historical note identifies no verified edition. Its linked sources are background only. The rulebook, design direction, scenarios, handoff and checklist describe a new family race. Both board views, the silk chart, two tactic sheets, desktop and phone layouts, lifecycle and networking diagram guide the implementation. The five JSON files specify the data and protocol. Use the requested title and original art throughout.
 
@@ -31,3 +31,9 @@ Reviewed all 21 entries. The historical note identifies no verified edition. Its
 - Solo practice is separate from the two-human minimum for private matches. It uses three non-scoring fillers. No change to competitive scores.
 - Keep the existing one-process SQLite deployment. Save server-side events for deterministic replay. Use a decision revision shared by simultaneous submitters alongside an increasing snapshot revision.
 - The wireframes and commercial history are not production artwork. The user-specified title supersedes the draft name.
+
+## Dice and play-money mode
+
+The research summary establishes dice, race prizes, private bets and a bookmaker. It leaves exact movement and payments open. This original mode keeps the six-lane board and the regional horse bonuses. Use a server roll per turn, rotating opening seat, one optional card and automatic turns for fillers or timeouts. Deal a 24-card deck of six effects, four copies each. Use a physical die, a private betting slip, banknotes, an odds board and a settlement ledger. The bank starts at £1,000 in fictional money. No purchase, deposit or cash withdrawal exists.
+
+Record mode selection with the first seat event. Preserve existing saves and event logs. Keep stakes and picks private until settlement. Test rolls, rival cards, timeouts, bankroll arithmetic, forged requests, spectator privacy, reconnect and replay before release.
