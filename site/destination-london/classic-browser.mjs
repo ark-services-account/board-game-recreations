@@ -84,7 +84,40 @@ test(
     await a.locator('.ticket').first().tap()
     await tap(a, 'next')
     await a.locator('.postcard').waitFor()
-    await tap(a, 'close')
+    if (engine === 'chromium') {
+      const inventory = await a.evaluate(async () => {
+        const root = document.querySelector('script[type=module]').src.replace(/play.js.*/, '')
+        const { miniature, sites } = await import(root + 'landmarks.js')
+        const { data } = await import(root + 'common.js')
+        const { Box3, Vector3 } = await import('three')
+        const stops = Object.entries(data.classic.squares).filter(([, square]) => square.building)
+        const invalid = []
+        for (const [id, square] of stops) {
+          const obj = miniature(square.label)
+          const size = new Box3().setFromObject(obj).getSize(new Vector3())
+          if (!sites[id] || !size.toArray().every((n) => Number.isFinite(n) && n > 0) || size.length() > 3.95)
+            invalid.push(square.label)
+          obj.traverse((part) => {
+            if (part.isInstancedMesh) part.dispose()
+          })
+        }
+        return { count: stops.length, invalid }
+      })
+      assert.deepEqual(inventory, { count: 45, invalid: [] })
+      const name = await a.locator('.postcard h2').innerText()
+      await a.locator('.postcard [data-ui^="landmark:"]').tap()
+      const model = a.locator('.exhibit canvas')
+      await model.waitFor()
+      assert.equal(await a.locator('dialog h2').innerText(), name)
+      const before = await a.locator('.exhibit').screenshot()
+      await a.locator('.exhibit').press('ArrowRight')
+      assert.notDeepEqual(await a.locator('.exhibit').screenshot(), before)
+      await a.locator('dialog [data-ui^="inspect:"]').tap()
+      assert.equal(await model.count(), 0)
+      await a.locator('dialog [data-ui^="landmark:"]').tap()
+      await a.locator('dialog [data-ui^="focus:"]').tap()
+      await tap(a, 'reset')
+    } else await tap(a, 'close')
     await tap(p, 'dashboard')
     await tap(p, 'turbo')
     await p.locator('.wallet').filter({ hasText: '£150' }).waitFor()

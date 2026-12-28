@@ -1852,3 +1852,61 @@ body.classic {
   color: #ab2632;
   display: block;
 }
+
+dialog[data-kind='exhibit'] {
+  width: min(500px, 94vw);
+  padding: 16px;
+}
+dialog[data-kind='exhibit'] small {
+  display: block;
+  text-align: center;
+  margin: 10px 0 14px;
+  letter-spacing: 0.04em;
+}
+dialog[data-kind='exhibit'] .row button {
+  padding-inline: 9px;
+  font-size: 15px;
+}
+.classic .postcard .row button {
+  font-size: 15px;
+  padding-inline: 6px;
+  gap: 4px;
+}
+@media (max-width: 379px) {
+  .classic .postcard .row button svg {
+    display: none;
+  }
+}
+.exhibit {
+  position: relative;
+  overflow: hidden;
+  height: min(49dvh, 84vw, 425px);
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 75%, #507681, #17394b 66%, #102538);
+  outline-offset: 3px;
+}
+.exhibit canvas {
+  width: 480px;
+  height: 480px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+.exhibit canvas:active {
+  cursor: grabbing;
+}
+@media (max-height: 500px) {
+  dialog[data-kind='exhibit'] {
+    padding: 10px 14px;
+  }
+  dialog[data-kind='exhibit'] .modalhead {
+    margin-bottom: 6px;
+  }
+  dialog[data-kind='exhibit'] small {
+    margin: 4px 0;
+  }
+}
