@@ -152,7 +152,7 @@ test('Life cover, style, modules and artwork share a release-specific cache key'
   assert.ok(home.includes('src="' + path + 'cover.jpg"'))
   assert.ok(game.includes('href="' + path + 'style.css"'))
   assert.ok(game.includes('src="' + path + 'play.js"'))
-  for (const name of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'table.js', 'pieces.js', 'countryside.jpg', 'motion.mjs', 'countryside.js', 'landmarks.js', 'treasury.js']) {
+  for (const name of ['cover.jpg', 'style.css', 'play.js', 'scene.js', 'table.js', 'pieces.js', 'landscape.js', 'vignettes.js', 'motion.mjs', 'countryside.js', 'landmarks.js', 'treasury.js']) {
     const response = await fetch(base + path + name)
     assert.equal(response.status, 200, name)
     assert.equal((await response.arrayBuffer()).byteLength > 0, true, name)
@@ -179,7 +179,7 @@ test('Game Room offers eight games and a standalone app with working icons', asy
   assert.ok(html.includes('href="/life/"'))
   for (const path of [
     '/life/', '/life/play.js', '/life/scene.js', '/life/table.js',
-    '/life/pieces.js', '/life/style.css', '/life/cover.jpg', '/life/countryside.jpg', '/life/three/build/three.module.js',
+    '/life/pieces.js', '/life/style.css', '/life/cover.jpg', '/life/landscape.js', '/life/vignettes.js', '/life/three/build/three.module.js',
   ])
     assert.equal((await fetch(base + path)).status, 200)
   assert.ok(html.includes('href="/quiz.html"'))

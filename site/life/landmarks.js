@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sites } from './landscape.js'
 import { RoundedBoxGeometry } from '/life/three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { roadOptions } from './motion.mjs'
 
@@ -65,9 +66,9 @@ function casting(build) {
 
 function architecture(type) {
   const model = casting((box, post, part) => {
-    box(walnut, 0, 0.046, 0, 2.26, 0.092, 1.16)
-    box(gold, 0, 0.105, 0, 2.22, 0.042, 1.12)
-    box(jade, 0, 0.142, 0, 2.18, 0.04, 1.09)
+    // Low stone foundations meet the paving printed under each landmark.
+    box('#887462', 0, 0.09, 0, 2.07, 0.145, 0.924)
+    box('#ebd2a0', 0, 0.151, 0, 2.11, 0.035, 0.96)
     if (['college', 'bank', 'chapel', 'estate', 'hospital', 'tower'].includes(type))
       for (const side of [-1, 1]) {
         const x = side * 0.922
@@ -111,24 +112,6 @@ function architecture(type) {
         box(ivory, 0, 0.224, side * 0.25, 1.34, 0.1, 0.108)
       }
       post(gold, 0, 1.35, 0, 0.12, 0.74, 0.12, 0, PI / 2)
-      return
-    }
-    if (type === 'liner') {
-      box('#4486a3', 0, 0.17, 0, 2.15, 0.042, 1.07)
-      for (let j = 0; j < 4; j++)
-        box(j === 3 ? red : navy, 0, 0.245 + j * 0.083, 0, 1.38 + j * 0.19, 0.092, 0.76)
-      for (let i = -3; i <= 3; i++) post(gold, i * 0.218, 0.422, 0.389, 0.04, 0.025, 0.04, 0, PI / 2)
-      for (let j = 0; j < 2; j++) {
-        box(ivory, -0.07, 0.65 + j * 0.23, 0, 1.54 - j * 0.38, 0.234, 0.634)
-        box(walnut, -0.07, 0.78 + j * 0.23, 0, 1.64 - j * 0.38, 0.04, 0.706)
-        for (let i = -3 + j; i <= 3 - j; i++)
-          box(glass, i * 0.203 - 0.07, 0.664 + j * 0.23, 0.321, 0.148, 0.117, 0.033)
-      }
-      for (let x of [-0.43, 0, 0.43]) {
-        post(red, x, 1.23, 0, 0.146, 0.45, 0.146, 0.102)
-        post(navy, x - 0.022, 1.46, 0, 0.15, 0.114, 0.15, 0.102)
-      }
-      flag(-0.958, 0.555, 0)
       return
     }
     if (type === 'chapel') {
@@ -300,149 +283,48 @@ function architecture(type) {
   return model
 }
 
-// The index identifies a space in this edition, not a translated caption.
-const themes = {
-  college: [1, 2, 3, 9, 10, 11, 31, 59, 61, 101],
-  chapel: [24, 25, 107, 116],
-  hospital: [35, 40, 41, 58, 84],
-  airfield: [5, 30, 72, 102, 134, 144, 147],
-  fair: [7, 14, 20, 22, 37, 45, 56, 82, 96, 112, 129, 133, 146],
-  liner: [17, 21, 26, 34, 75, 76, 100, 155],
-  estate: [13, 27, 28, 36, 55, 69, 79, 81, 98, 106, 114, 135, 152, 159, 161, 162],
-  cinema: [8, 46, 47, 52, 54, 62, 67, 77, 89, 94, 99, 117, 123, 130],
-  tower: [4, 12, 15, 23, 32, 39, 51, 80, 86, 103, 105, 132, 149],
-}
-export const themeFor = (id) => Object.keys(themes).find((k) => themes[k].includes(id)) || 'bank'
-
-// Sites in the gutters beside the roads. Reserve the footprints before planting trees.
-export const sites = [
-  [1, -1.89, 6.247, 0.655, 0.12],
-  [12, 1.89, 6.25, 0.655, -0.12],
-  [11, 3.65, 10.51, 0.418, -0.04],
-  [25, 5.8, 6.81, 0.632, -0.21],
-  [20, 9.25, 5.74, 0.664, -0.35],
-  [35, 6.52, -0.15, 0.62, -0.35],
-  [161, -5.92, 4.46, 0.81, 0.23],
-  [52, -7.12, -7.21, 0.497, 0.12],
-  [67, -2.12, -8.58, 0.61, 0.21],
-  [76, 2.883, -9.14, 0.537, -0.15],
-  [84, 9.34, -5.63, 0.545, -0.38],
-  [82, 9.32, -8.11, 0.585, -0.24],
-  [144, -7.69, 5.56, 0.526, 0.14],
-  [139, -9.383, -0.95, 0.566, 0.38],
-  [149, -6.75, 9.087, 0.48, 0.033],
-  [132, -6.691, -2.73, 0.435, 0],
-  [86, 6.624, -4.1, 0.526, -0.1],
-]
-
+// Every building belongs to a printed site. A landing lifts its own roofline
+// briefly, without replacing another scene or changing the footprint.
 export function landmarks(scene, deckHeight, clear) {
   const built = new Map(),
     places = []
-  function model(type) {
-    if (!built.has(type)) built.set(type, architecture(type))
-    return built.get(type).clone()
-  }
-  for (const [id, x, z, requested, a] of sites) {
+  for (const [id, x, z, requested, a, type] of sites) {
     let s = requested
     while (s > 0.25 && !clear(x, z, 2.26 * s, 1.16 * s, a)) s -= 0.025
     if (s <= 0.25) continue
-    const m = model(themeFor(id))
+    if (!built.has(type)) built.set(type, architecture(type))
+    const m = built.get(type).clone()
     m.rotation.y = a
-    m.position.set(x, deckHeight(x, z, false) - 0.016, z)
+    m.position.set(x, deckHeight(x, z, false) - 0.097 * s - 0.016, z)
     m.scale.setScalar(s)
-    m.userData.tile = id
+    m.userData = { tile: id, type }
     places.push(m)
     scene.add(m)
   }
-  const stage = new T.Group()
-  const support = casting((box, post) => {
-    for (const x of [-0.73, 0.73]) post(gold, x, -0.5, 0, 0.095, 1, 0.095)
-    box(walnut, 0, -0.115, 0, 1.94, 0.23, 0.75)
-  })
-  scene.add(support)
-  scene.add(stage)
-  stage.visible = false
-  let current = null,
-    spot = null
-  // Park the model only on scenery. Test the whole plinth including its spring overshoot.
-  function findSpot(car) {
-    for (const size of [0.72, 0.57, 0.44, 0.34]) {
-      for (const dz of [-1.53, -1.17, -1.96, -0.68, 0.05, -2.48]) {
-        for (const dx of [0, -0.65, 0.65, -1.28, 1.28, -1.81, 1.81]) {
-          if (Math.hypot(dx, dz) < 1.16) continue
-          const x = car.x + dx,
-            z = car.z + dz
-          if (Math.abs(x) > 10 - size || z < -12.65 + size * 0.61 || z > 10.64 - size * 0.61) continue
-          if (Math.abs(x + 5.62) < 2.14 + size && Math.abs(z - 2.27) < 1.18 + size * 0.6) continue
-          if (clear(x, z, 2.54 * size, 1.32 * size, 0.12)) return { x, z, size }
-        }
-      }
-    }
-    return false
-  }
-  function display(id) {
-    if (id === current) return
-    current = id
-    spot = null
-    stage.clear()
-    if (id != null) {
-      const m = model(themeFor(id))
-      m.userData.tile = id
-      stage.add(m)
-    }
-  }
-  function frame(t, car, amount, overview) {
-    stage.visible = amount > 0 && current != null
-    support.visible = false
-    if (stage.visible && spot === null) spot = findSpot(car)
-    if (!spot) stage.visible = false
-    if (stage.visible) {
-      const { x: sx, z: sz } = spot
-      // The rising plinth clears the raised track, even next to the crossing.
-      let floor = 0
-      for (const dx of [-0.93, 0, 0.93])
-        for (const dz of [-0.4, 0, 0.4]) floor = Math.max(floor, deckHeight(sx + dx, sz + dz, false) - 0.02)
-      if (Math.abs(sz + 1.55) < 1.08 && Math.abs(sx + 3.7) < 1.84) floor = Math.max(floor, 0.818)
-      stage.position.set(sx, floor, sz)
-      stage.rotation.y = 0.12
-      const size = amount * spot.size
-      stage.scale.setScalar(size)
-      support.visible = floor > 0.04
-      support.position.copy(stage.position)
-      support.rotation.copy(stage.rotation)
-      support.scale.set(size, floor, size)
-    }
+  function frame(t, tile, elapsed) {
     for (const m of places) {
-      const p = m.position
-      m.visible =
-        !stage.visible || Math.abs(p.x - stage.position.x) > 2.03 || Math.abs(p.z - stage.position.z) > 1.19
-      if (car && !overview && p.z > car.z && p.z - car.z < 2.3 && Math.abs(p.x - car.x) < 1.07)
-        m.visible = false
-    }
-    for (const m of [...places, ...stage.children]) {
+      const active = tile === m.userData.tile && elapsed >= 0 && elapsed < 1.5
+      m.scale.y = m.scale.x * (active ? 1 + 0.16 * sin((elapsed * PI) / 1.5) ** 2 : 1)
       const wheel = m.children[0]
-      if (wheel && themeFor(m.userData.tile) === 'airfield') {
+      if (!wheel) continue
+      if (m.userData.type === 'airfield') {
         wheel.rotation.set(0.22 * cos(t * 1.91), -0.63 + 0.16 * cos(t * 1.16), 0.105 + 0.145 * sin(t * 1.91))
         wheel.position.y = 1.22 + 0.168 * sin(t * 1.69)
         wheel.children[0].rotation.x = t * 18
-      } else if (wheel && m.visible) {
+      } else {
         wheel.rotation.z = t * 0.37
         for (const cabin of wheel.children) cabin.rotation.z = -wheel.rotation.z
       }
     }
-    return stage.visible ? stage.position : null
   }
   function hit(ray) {
-    const hits = ray.intersectObjects(
-      places.filter((m) => m.visible).concat(stage.visible ? stage.children : []),
-      true,
-    )
+    const hits = ray.intersectObjects(places, true)
     if (!hits.length) return
     let m = hits[0].object
     while (m.userData.tile == null) m = m.parent
     return { id: m.userData.tile, distance: hits[0].distance }
   }
-  return { frame, hit, display }
+  return { frame, hit }
 }
 
 // Enamel direction signs sit on the two exits. They open a preview, never spend money.

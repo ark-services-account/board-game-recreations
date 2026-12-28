@@ -1,8 +1,25 @@
 import test from 'node:test'
+import { circuit, cycle, race } from './life/landscape.js'
 import { cashEffect, roadOptions, advance, duration, progress, driveMs, wheelView, spinMs, settleMs } from './life/motion.mjs'
 import assert from 'node:assert/strict'
 import { begin, bot, choices, driver, play } from './life/game.mjs'
 import { existsSync, readFileSync } from 'node:fs'
+
+test('runners and cyclists stay on the painted straights and bends across the lap seam', () => {
+  for (const track of [cycle, race]) {
+    const { straight, bend } = track
+    const lap = straight * 4 + 2 * Math.PI * bend
+    for (let i = -1; i <= 200; i++) {
+      const s = (i / 200) * lap
+      const [x, z, yaw] = circuit(track, s)
+      const distance = Math.hypot(Math.max(0, Math.abs(x) - straight), z)
+      assert.ok(Math.abs(distance - bend) < 1e-8)
+      const [nx, nz] = circuit(track, s + 0.0001)
+      assert.ok(Math.abs((nx - x) * 10000 - Math.cos(yaw)) < 0.001)
+      assert.ok(Math.abs((nz - z) * 10000 + Math.sin(yaw)) < 0.001)
+    }
+  }
+})
 
 const course = (...tiles) => ({
   nodes: tiles.map(([kind, v, target], id) => ({ kind, v, target, id, next: [id + 1] })),

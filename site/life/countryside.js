@@ -1,8 +1,9 @@
 import * as T from 'three'
-import { sites } from './landmarks.js'
+import { sites, cottages, orchard, plots, pastures } from './landscape.js'
+import { vignettes } from './vignettes.js'
 
 // Painted miniatures share geometry, including the jointed parts of the animals and farm machinery.
-export function countryside(scene, board, random, clear) {
+export function countryside(scene, board, random, { clear, plantable }) {
   const root = new T.Group(),
     groups = new Map(),
     animation = []
@@ -112,14 +113,7 @@ export function countryside(scene, board, random, clear) {
       animation.push((t) => (axle.rotation.z = -t * 0.67))
     }
   }
-  cottage(-3.04, 6.57, 0.46, red, 2)
-  cottage(3.43, 4.38, 0.73, red, 1)
-  cottage(5.27, -3.98, 0.65, slate)
-  cottage(-1.31, -10.96, 0.64, red)
-  cottage(3.76, -11.71, 0.68, slate, 2)
-  cottage(-7.91, 3.24, 0.63, slate)
-  cottage(8.93, 9.57, 0.83, red, 2)
-  cottage(-8.96, -11.21, 0.71, red)
+  for (const [x, z, s, style] of cottages) cottage(x, z, s, style ? slate : red, style)
   function sheep(p, x, z, size, seed) {
     const body = joint(p, x, 0, z)
     body.scale.setScalar(size)
@@ -184,12 +178,9 @@ export function countryside(scene, board, random, clear) {
       sheep(p, (i - 1) * w * 0.272, i === 1 ? -0.19 * d : 0.137 * d, size, i * 2.22 + x)
   }
   const sail = lake(scene, random)
-  reserved.push({ x: -5.62, z: 2.27, w: 2.08, d: 1.15 })
+  reserved.push({ ...orchard, w: 2.23, d: 1.23 })
   animation.push(sail)
-  pasture(4.02, 0.02, 3.09, 1.02, 1.04)
-  pasture(8.34, -11.84, 3.08, 1.11, 0.94)
-  pasture(-1.66, 8.562, 2.48, 0.815, 0.92)
-  pasture(6.85, 10.38, 3.47, 0.71, 0.81)
+  for (const args of pastures) pasture(...args)
   function field(x, z, w, d, angle = 0, count = 1) {
     const p = patch(x, z, angle ? d : w, angle ? w : d)
     p.rotation.y = angle
@@ -246,16 +237,9 @@ export function countryside(scene, board, random, clear) {
       })
     }
   }
-  field(1.38, 8.558, 3.21, 0.85, 0, 3)
-  field(9.52, 1.83, 4.12, 0.826, PI / 2)
-  field(-9.6, -7.61, 4.88, 0.825, PI / 2, 4)
-  field(5.84, -11.95, 2.26, 0.81)
-
+  for (const args of plots) field(...args)
+  const pick = vignettes({ patch, joint, box, ball, post, part, leaf, moving, animation, fence })
   // Keep every junction, printed caption and the spinner free of foliage.
-  const route = board.nodes.flatMap((n) => [
-    n,
-    ...n.next.map((id) => ({ x: (n.x + board.nodes[id].x) / 2, z: (n.z + board.nodes[id].z) / 2 })),
-  ])
   const [wx, wz, r] = board.wheel
   const trees = []
   for (let i = 0; i < 2500; i++) {
@@ -263,12 +247,28 @@ export function countryside(scene, board, random, clear) {
       z = random() * 23.12 - 12.56
     const s = 0.115 + random() ** 1.9 * 0.219
     if (Math.hypot(x - wx, z - wz) < (z > wz + 1.56 ? 4.09 : r + 0.47) + s) continue
+    // The large display car occupies more of the Start fork in the lobby.
+    if (Math.abs(x) < 1.21 && z > 6 && z < 8) continue
+    if (!plantable(x, z, s * 0.74)) continue
     if (reserved.some((p) => Math.abs(x - p.x) < p.w + s && Math.abs(z - p.z) < p.d + s)) continue
-    if (route.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (0.666 + s) ** 2)) continue
     if (!clear(x, z, 1.63 * s, 1.63 * s)) continue
     if (trees.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (s + p.s) ** 2 * 0.77)) continue
     trees.push({ x, z, s })
     const tree = joint(root, x, 0, z)
+    // Underplant each tree at the trunk to blend into the printed hedge.
+    for (let j = 0; j < 5; j++) {
+      const a = 2.4 * j + x
+      leaf(
+        tree,
+        ['#354f28', '#477933', '#78902c'][j % 3],
+        s * 0.48 * cos(a),
+        s * 0.138,
+        s * 0.48 * sin(a),
+        s * 0.412,
+        s * 0.374,
+        s * 0.443,
+      )
+    }
     box(tree, oak, 0, s * 0.88, 0, s * 0.27, s * 1.76, s * 0.27)
     const shade = new T.Color(['#396337', '#516824', '#596f2e', '#244c30', '#7a8536'][i % 5])
     if (i % 3) {
@@ -304,7 +304,11 @@ export function countryside(scene, board, random, clear) {
   // Batch the scenery by geometry. Only articulated instances need fresh matrices.
   const material = new T.MeshStandardMaterial({ roughness: 0.67 })
   const dynamic = [],
-    props = new Map()
+    interactive = []
+  function sceneId(o) {
+    while (o && o.userData.sceneId == null) o = o.parent
+    return o?.userData.sceneId
+  }
   root.updateMatrixWorld(true)
   for (const [geometry, items] of groups) {
     const regions = new Map()
@@ -321,57 +325,42 @@ export function countryside(scene, board, random, clear) {
       batch.forEach(([o, c], i) => {
         mesh.setMatrixAt(i, o.matrixWorld)
         mesh.setColorAt(i, c)
-        // Keep each tree, building or piece of machinery together when a pop-up needs its space.
-        let owner = o.parent
-        while (owner.parent !== root && !owner.userData.moving) owner = owner.parent
-        if (o.userData.moving) {
-          while (owner.parent.userData.moving) owner = owner.parent
-        }
-        if (!props.has(owner)) props.set(owner, [])
-        const entry = { mesh, i, node: o, owner }
-        props.get(owner).push(entry)
-        if (o.userData.moving) dynamic.push(entry)
+        if (o.userData.moving) dynamic.push({ mesh, i, node: o })
       })
+      const ids = batch.map(([o]) => sceneId(o))
+      if (ids.some((id) => id != null)) {
+        mesh.userData.ids = ids
+        interactive.push(mesh)
+      }
       mesh.computeBoundingSphere()
       if (batch.some(([o]) => o.userData.moving)) mesh.boundingSphere.radius += 3
       scene.add(mesh)
     }
   }
-  const tucked = new T.Matrix4().makeTranslation(0, -20, 0)
-  let last = null
-  function update(t, footprint = null) {
-    for (const f of animation) f(t)
+  function update(t, tile = null, elapsed = -1) {
+    for (const f of animation) f(t, tile, elapsed)
     for (const o of movers) o.updateMatrixWorld(true)
-    if (footprint || last) {
-      for (const [owner, entries] of props) {
-        if (footprint === last && !owner.userData.moving) continue
-        const e = owner.matrixWorld.elements
-        const hide =
-          !!footprint && Math.abs(e[12] - footprint.x) < 1.38 && Math.abs(e[14] - footprint.z) < 0.946
-        if (owner.userData.tucked === hide) continue
-        owner.userData.tucked = hide
-        for (const { mesh, i, node } of entries) {
-          mesh.setMatrixAt(i, hide ? tucked : node.matrixWorld)
-          mesh.instanceMatrix.needsUpdate = true
-        }
-      }
-      last = footprint
-    }
-    for (const { mesh, i, node, owner } of dynamic) {
-      if (owner.userData.tucked) continue
+    for (const { mesh, i, node } of dynamic) {
       mesh.setMatrixAt(i, node.matrixWorld)
       mesh.instanceMatrix.needsUpdate = true
     }
   }
   update(0)
-  return update
+  function hit(ray, distance) {
+    for (const h of ray.intersectObjects(interactive, false)) {
+      if (h.distance >= distance) break
+      const id = h.object.userData.ids[h.instanceId]
+      if (id != null) return id
+    }
+  }
+  return { update, pick, hit }
 }
 
 // A shallow resin lake. The optical depth follows the shoreline and the reflections
 // deform with the same ripples as the little sailing boat.
 function lake(scene, random) {
   const group = new T.Group()
-  group.position.set(-5.62, 0.016, 2.27)
+  group.position.set(orchard.x, 0.016, orchard.z)
   scene.add(group)
   const shape = new T.Shape(),
     points = []
