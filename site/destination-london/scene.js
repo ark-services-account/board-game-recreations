@@ -1,3 +1,4 @@
+import { exhibit } from './landmarks.js'
 import { segments } from './atlas.js'
 import { cardPrint } from './stationery.js'
 import { photoTable } from './table.js'
@@ -532,19 +533,21 @@ export function build(table, onAction, artwork = false) {
         photo && !playing && !showCab
           ? v(
               ...[
-                [-5, 0.35, -3.3],
-                [3, 0.35, 3.9],
-                [5, 0.35, -1.8],
-                [-7, 0.35, 3],
+                [-5, 0.35, -4.14],
+                [2.4, 0.35, 4.94],
+                [5, 0.35, -2.01],
+                [-7, 0.35, 3.15],
               ][i - 2],
             )
           : showCab
-            ? v(i === 0 ? -1.45 : 2.09, 0.35, 5.56)
+            ? v(i === 0 ? (photo ? -0.51 : -1.45) : photo ? 4.45 : 2.09, 0.35, photo ? 5.18 : 5.56)
             : v(x + dx, 0.35 + (selected === p.node ? 0.14 : 0), z + dz)
       if (moved && !g.street) car.rotation.y = Math.atan2(car.position.z - dest.z, dest.x - car.position.x)
       else if (!previous?.round || !playing) car.rotation.y = [0.16, -0.24, 0.15, 1.26, 0.23, 1.57][p.colour]
       if (showCab) car.rotation.y = i === 0 ? -1.34 : -1.69
-      car.scale.setScalar(showCab ? 4.35 : many ? 0.86 : playing ? (photo ? 1.06 : 1.43) : 1.93)
+      car.scale.setScalar(
+        showCab ? (photo ? 2.27 : 4.35) : many ? 0.86 : playing ? (photo ? 1.06 : 1.43) : photo ? 1.18 : 1.93,
+      )
       if (car !== dragging && car !== trip?.car) {
         const via = moved && !g.street ? routeIds(previous.players[i].node, p.node) : null
         if (via && settings.motion) {
@@ -811,7 +814,7 @@ export function build(table, onAction, artwork = false) {
     if (action === 'reset')
       Object.assign(goal, {
         yaw: innerHeight > innerWidth ? -Math.PI / 2 : 0,
-        tilt: 1.015,
+        tilt: g?.classic ? 0.935 : 1.015,
         zoom: 1,
         x: 0,
         z: 0,
@@ -1032,6 +1035,7 @@ export function build(table, onAction, artwork = false) {
     onAction('lost')
   })
   return {
+    exhibit,
     resize,
     travel,
     showRoute,
@@ -1070,7 +1074,11 @@ export function build(table, onAction, artwork = false) {
         mode = nextMode
         control('reset')
         if (mode === 'home') {
-          Object.assign(goal, { yaw: -0.48, tilt: 0.72, zoom: innerHeight > innerWidth ? 1.05 : 1.06 })
+          Object.assign(goal, {
+            yaw: data.classic ? -0.37 : -0.48,
+            tilt: data.classic ? 0.65 : 0.72,
+            zoom: innerHeight > innerWidth ? 1.05 : 1.06,
+          })
           Object.assign(view, goal)
         }
       }

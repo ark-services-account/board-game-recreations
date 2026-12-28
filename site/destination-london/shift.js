@@ -21,7 +21,7 @@ export function ticket(g, id) {
     tip = g.players[g.me]?.stamped?.includes(id) || g.players.some((p) => p.payments?.[id] > j.amount)
   return `<button class="ticket fareSlip" data-ui="card:${id}"><span>${g.classic ? `<i class="stopNo">${stopNumber(id)}</i>` : ''}${label(j.dropoff)}</span><small>${g.distances?.[id] != null ? g.distances[id] + ' away' : 'Paid'} <strong>£${value(g, id, j.amount, tip)}</strong></small></button>`
 }
-export function front(g, id, btn, tool) {
+export function front(g, id, btn, tool, models = false) {
   const j = shift.tickets[id],
     p = g.players[g.me],
     tip = p?.stamped?.includes(id) || g.players.some((player) => player.payments?.[id] > j.amount),
@@ -32,7 +32,7 @@ export function front(g, id, btn, tool) {
  <strong>£${value(g, id, j.amount, tip)}</strong>
  <p>${g.classic ? (held ? 'Return one fuel voucher' : 'Fare settled') : tip ? '✓ £25 tip secured' : 'Via ' + label(j.pickup) + ' · £25 optional tip'}</p>
  ${held ? '<p>' + (g.distances[id] === 0 ? 'Leave and return to collect.' : g.distances[id] + ' squares by the shortest route.') + '</p>' : ''}
- ${btn('inspect:' + j.dropoff, 'Inspect stop', 'pin', 'wide')}</article>
+ <div class="row">${btn('inspect:' + j.dropoff, 'Inspect stop', 'pin', 'grow')}${models ? btn('landmark:' + j.dropoff, 'View 3D', 'focus', 'grow') : ''}</div></article>
  <div class="row">${held ? tool('prev', 'Previous destination', 'back') : ''}${btn('close', 'Back to board', '', 'gold grow')}${held ? tool('next', 'Next destination', 'right') : ''}</div>`
 }
 export function routeHint(o) {

@@ -184,7 +184,30 @@ function fx(event) {
   oscillator.start()
   oscillator.stop(now + 0.15)
 }
+let clearExhibit
+function showLandmark(id) {
+  if (!g?.classic || !data.classic.squares[id]?.building || flat()) return showStop(id, true)
+  const name = data.classic.squares[id].label
+  modal(
+    'exhibit',
+    name,
+    '<div class="exhibit" tabindex="0" aria-label="Rotate model with a drag or the arrow keys"></div>' +
+      '<small>Drag to rotate</small><div class="row">' +
+      btn('inspect:' + id, 'Stop details', '', 'grow') +
+      btn('focus:' + id, 'Find on board', 'focus', 'gold grow') +
+      '</div>',
+  )
+  try {
+    clearExhibit = scene.exhibit(dialog.querySelector('.exhibit'), name)
+  } catch (e) {
+    console.warn('Close-up unavailable', e)
+    dialog.close()
+    scene.control('building', id)
+  }
+}
 function modal(name, heading, body) {
+  clearExhibit?.()
+  clearExhibit = null
   pressedBackdrop = false
   dialog.dataset.kind = name
   dialog.innerHTML =
@@ -194,6 +217,9 @@ function modal(name, heading, body) {
   dialog.scrollTop = 0
 }
 dialog.addEventListener('close', () => {
+  if (dialog.open) return
+  clearExhibit?.()
+  clearExhibit = null
   selected = null
   scene?.select(null)
   if (turn() && plan() && !travelling) scene?.showRoute(plan().via)
@@ -442,7 +468,7 @@ function inspect(id) {
   if (g.shift) {
     selected = jobs[id].dropoff
     scene?.select(selected)
-    modal('card', 'Destination card', front(g, id, btn, tool))
+    modal('card', 'Destination card', front(g, id, btn, tool, g.classic && !flat() && !!scene))
     dialog.dataset.id = id
     return
   }
@@ -1122,6 +1148,7 @@ function handle(action, arg) {
     case 'remove':
       return send(action, { index: +arg })
     case 'building':
+      if (g.classic) return showLandmark(arg)
       if (g.street) scene?.control('building', arg)
       return showStop(arg, true)
     case 'stop':
@@ -1130,6 +1157,7 @@ function handle(action, arg) {
     case 'move':
       return send(action, { to: arg })
     case 'landmark':
+      if (g.classic) return showLandmark(arg)
       dialog.close()
       return scene?.control('building', arg)
     case 'locate':

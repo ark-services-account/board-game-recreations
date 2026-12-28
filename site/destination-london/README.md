@@ -6,6 +6,8 @@ An independent 3D taxi game for two to six drivers. Classic is selected when the
 
 Mount the paired board data and photo as `london-board.json` and `london-table.png` alongside the site database, or set `LONDON_EDITION` to their directory. The optional `london-cover.jpg` comes from running `node site/destination-london/artwork.mjs` with that variable set. Keep the three files together outside Git and back them up with saved rooms. The original photograph stays on the server. Classic generates the illustrated board from the road data for both 3D and map mode. Board numbers use the existing ticket order. Preserve that order when updating the map.
 
+Tap a model or choose **View 3D** on a destination card to turn the miniature. Drag or use arrow keys to orbit. **Find on board** returns to the stop. The skyline uses approximate relative heights, with footprints compressed to fit the blocks. The placement metadata in `landmarks.js` affects scenery only. Keep the two bridges aligned to the roads when adjusting it.
+
 Classic uses the first open-board upload, with rules informed by the [RulesPal transcription](https://www.rulespal.com/destination-london/rulebook). Some labels, divisions, fares and traffic cards are reconstructions. The in-game guide lists house conventions. Keep the coordinate IDs stable across releases for existing rooms.
 
 Run `node --test site/london-classic.test.mjs` for rule coverage. Set `LONDON_EDITION` to test the full roads, then run `node --test site/destination-london/classic-browser.mjs` for a full touch game. Choose a Playwright browser using `LONDON_BROWSER`.
@@ -77,7 +79,7 @@ Set `LONDON_BROWSER` to `firefox` or `webkit` for the other engines. The Chromiu
 | Source | Purpose |
 | --- | --- |
 | `board.json`, `jobs.json`, `city_conditions.json` | Original supplied network, 36 jobs and 12 conditions, unchanged |
-| `models.js`, `scene.js` | Procedural miniature architecture, skyline, river, traffic, cab models, card faces, draw piles, player trays and counters. Shared Three.js geometry and instance colours replace external model downloads. |
+| `models.js`, `landmarks.js`, `scene.js` | Procedural miniature architecture, skyline, river, traffic, cab models, card faces, draw piles, player trays and counters. Shared Three.js geometry and instance colours replace external model downloads. |
 | `common.js`, `cab.svg`, `style.css` | Original fallback map, icons, taxi mark, paper and table styling |
 | `cover.jpg`, `icon-192.png`, `icon-512.png` | Rendered from the table and taxi mark |
 | `display.woff2` | Barlow Condensed 800, Latin subset, SIL OFL in `barlow-LICENSE.txt` |
