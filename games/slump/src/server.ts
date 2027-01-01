@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { GameError } from './game.ts';
-import { normaliseCode, PORTRAITS } from './shared.ts';
+import { COMPANIES, normaliseCode, PORTRAITS, setCompanyNames } from './shared.ts';
 import type { BotLevel, Command, Settings } from './shared.ts';
 import { RoomStore, validCode } from './store.ts';
 
@@ -17,8 +17,14 @@ const database = resolve(process.env.DATABASE_PATH ?? 'data/market-floor.sqlite'
 // The site may be served under a sub-path (for example /flutter). Set BASE_PATH to match the build.
 const base = (process.env.BASE_PATH ?? '').replace(/\/+$/, '');
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
-const index = readFileSync(resolve(dist, 'index.html'));
-const tvIndex = readFileSync(resolve(dist, 'tv.html'));
+const edition = resolve(dirname(database), 'flutter-companies.json');
+if (existsSync(edition)) setCompanyNames(JSON.parse(readFileSync(edition, 'utf8')));
+function page(file: string) {
+  const names = COMPANIES.map(c => c.name).join('|');
+  return readFileSync(resolve(dist, file), 'utf8').replace('</head>', `<meta name="flutter-companies" content="${names}"></head>`);
+}
+const index = page('index.html');
+const tvIndex = page('tv.html');
 mkdirSync(dirname(database), { recursive: true });
 const store = new RoomStore(database);
 const clientVersion = process.env.BUILD_SHA ?? 'local';

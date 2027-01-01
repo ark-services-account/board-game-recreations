@@ -176,8 +176,8 @@ const momentum = (stock: Stock) => stock.traveller - stopOf(stock.price);
 const rows = (n: number) => Math.abs(n) + (Math.abs(n) === 1 ? ' row' : ' rows');
 
 /**
- * Applies card `index` to `stocks`. `company` is the one whose traveller landed on the M.
- * Traveller cards move travellers (slumps and Ms still count). Price cards move the price peg between £10 and £200;
+ * Applies card `index` to `stocks`. `company` is the one whose traveller landed on the C.
+ * Traveller cards move travellers (slumps and C markers still count). Price cards move the price peg between £10 and £200;
  * a traveller sitting on the price peg moves with it, and one the price peg passes on the way up is carried along.
  * Dividend cards only report who pays: the game pays the holders.
  */
@@ -231,7 +231,7 @@ export function drawNews(index: number, company: number, stocks: Stock[], rng: (
   if (effect === 'pay') {
     const bonuses = steps.flatMap((amount, i) => amount > 0 ? [{ company: i, amount }] : []);
     news.bonuses = bonuses;
-    for (const { company: i, amount } of bonuses) parts.push(COMPANIES[i].name + ' pays £' + amount + ' per share');
+    for (const { company: i, amount } of bonuses) parts.push(COMPANIES[i].name + ' pays £' + amount + ' per certificate');
     news.text = parts.length ? parts.join('; ') + ' to everyone holding it.' : 'Nobody pays out this time.';
     return news;
   }
@@ -270,7 +270,7 @@ export function drawNews(index: number, company: number, stocks: Stock[], rng: (
     stock.traveller = to;
     news.moves.push({ company: i, from, to, slump, ...(jump !== undefined ? { jump } : {}) });
     parts.push(COMPANIES[i].name + ': traveller peg ' + (steps[i] > 0 ? 'up ' : 'down ') + rows(steps[i]) +
-      (slump ? ', hit a slump and fell 6 more' : jump !== undefined ? ', landed on an M and shot up to the market news row' : ''));
+      (slump ? ', hit a slump and fell 6 more' : jump !== undefined ? ', landed on a C and shot up to the market news row' : ''));
   });
   news.text = parts.length ? parts.join('; ') + '.' : 'No pegs move.';
   return news;

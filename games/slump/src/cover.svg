@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 660 520">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#172b44"/><stop offset=".64" stop-color="#366078"/><stop offset="1" stop-color="#edb575"/>
+    </linearGradient>
+    <pattern id="print" width="4" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".9" fill="#132130"/>
+    </pattern>
+    <pattern id="windows" width="11" height="16" patternUnits="userSpaceOnUse">
+      <path fill="#efbf71" d="M2 2h4v9H2z"/>
+    </pattern>
+    <filter id="grain"><feTurbulence baseFrequency=".48" numOctaves="3" stitchTiles="stitch"/></filter>
+    <g id="bill">
+      <path fill="currentColor" stroke="#222839" stroke-width="1.7" d="M0 6Q23 -5 49 4T103 3L96 46Q72 57 47 48T-6 49Z"/>
+      <g stroke="#2c3541" fill="none" opacity=".76">
+        <path d="M5 9Q26 1 49 9T97 10L91 43Q72 50 47 43T0 43Z"/>
+        <path stroke-width="2" d="M12 15q14-5 20-3m-21 8q12-4 19-3M8 33q12-4 21-2m36-11q9 2 22-1m-22 6q9 2 21-1m-22 12q10 2 20-1"/>
+        <ellipse cx="47" cy="26" rx="14" ry="17"/><ellipse cx="47" cy="26" rx="11" ry="14"/>
+      </g>
+      <text x="47" y="32" text-anchor="middle" font-family="serif" font-weight="bold" font-size="19" fill="#2c3541">£</text>
+    </g>
+    <path id="spark" fill="#ffdc81" d="M0-12 2-2 9 0 2 2 0 12-2 2-9 0-2-2Z"/>
+    <g id="title" fill-rule="evenodd" stroke-linejoin="round">
+      <path transform="translate(42 76) rotate(-15)" d="M0 0H82V24H31V44H70V68H31V110H0Z"/>
+      <path transform="translate(125 70) rotate(-6)" d="M0 0H31V86H75V111H0Z"/>
+      <path transform="translate(203 41) rotate(7)" d="M0 0H30V70Q30 86 44 86T58 70V0H87V72Q87 112 43 112T0 72Z"/>
+      <path transform="translate(283 58) rotate(-7)" d="M0 0H89V26H60V111H29V26H0Z"/>
+      <path transform="translate(366 37) rotate(6)" d="M0 0H91V27H61V113H30V27H0Z"/>
+      <path transform="translate(449 64) rotate(-7)" d="M0 0H76V24H31V42H68V65H31V86H78V110H0Z"/>
+      <path transform="translate(546 54) rotate(12)" d="M0 0H43Q89 0 89 36Q89 60 68 68L96 110H60L37 74H31V110H0ZM31 23V51H41Q58 51 58 37T41 23Z"/>
+    </g>
+    <g id="glove" stroke="#142237" stroke-width="3.5" stroke-linejoin="round" fill="#fff1ce">
+      <path d="M-9 14Q-22 5-23-5L-27-20Q-27-27-22-26L-13-13L-13-35Q-10-42-5-36L-2-16L3-39Q9-46 12-37L9-14L19-30Q27-34 26-25L17-4L29-11Q37-12 34-4L14 14Z"/>
+      <path d="M-9 14H15V25H-10Z"/>
+      <path d="M-8-6Q3-10 10 4" fill="none" stroke-width="2"/>
+    </g>
+    <g id="city">
+      <path d="M0 80V5H44V51H62V19H82V-7H86V19H105V58H127V34H157V67H179V0H217V50H253V3H287V73H324V118H0Z"/>
+      <path fill="url(#windows)" opacity=".46" d="M4 10H38V88H4ZM69 26H99V78H69ZM132 40H151V91H132ZM184 8H211V96H184ZM258 8H281V95H258Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h660v520H0z"/>
+  <path fill="#fff1c7" opacity=".08" d="M332 457 0 175V102ZM332 457 0 327V275ZM332 457 125 0H50ZM332 457 230 0H295ZM332 457 395 0H460ZM332 457 660 0H579ZM332 457 660 152V218ZM332 457 660 318V358Z"/>
+  <circle cx="330" cy="418" r="170" fill="#ffca68"/>
+  <circle cx="330" cy="418" r="161" stroke="#fff0bf" stroke-width="2" fill="none"/>
+  <path d="M0 370Q105 364 256 405L0 425ZM660 362Q516 378 391 422L660 403Z" fill="#fce3a6"/>
+  <use xlink:href="#city" x="0" y="395" fill="#263d4e"/>
+  <use xlink:href="#city" transform="translate(660 384) scale(-1 1)" fill="#263d4e"/>
+  <path d="M0 474Q298 417 660 463V520H0Z" fill="#477957"/>
+  <path d="M0 487Q300 420 660 479V520H0Z" fill="#244c43"/>
+  <path d="M0 487Q300 420 660 479V520H0Z" fill="url(#print)" opacity=".5"/>
+  <g fill="none" stroke="#f9df9c" opacity=".71" stroke-linecap="round">
+    <path d="M193 320Q29 316 70 212Q97 157 146 231T249 245" stroke-width="2" stroke-dasharray="6 8"/>
+    <path d="M456 258Q551 320 603 250Q645 192 575 203T464 229" stroke-width="2" stroke-dasharray="6 7"/>
+    <path d="M238 366Q96 342 63 285M412 379Q536 335 557 301" stroke-width="3"/>
+  </g>
+  <use xlink:href="#bill" transform="translate(-22 45) rotate(-34)" color="#8db879"/>
+  <use xlink:href="#bill" transform="translate(121 -23) rotate(9)" color="#efba60"/>
+  <use xlink:href="#bill" transform="translate(484 12) rotate(-26)" color="#df7959"/>
+  <use xlink:href="#bill" transform="translate(629 14) rotate(27)" color="#90b977"/>
+  <use xlink:href="#bill" transform="translate(-21 173) rotate(25)" color="#e7bb6e"/>
+  <use xlink:href="#bill" transform="translate(100 208) rotate(-15) scale(.85)" color="#94bd80"/>
+  <use xlink:href="#bill" transform="translate(247 208) rotate(28) scale(.58)" color="#f7d381"/>
+  <use xlink:href="#bill" transform="translate(395 229) rotate(-32) scale(.69)" color="#ee9063"/>
+  <use xlink:href="#bill" transform="translate(504 185) rotate(19) scale(.89)" color="#eed491"/>
+  <use xlink:href="#bill" transform="translate(588 266) rotate(-18)" color="#e77452"/>
+  <use xlink:href="#bill" transform="translate(51 294) rotate(21)" color="#ed8355"/>
+  <use xlink:href="#bill" transform="translate(474 350) rotate(-23) scale(.91)" color="#8eb57a"/>
+  <use xlink:href="#bill" transform="translate(117 397) rotate(-18) scale(.65)" color="#ffcf64"/>
+  <use xlink:href="#bill" transform="translate(574 366) rotate(20) scale(.6)" color="#efc570"/>
+  <g>
+    <use xlink:href="#spark" x="87" y="266"/><use xlink:href="#spark" x="150" y="31"/>
+    <use xlink:href="#spark" x="630" y="184"/><use xlink:href="#spark" x="471" y="259"/>
+    <use xlink:href="#spark" x="245" y="289"/><use xlink:href="#spark" x="416" y="305"/>
+    <use xlink:href="#spark" x="180" y="360"/><use xlink:href="#spark" x="533" y="277"/>
+  </g>
+  <use xlink:href="#title" transform="translate(2 9)" stroke="#111d30" stroke-width="13"/>
+  <use xlink:href="#title" stroke="#ffdf98" stroke-width="12"/>
+  <use xlink:href="#title" fill="#ef5835" stroke="#162339" stroke-width="6"/>
+  <g fill="#fff2c6" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15" letter-spacing="2.5">
+    <text x="330" y="196">A STOCK EXCHANGE GAME</text>
+  </g>
+  <!-- The broker, in two-colour evening dress -->
+  <ellipse cx="334" cy="495" rx="126" ry="10" fill="#142237" opacity=".53"/>
+  <g stroke="#132034" stroke-width="4" stroke-linejoin="round">
+    <path d="M305 389 265 475 284 484 329 428 374 483 396 476 356 390Z" fill="#344559"/>
+    <path d="M322 399 275 479M339 401 385 479" stroke="#b7ae91" stroke-width="2" stroke-dasharray="3 3"/>
+    <path d="M267 468Q260 478 238 484Q218 494 242 497L282 491 287 480ZM389 468Q404 479 418 482Q444 490 419 496L376 492 371 480Z" fill="#121d2c"/>
+    <path d="M299 351 250 317 216 284 198 302 233 345 292 387 279 436 307 418 327 389 346 420 378 435 364 388 418 345 461 296 441 281 397 318 353 349Z" fill="#17253a"/>
+    <path d="M299 348 326 391 355 346Z" fill="#fff2cb"/>
+    <path d="M295 350 284 357 297 364 293 375 327 399 357 377 352 366 367 354 355 347 326 389Z" fill="#354a5b" stroke-width="2"/>
+    <path d="M312 351 327 355 342 350 340 364 327 360 313 365Z" fill="#d95135" stroke-width="2"/>
+    <use xlink:href="#glove" transform="translate(188 278) rotate(-47) scale(.92)"/>
+    <use xlink:href="#glove" transform="translate(470 273) rotate(43) scale(-.92 .92)"/>
+    <circle cx="328" cy="402" r="4" fill="#ffcc64" stroke-width="1"/>
+    <g transform="rotate(-9 326 303)">
+      <path d="M293 292Q289 309 298 330Q303 350 326 354Q354 350 360 322Q374 317 366 304L359 305 355 287Z" fill="#f4b572"/>
+      <path d="M317 322Q327 339 342 323Q330 349 317 322Z" fill="#fff7da" stroke-width="2"/>
+      <path d="M302 309Q307 300 314 306M333 305Q341 298 347 306" fill="none" stroke-linecap="round" stroke-width="3"/>
+      <path d="M326 315Q302 332 297 313Q303 321 315 313Q321 310 326 315Q330 310 339 313Q350 319 355 311Q354 330 326 315" fill="#142035" stroke-width="1"/>
+      <ellipse cx="325" cy="311" rx="8" ry="6" fill="#ea8a57" stroke-width="2"/>
+      <path d="M296 292 283 244Q319 232 359 243L351 291Z" fill="#132035"/>
+      <path d="M298 248 303 289 314 287 311 245Z" fill="#3d5163" stroke="none"/>
+      <path d="M294 274Q320 268 353 274L352 285 295 286Z" fill="#e55337" stroke="none"/>
+      <ellipse cx="324" cy="291" rx="51" ry="8" fill="#18263c"/>
+    </g>
+  </g>
+  <path fill="#fee9bf" opacity=".19" filter="url(#grain)" d="M0 0H660V520H0Z"/>
+  <path fill="none" stroke="#ffdf98" stroke-width="2" d="M10 10H650V510H10Z"/>
+</svg>
