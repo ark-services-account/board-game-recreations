@@ -1,7 +1,7 @@
 import qrcode from 'qrcode-generator';
 import { CLOSE_MS, COMPANIES, GAME_NAME, displayCode, levelName, money, normaliseCode, signed } from './shared.ts';
 import type { Activity, Summary, Watch } from './shared.ts';
-import { closeView, firmBadge, flatBoard, face, newsCard, safe, stopName } from './view.ts';
+import { closeView, firmBadge, flatBoard, face, newsCard, remaining, safe, stopName } from './view.ts';
 import { dividendAt } from './track.ts';
 import type { mountBoard } from './board.ts';
 import './style.css';
@@ -203,7 +203,8 @@ function tickerView(r: Watch) {
     const change = r.phase === 'closing' && r.summary ? s.price - r.summary.stocks[i].old : s.price - open;
     const pays = dividendAt(s.traveller);
     return `<div class="tv-stock firm-${i}" data-firm="${i}">${firmBadge(i)}
-      <div><b>${COMPANIES[i].name}</b><small>Traveller ${stopName(s.traveller)}${pays ? ' · pays £' + pays : ''} · ${s.supply}/${s.total} left</small></div>
+      <div><b>${COMPANIES[i].name}</b><small>Traveller ${stopName(s.traveller)}${pays ? ' · pays £' + pays : ''}</small></div>
+      ${remaining(s)}
       <span class="px"><b>${money(s.price)}</b><small class="${change > 0 ? 'gain' : change < 0 ? 'loss' : ''}">${change ? signed(change) : '–'}</small></span></div>`;
   }).join('');
 }

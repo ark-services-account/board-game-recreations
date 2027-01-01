@@ -112,21 +112,22 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
 .avatars .seat small span, .board-key, .book-heading, .quote-company { display: none; }
 .quotes { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; width: min(100%,640px); margin: auto; }
 .quotes button {
-  position: relative; min-height: 49px; display: grid; grid-template-rows: 1fr 1fr;
+  position: relative; min-height: 64px; display: grid; grid-template-rows: 1fr auto auto;
   align-items: center; justify-items: center; padding: 0; border: 1px solid #18233185; border-radius: 5px;
   background: var(--card); box-shadow: 0 2px 4px #0003;
 }
-.quote-letter { background: var(--firm); color: var(--firm-ink); width: 100%; height: 100%; font: 900 1rem/1.4 Nunito,sans-serif; border-radius: 4px 4px 0 0; }
-.quotes b { font: 800 .83rem var(--mono); }
-.quotes em { position: absolute; right: -3px; top: -6px; border-radius: 50%; font: bold .7rem/17px var(--mono); width: 19px; color: white; background: #184b40; border: 1px solid #fff; }
+.quote-letter { display: flex; align-items: center; justify-content: center; gap: 3px; background: var(--firm); color: var(--firm-ink); width: 100%; height: 100%; font: 900 1rem/1.4 Nunito,sans-serif; border-radius: 4px 4px 0 0; }
+.quotes b { padding-block: 2px; font: 800 .83rem var(--mono); }
+.quotes .remaining { width: 100%; border-radius: 0 0 4px 4px; }
+.quotes em { font: 850 .65rem/1 Nunito,sans-serif; white-space: nowrap; }
 .quotes button:is(:hover,:focus-visible) { outline: 2px solid #efa834; z-index: 2; }
 .ticker { border: 0; min-width: 0; color: #fff7db; background: #0b232ccc; }
 .ticker:hover { text-decoration: underline; }
-.recentre { bottom: calc(160px + env(safe-area-inset-bottom)); }
+.recentre { bottom: calc(180px + env(safe-area-inset-bottom)); }
 .hud-row .me, .roll-btn { border-radius: 7px; }
 .hud-row .me { background: #f9e9c6; }
 .roll-btn { padding-inline: 8px; }
-.game-screen.flat .stage { padding: calc(148px + env(safe-area-inset-top)) 6px calc(161px + env(safe-area-inset-bottom)); grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.game-screen.flat .stage { container-type: size; padding: calc(151px + env(safe-area-inset-top)) 8px calc(181px + env(safe-area-inset-bottom)); grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .forecast { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin-top: 10px; padding: 9px 12px; font-size: .9rem; color: #214838; background: #e2ead7; }
 .cert-body, .firm-2 .cert-body { padding-inline: 0; background: #fffaf0; box-shadow: none; }
 .cert-name, .cert-title { width: 100%; color: var(--firm-ink); background: var(--firm); border-block: 1px solid #403529; padding: 4px 2px; font: 850 .57rem/1.2 Nunito, sans-serif; }
@@ -149,7 +150,7 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
 }
 @media (orientation: landscape) and (min-width: 700px) {
   .avatars { max-height: calc(100dvh - 112px); overflow-y: auto; pointer-events: auto; }
-  .game-screen.flat .stage { padding: 74px 95px 160px; }
+  .game-screen.flat .stage { padding: 74px 95px 181px; }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .avatars .seat { grid-template-columns: 25px 1fr; width: 96px; gap: 2px; padding: 4px; }
@@ -158,7 +159,8 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
   .hud-top { max-width: 490px; }
   .hud-bottom { gap: 4px; padding-bottom: 6px; }
   .quotes { width: min(55%,420px); }
-  .quotes button { min-height: 35px; }
+  .quotes .remaining { font-size: .75rem; }
+  .quotes button { min-height: 52px; }
   .quotes b, .quote-letter { font-size: .72rem; }
   .hud-row { width: min(70%,520px); }
   .roll-btn { min-height: 42px; }
@@ -180,7 +182,6 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
   .table-left { left: var(--edge); }
   .hud-bottom { left: auto; right: var(--edge); gap: 12px; }
   .game-screen.flat .stage { padding: 76px calc(var(--ledger) + var(--edge) + 12px) 16px; }
-  .game-screen.flat .flat-board { width: min(51vh,100%); }
   .book-heading { display: block; padding-bottom: 12px; border-bottom: 3px double #baa481; }
   .book-heading h2 { font-size: 1.65rem; margin-top: 4px; }
   .board-key { display: grid; gap: 8px; font-size: .85rem; padding-top: 16px; border-top: 3px double #baa481; }
@@ -201,11 +202,14 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
   .turn-tag { left: auto; right: 4px; top: 4px; translate: none; }
   .quotes { grid-template-columns: 1fr; gap: 6px; }
   .quotes button {
-    grid-template-columns: 31px minmax(0,1fr) auto; grid-template-rows: auto; gap: 8px;
+    grid-template-columns: 31px minmax(0,1fr) 54px; grid-template-rows: auto auto; gap: 0 7px;
     padding: 4px 8px 4px 4px; min-height: clamp(46px,6.5vh,64px); box-shadow: 0 2px 1px #55371912; border-color: #d6c6a7;
   }
+  .quotes b { grid-column: 3; align-self: end; }
+  .quotes .remaining { grid-column: 3; align-self: start; border-radius: 4px; font-size: .86rem; }
+  .quote-letter, .quote-company { grid-row: 1 / 3; }
   .quote-letter { display: grid; place-items: center; border-radius: 3px; font-size: 1.12rem; border: 1px solid #30251622; }
-  .quote-company { display: block; text-align: left; justify-self: start; font-size: clamp(.78rem,1vw,.96rem); font-weight: 850; line-height: 1.15; }
+  .quote-company { grid-column: 2; display: block; overflow-wrap: anywhere; text-align: left; justify-self: start; font-size: clamp(.78rem,1vw,.96rem); font-weight: 850; line-height: 1.15; }
   .quote-company small { display: block; font-size: .71rem; color: #536658; font-weight: 700; margin-top: 3px; }
   .ticker { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; width: 100%; border-radius: 4px; font-size: .82rem; background: #244844; text-align: left; padding: 8px 10px; line-height: 1.4; overflow-wrap: anywhere; }
   .hud-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
@@ -218,9 +222,10 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
 }
 
 .browse { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; margin: 16px 0; }
-.browse button { background: var(--firm); color: var(--firm-ink); border: 1px solid #2224; font-weight: 900; padding: 5px 0; border-radius: 4px; min-height: 44px; }
+.browse button { background: var(--firm); color: var(--firm-ink); border: 1px solid #2224; font-weight: 900; padding: 5px 0 0; border-radius: 4px; min-height: 44px; }
 .browse button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 1px; }
 .browse button span { font: 700 .82rem var(--mono); }
+.browse .remaining { margin-top: 3px; border-radius: 0 0 3px 3px; font-size: .78rem; }
 .wallet { display: flex; justify-content: center; gap: 8px; padding: 4px; margin: 10px auto; list-style: none; flex-wrap: wrap; align-items: center; }
 .note {
   position: relative; text-align: center; background: #e2c18f; border: 3px double #49392f;
@@ -259,7 +264,6 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
   .avatars .seat { flex: 0 0 auto; }
   .hud-bottom { left: auto; right: 0; width: 25%; top: 50%; bottom: auto; transform: translateY(-50%); padding: 4px 10px; gap: 8px; }
   .quotes { grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
-  .quotes button { min-height: 42px; }
   .hud-row { width: 100%; display: grid; }
   .me { justify-content: space-around; gap: 4px; padding-inline: 4px; }
   .me b { font-size: .8rem; }
@@ -268,4 +272,22 @@ html:not(.in-game) body { min-height: 100svh; background: var(--felt); }
   .game-screen.flat .stage { padding: 6px 25%; }
   .result-float { top: 50%; transform: translateY(-50%); }
   .result-float .result { max-height: 90dvh; width: 48vw; }
+}
+
+@media (max-width: 360px), (max-height: 550px) and (orientation: landscape) {
+  .quote-letter { font-size: .78rem; gap: 2px; }
+  .quotes em { font-size: .56rem; }
+  .remaining, .browse .remaining { font-size: .72rem; }
+}
+@media (orientation: portrait) and (max-height: 715px) {
+  .hud-top { padding-top: calc(4px + env(safe-area-inset-top)); }
+  .avatars { top: calc(58px + env(safe-area-inset-top)); }
+  .avatars .seat { grid-template-columns: 26px 1fr; align-items: center; gap: 2px; width: 86px; }
+  .avatars .seat .face { grid-row: span 2; width: 25px; height: 25px; }
+  .avatars .seat b { max-width: 49px; }
+  .hud-bottom { gap: 4px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .quotes button { min-height: 56px; }
+  .roll-btn { min-height: 44px; }
+  .recentre { bottom: calc(149px + env(safe-area-inset-bottom)); }
+  .game-screen.flat .stage { padding-block: calc(111px + env(safe-area-inset-top)) calc(152px + env(safe-area-inset-bottom)); }
 }
