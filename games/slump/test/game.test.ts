@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { act, advance, createRoom, settingsFrom, upgrade, verifyInventory, OFFLINE_MS, RULES } from '../src/game.ts';
 import type { Seat, Changes, Random, Room } from '../src/game.ts';
-import { CLOSE_MS, COMPANIES, DEFAULTS, GRACE_MS, wealth } from '../src/shared.ts';
+import { CLOSE_MS, COMPANIES, DEFAULTS, GRACE_MS, setCompanyNames, wealth } from '../src/shared.ts';
 import { NEWS_ROW, TOP, TRACK, closingStop, dividendAt, isNews, isSlump, moveTraveller } from '../src/track.ts';
 import { cardCount, cardEffect, cardTitle, drawNews, newsDeck } from '../src/news.ts';
 import { decide } from '../src/bot.ts';
@@ -12,7 +12,7 @@ const makeSeat = (id: string): Seat => ({ id, name: id, cash: 500, lots: Array(6
 const fresh = (seats = 2, settings = {}) => {
   const room = createRoom('ABCDE2', makeSeat('A'), NOW);
   room.players.push(...Array.from({ length: seats - 1 }, (_, i) => makeSeat(String.fromCharCode(66 + i))));
-  room.settings = { ...DEFAULTS, ...settings };
+  room.settings = { ...DEFAULTS, cash: 500, target: 1000, ...settings };
   const changes: Changes = { ledger: [], activity: [] };
   act(room, room.players[0], { type: 'start', revision: room.revision }, 'start', NOW, changes, max => max - 1);
   assert.equal(room.turn?.player, 'A');
@@ -29,6 +29,22 @@ const roll = (room: Room, changes: Changes, rng: Random, now = NOW) => {
   const seat = room.players.find(p => p.id === room.turn!.player)!;
   act(room, seat, { type: 'roll', turn: room.turn!.id }, 'roll-' + changes.activity.length, now, changes, rng);
 };
+
+test('edition labels reject partial lists and markup before changing any names', () => {
+  const names = COMPANIES.map(c => c.name);
+  assert.throws(() => setCompanyNames(names.slice(0, 5)), /six company names/);
+  assert.throws(() => setCompanyNames(['New name', ...names.slice(1, 5), '<b>Bad</b>']), /six company names/);
+  assert.deepEqual(COMPANIES.map(c => c.name), names);
+});
+
+test('new games start with £300 and aim to double it', () => {
+  const room = createRoom('ABC123', makeSeat('A'), NOW);
+  assert.equal(room.settings.cash, 300);
+  assert.equal(room.settings.target, 600);
+  room.players.push(makeSeat('B'));
+  act(room, room.players[0], { type: 'start', revision: room.revision }, 'start', NOW, { ledger: [], activity: [] });
+  assert.deepEqual(room.players.map(p => p.cash), [300, 300]);
+});
 
 test('six companies start at Par with one more certificate than players', () => {
   const { room } = fresh(4);
@@ -67,7 +83,7 @@ test('the track has the board layout, slumps drop six rows and the top is 20%', 
   assert.equal(TRACK[10], '100');
   assert.equal(TRACK[20], '200');
   assert.deepEqual(TRACK.slice(21), ['News', '5%', '5%', '5%', '10%', 'Slump', '10%', '10%', 'Slump', '20%', 'Out']);
-  // Landing on an M lower down shoots the traveller up to the market news row.
+  // Landing on a C lower down shoots the traveller up to the market news row.
   assert.deepEqual(moveTraveller(10, 3), { to: 21, slump: false, jump: 13 });
   assert.deepEqual(moveTraveller(5, 3), { to: 21, slump: false, jump: 8 });
   // 20% is a row like any other; only going beyond it reaches the end sign.
@@ -230,7 +246,7 @@ test('reaching the target wins at the close for the richest player', () => {
 
 test('settings validate boundaries; claim and skip use the grace period in untimed games', () => {
   assert.deepEqual(settingsFrom(DEFAULTS), DEFAULTS);
-  assert.throws(() => settingsFrom({ ...DEFAULTS, target: 500 }), /exceed starting cash/);
+  assert.throws(() => settingsFrom({ ...DEFAULTS, target: DEFAULTS.cash }), /exceed starting cash/);
   assert.throws(() => settingsFrom({ ...DEFAULTS, rounds: 31 }), /Maximum rounds/);
   assert.throws(() => settingsFrom({ ...DEFAULTS, seconds: 1 }), /turn time/);
   assert.equal(settingsFrom({ ...DEFAULTS, seconds: 60 }).seconds, 60);

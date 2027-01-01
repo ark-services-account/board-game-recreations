@@ -1,4 +1,4 @@
-import { COMPANIES, GAME_NAME, GRACE_MS, PORTRAITS, displayCode, iconSvg, normaliseCode } from './shared.ts';
+import { COMPANIES, GAME_NAME, GRACE_MS, PORTRAITS, displayCode, normaliseCode } from './shared.ts';
 import type { Activity, BotLevel, Command, PublicRoom, Roll, Settings, Snapshot, Stock, Summary } from './shared.ts';
 import { activityView, certificates, closeView, gameView, guestPicker, guide, header, publicGames, setup, leaveView, lobby, newsCard, portfolio, safe, settingsView } from './view.ts';
 import type { mountBoard } from './board.ts';
@@ -48,8 +48,8 @@ let shown: Stock[] | null = null;
 let audio: AudioContext | undefined;
 let dialogOpener: string | undefined;
 let sound = getPreference('sound') !== 'off';
-// Animations are on unless the player switches them off in the game's settings (the phone's own setting is ignored on purpose).
-let reduced = getPreference('motion') === 'low';
+const motion = getPreference('motion');
+let reduced = motion === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : motion === 'low';
 let vibrate = getPreference('vibrate') !== 'off';
 let newsShown = '';
 let newsRevealAt = 0;
@@ -217,13 +217,17 @@ function fitInsets() {
   const bottom = root.querySelector<HTMLElement>('.hud-bottom');
   if (!stage || !top || !bottom) return;
   const box = stage.getBoundingClientRect();
-  const landscape = innerWidth > innerHeight * 1.1;
-  const t = landscape ? root.querySelector<HTMLElement>('.hud-top')!.getBoundingClientRect().bottom - box.top : top.getBoundingClientRect().bottom - box.top;
-  const b = box.bottom - bottom.getBoundingClientRect().top;
-  const key = Math.round(t) + ':' + Math.round(b) + ':' + Math.round(box.height);
+  const header = root.querySelector<HTMLElement>('.hud-top')!.getBoundingClientRect();
+  const seats = top.getBoundingClientRect();
+  const controls = bottom.getBoundingClientRect();
+  const centre = box.left + box.width / 2;
+  const t = Math.max(header.right > centre ? header.bottom : 0, seats.right > centre ? seats.bottom : 0) - box.top;
+  const b = controls.left > centre ? 0 : box.bottom - controls.top;
+  const side = controls.left > centre ? box.right - controls.left : 0;
+  const key = [t, b, side, box.height, box.width].map(Math.round).join(':');
   if (key === insetKey) return;
   insetKey = key;
-  board.insets(Math.max(0, t), Math.max(0, b));
+  board.insets(Math.max(0, t), Math.max(0, b), side);
 }
 let insetKey = '';
 window.addEventListener('resize', () => { insetKey = ''; fitInsets(); });
@@ -331,17 +335,18 @@ function cssDice(roll: Roll) {
   const slot = root.querySelector('#dice-slot');
   if (!slot) return 0;
   const faces = (values: string[]) => values.map((v, i) => `<span class="face f${i}">${v}</span>`).join('');
-  const firm = COMPANIES[roll.company];
+
+  const pipFaces = [1, 6, 3, 4, 2, 5];
   const pips = (n: number) => '<i></i>'.repeat(n);
   const holder = document.createElement('div');
   holder.className = 'css-dice';
-  holder.innerHTML = `<div class="cube colour firm-${roll.company}">${faces(Array(6).fill(iconSvg(firm.icon)))}</div>
-    <div class="cube number">${faces([1, 6, 3, 4, 2, 5].map(n => `<b class="p${n}">${pips(n)}</b>`))}</div>`;
+  holder.innerHTML = `<div class="cube letter">${faces(COMPANIES.map(c => c.letter))}</div>
+    <div class="cube number">${faces(pipFaces.map(n => `<b class="p${n}">${pips(n)}</b>`))}</div>`;
   slot.replaceChildren(holder);
   const finals: Record<number, string> = { 1: 'rotateX(0deg) rotateY(0deg)', 6: 'rotateY(180deg)', 3: 'rotateY(-90deg)', 4: 'rotateY(90deg)', 2: 'rotateX(-90deg)', 5: 'rotateX(90deg)' };
   const cubes = holder.querySelectorAll<HTMLElement>('.cube');
   cubes.forEach((cube, k) => {
-    const end = k === 0 ? finals[1] : finals[roll.die];
+    const end = k === 0 ? finals[pipFaces[roll.company]] : finals[roll.die];
     cube.animate([
       { transform: `translate3d(${k ? 160 : -160}px, -260px, 0) rotateX(820deg) rotateY(540deg)`, offset: 0 },
       { transform: `translate3d(${k ? 50 : -50}px, 0, 0) rotateX(300deg) rotateY(200deg)`, offset: 0.4 },

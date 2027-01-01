@@ -28,7 +28,7 @@ export const clampStop = (stop: number) => Math.max(0, Math.min(TOP, stop));
 
 /**
  * Where a traveller ends after moving `steps` (negative moves down).
- * A slump drops it six rows. Landing on an M lower down the lane shoots it up to the market news row (`jump` is where it landed).
+ * A slump drops it six rows. Landing on a C lower down the lane shoots it up to the market news row (`jump` is where it landed).
  * Anything past 20% lands on the lane's end sign.
  */
 export function moveTraveller(from: number, steps: number): { to: number; slump: boolean; jump?: number } {

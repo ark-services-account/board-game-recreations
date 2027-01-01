@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -65,8 +65,9 @@ async function match(pages: Page[], contexts: BrowserContext[], base: string, co
         all[index].turn?.player === me.id ? 'Your turn' : all[index].players.find(p => p.id === all[index].turn?.player)!.name + '’s turn');
       await expect(page.locator('.seat[aria-current="true"]')).toHaveAttribute('data-value', all[0].turn!.player);
     }
+    const names = (await page.locator('meta[name="flutter-companies"]').getAttribute('content'))!.split('|');
     for (const [slot, stock] of all[index].stocks.entries()) {
-      await expect(page.getByRole('button', { name: COMPANIES[slot].name + ', £' + stock.price + ', ' + stock.supply + ' of ' + stock.total + ' certificates available', exact: true })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: names[slot] + ', £' + stock.price + ', ' + stock.supply + ' of ' + stock.total + ' certificates available', exact: true })).toHaveCount(1);
     }
   }
   return all;
@@ -91,8 +92,6 @@ async function openCompany(page: Page, company: RegExp) {
 }
 
 async function setSwitch(page: Page, label: string, on: boolean) {
-  const news = page.locator('#news-layer').getByRole('button', { name: 'Got it' });
-  if (await news.isVisible()) await news.click();
   await page.getByRole('button', { name: 'Settings' }).click();
   const toggle = page.locator('#dialog').getByRole('switch', { name: label });
   if (await toggle.getAttribute('aria-checked') !== String(on)) await toggle.click();
@@ -209,7 +208,9 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await expect(second.locator('.price-peg[data-peg]')).toHaveCount(6);
     await expect(second.locator('.traveller-peg.stacked')).toHaveCount(6);
     await expect(second.locator('.cell.slump')).toHaveCount(12);
-    await expect(second.locator('.cell.news')).toHaveCount(18);
+    await expect(second.locator('.cell.news .c-mark')).toHaveCount(18);
+    await expect(second.locator('.flat-board .labels')).toHaveCount(2);
+    await expect(second.locator('.board-title')).toHaveText('FLUTTER');
     for (const page of pages) {
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight]);
       expect(size[0]).toBeLessThanOrEqual(size[2]);
@@ -236,11 +237,17 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await expect(phone.getByRole('heading', { name: 'Bluewater Shipping' })).toBeVisible();
     await expect(phone.locator('#dialog').locator('.cert')).toHaveCount(4);
     await expect(phone.getByTestId('cert-count')).toContainText('4 of 4');
+    await expect(phone.locator('.buy-one')).toHaveText('Buy 1 · £110');
+    await expect(phone.locator('.forecast')).toContainText('£80 per certificate');
+    await phone.locator('.browse button').first().tap();
+    await expect(phone.getByRole('heading', { name: COMPANIES[0].name })).toBeVisible();
+    await phone.locator('.browse button').nth(4).tap();
     await phone.waitForTimeout(900);
     await shot(phone, 'phone-certificates');
     await dismiss(phone);
     await phone.locator('.seat').first().tap();
     await expect(phone.locator('#dialog').getByText('Net worth')).toBeVisible();
+    await expect(phone.locator('.wallet .note-100')).toHaveAccessibleName('6 × £100');
     await shot(phone, 'phone-player');
     await dismiss(phone);
     await phone.setViewportSize({ width: 320, height: 640 });
@@ -289,7 +296,6 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await expect.poll(async () => (await state(contexts[0], base, code)).turn?.id).not.toBe(first.turn!.id);
     await host.waitForTimeout(700);
     await shot(host, 'dice');
-    for (const page of [host, phone]) await setSwitch(page, 'Reduced motion', true);
 
     let sawNews = false;
     for (let round = 1; round <= 2; round++) {
@@ -309,6 +315,10 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
             await card.getByRole('button', { name: 'Got it' }).click();
           }
           await expect.poll(async () => (await state(contexts[0], base, code)).hold).toBeNull();
+        }
+        // The first roll can land on C. Acknowledge it on all seats before opening settings.
+        if (round === 1 && turn === 0) {
+          for (const page of [host, phone]) await setSwitch(page, 'Reduced motion', true);
         }
         const roll = mover.getByRole('button', { name: 'Roll dice & end turn' });
         await expect(roll).toBeEnabled({ timeout: 8000 });
@@ -366,6 +376,8 @@ test('solo play goes straight to the board and restores the same seat from the s
   test.setTimeout(30_000);
   test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local bot test');
   const directory = mkdtempSync(join(tmpdir(), 'slump-bots-'));
+  const edition = COMPANIES.map(c => 'Company ' + c.letter);
+  writeFileSync(join(directory, 'flutter-companies.json'), JSON.stringify(edition));
   const port = await freePort();
   const base = 'http://127.0.0.1:' + port;
   const server = spawn(process.execPath, ['src/server.ts'], {
@@ -394,6 +406,10 @@ test('solo play goes straight to the board and restores the same seat from the s
     const game = await state(context, base, code);
     expect(game.phase).toBe('playing');
     expect(game.public).toBe(false);
+    expect(game.settings).toMatchObject({ cash: 300, target: 600 });
+    await expect(page.locator('.quotes button').first()).toHaveAccessibleName(/^Company A, £100/);
+    const tv = await context.request.get(base + '/tv/' + code);
+    expect(await tv.text()).toContain(edition.join('|'));
     expect(game.players.find(p => p.id === game.you)?.portrait).toBe(20);
     await expect(page.locator('.avatars .cast.col-6.row-2')).toBeVisible();
     expect(game.players.map(p => p.bot)).toEqual([undefined, 'medium']);
@@ -533,15 +549,17 @@ test('two independent browser sessions see the same production trade', async ({ 
     const pages = await Promise.all(contexts.map(ctx => ctx.newPage()));
     const code = await create(pages[0], base!);
     await joinRoom(pages[1], base!, code, 'Ben', true);
+    const name = (await pages[0].locator('meta[name="flutter-companies"]').getAttribute('content'))!.split('|')[0];
     await pages[0].getByLabel('Starting cash (£)').fill('600');
+    await pages[0].getByLabel('Target wealth (£)').fill('1200');
     await pages[0].getByRole('button', { name: 'Save settings' }).click();
     await pages[0].getByRole('button', { name: 'Start match' }).click();
     for (const page of pages) await expect(page.getByTestId('turn-status')).toBeVisible();
     const initial = await match(pages, contexts, base!, code, 'playing');
     const active = pages[initial.findIndex(p => p.you === p.turn!.player)];
-    await buyOne(active, /Redcap Railways,/);
+    await buyOne(active, new RegExp('^' + name.replaceAll('.', '\\.') + ','));
     await dismiss(active);
-    for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × Redcap Railways');
+    for (const page of pages) await expect(page.locator('.ticker')).toContainText('bought 1 × ' + name);
     const final = await match(pages, contexts, base!, code, 'playing');
     expect(final[0].stocks[0].supply).toBe(2);
     expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(490);

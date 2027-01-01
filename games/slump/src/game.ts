@@ -290,7 +290,7 @@ function endTurn(room: Room, now: number, rng: Random, changes: Changes, move: s
   log(room, changes, {
     type: 'roll', move, player: actor.id, roll,
     text: actor.name + ' rolled ' + COMPANIES[company].name + ' and a ' + die + ' · ' +
-      (slump ? 'landed on a slump and dropped to ' : jump !== undefined ? 'landed on M at ' + stopLabel(jump) + ' and shot up to the market news row'
+      (slump ? 'landed on a slump and dropped to ' : jump !== undefined ? 'landed on C at ' + stopLabel(jump) + ' and shot up to the market news row'
         : to === TOP ? 'went beyond 20%' : 'moved to ' + stopLabel(to)) +
       (news ? ' · News: ' + news.title + '. ' + news.text : '') + reason,
   });

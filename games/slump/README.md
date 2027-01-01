@@ -6,13 +6,21 @@ Flutter is a browser stock-market dice game for 2 to 8 players. **Play solo** st
 
 The match is one full-screen page built for phones: drag the 3D board to turn it, pinch or scroll to zoom, and tap a lane or its stack of certificates to trade. Player icons along the top (or the left on wide screens) show name and cash, highlight whose turn it is and open that player's portfolio. Leave, activity and settings are icons; leaving asks first.
 
+## The tabletop
+
+The illustrated lid, ruled lanes and pieces are drawn in SVG, canvas and Three.js. The flat board uses the same stops and lane letters. Select a company, then use A–F in its trading window to compare prices, supply and dividends without closing it. The estimate uses the current peg positions. The buy button includes the fee. Tap your balance to see the notes and any loose change.
+
+The reference photos show the opening objective and components. They do not establish a printing date or the complete rules. The digital game keeps its 2–8 seats, optional bots, news deck, fee and round limit. New games start with £300 and a £600 target. Saved games keep their settings.
+
+By default Flutter uses its own company names. For an optional local edition, put `flutter-companies.json` beside the SQLite file and restart the server. Supply a JSON array of six names in lane order A–F, each starting with a letter and containing 2–40 ASCII letters, spaces, full stops or hyphens. The game and TV pages receive these names. Keep the file and reference photos out of Git and public images.
+
 ## The rules
 
 - Six companies (lanes A to F) start at £100 (Par). Each company has one more share certificate than there are players.
-- Each lane runs Bankrupt, £10 to £200, a market news row, then 5%, 5%, 5%, 10%, Slump, 10%, 10%, Slump, 20%. Market news spots (the M marks) sit at £80, £130 and on the news row.
-- On your turn, tap a company to fan out its certificates. Free ones have **Buy**, yours have **Sell**, and other players' are greyed out with the owner's name. One tap trades one certificate at the board price. Buying adds a £10 fee; selling pays the full board price.
-- **Roll dice & end turn** throws a colour die (one company, no market-wide face) and a 1 to 6 die. The company's traveller peg moves up that many rows. Landing exactly on a slump drops it six rows. Landing on a news spot pops a market news card out of the deck on the board's top-right corner for everyone. Play pauses until every human has closed it, or for at most 10 seconds (bots never hold it up). The deck has 150 cards (`src/news.ts`): the owner's 100 traveller headlines, 16 dividend cards (paid straight away, sometimes by several companies at once), 32 price-peg cards and 2 resets. On a traveller card a +N or −N moves that traveller N rows; on a price card it moves the price peg N rows (£10 each, kept between £10 and £200), and a traveller sitting on the price peg moves with it. "Momentum" means rows above the price peg.
-- When a traveller goes beyond 20%, the market closes. Every share pays £5, £10 or £20 by the row its traveller is on. Prices then move: 20% gives +£20, a dividend row +£10, the market news row leaves the price as it is, lower −£10 (−£20 if never rolled), and a traveller pushed below its price peg pulls the price down to it. A company at Bankrupt cancels its shares and relists at £100. Travellers reset to their price pegs. When the match ends, a leaderboard shows every player's place, net worth, cash and shares.
+- Each lane runs Bankrupt, £10 to £200, a market news row, then 5%, 5%, 5%, 10%, Slump, 10%, 10%, Slump, 20%. Market news spots (the C marks for Contingencies) sit at £80, £130 and on the news row.
+- On your turn, tap a company to fan out its certificates. Free ones have **Buy**, yours have **Sell**, and other players' are greyed out with the owner's name. One tap trades one certificate of 100 ordinary shares at the board price. Buying adds a £10 fee; selling pays the full board price.
+- **Roll dice & end turn** throws a black letter die (A–F) and a red number die (1–6). The company's traveller peg moves up that many rows. Landing exactly on a slump drops it six rows. Landing on a news spot pops a market news card out of the deck beside the board for everyone. Play pauses until every human has closed it, or for at most 10 seconds (bots never hold it up). The deck has 150 cards (`src/news.ts`): the owner's 100 traveller headlines, 16 dividend cards (paid straight away, sometimes by several companies at once), 32 price-peg cards and 2 resets. On a traveller card a +N or −N moves that traveller N rows; on a price card it moves the price peg N rows (£10 each, kept between £10 and £200), and a traveller sitting on the price peg moves with it. "Momentum" means rows above the price peg.
+- When a traveller goes beyond 20%, the market closes. Each certificate pays £5, £10 or £20 by the row its traveller is on. Prices then move: 20% gives +£20, a dividend row +£10, the market news row leaves the price as it is, lower −£10 (−£20 if never rolled), and a traveller pushed below its price peg pulls the price down to it. A company at Bankrupt cancels its shares and relists at £100. Travellers reset to their price pegs. When the match ends, a leaderboard shows every player's place, net worth, cash and shares.
 - Wealth is cash plus shares at the board price. The richest player wins when someone reaches the target or the last round closes. Ties share the win.
 - There is no turn pop-up: the player's icon gets a bold TURN ring. Your phone vibrates (Android) and chimes on your turn; both can be switched off separately in Settings (iPhone browsers do not support vibration, so they get a sound and a tab-title marker). The 3D board (Three.js) throws real 3D dice; the flat board, used without WebGL or on request, uses CSS 3D dice.
 - Bots (`src/bot.ts`) act on the server clock (`turn.botAt`), one trade every 1.6 seconds, then roll. Easy trades at random; Medium, Hard and Extreme simulate the rest of the round 12, 80 and 320 times to value each share.
@@ -31,7 +39,7 @@ Anyone with the room code can watch, just as they could join. The watch feed (`/
 
 ## Run locally
 
-Use Node 24.15 or later. From `apps/market-floor`:
+Use Node 24.15 or later. From `games/slump`:
 
 ```sh
 npm ci
@@ -48,7 +56,7 @@ npm run test:browser
 MARKET_LIVE_URL=https://your-host.example npm run test:browser
 ```
 
-The local browser test creates three independent Chromium contexts: a desktop with the 3D board, a reduced-motion context with WebGL disabled (flat board), and an iPhone-sized touch context. It exercises copied invites, settings, the certificate fan, buying and selling from cards, the turn banner, player portfolios, loss of connection, process restart on the same SQLite file, the 3D dice, consistency through two market closes, winners, the final leaderboard and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
+The local browser test creates three independent Chromium contexts: a desktop with the 3D board, a reduced-motion context with WebGL disabled (flat board), and an iPhone-sized touch context. It exercises copied invites, settings, the certificate fan, buying and selling from cards, the turn indicator, player portfolios, loss of connection, process restart on the same SQLite file, the 3D dice, consistency through two market closes, winners, the final leaderboard and rematch. The production test creates a fresh private room from two independent browser contexts and compares the confirmed trade and exchange supply.
 
 ## Server guarantees
 

@@ -2,132 +2,108 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { COMPANIES, initialStocks } from './shared.ts';
 import type { Roll, Stock } from './shared.ts';
-import { LAST_ROW, NEWS_ROW, NEWS_STOPS, PRICE_TOP, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
+import { LAST_ROW, NEWS_ROW, NEWS_STOPS, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
 
 // Board geometry in world units. Lanes run along z; the top of the track is furthest from the camera.
 const LANE = 1;
 const SIDE = 1.5;
-const ROW = 0.42;
-const HEAD = 1.0;
+const ROW = 0.47;
+const HEAD = 1.42;
 const FOOT = 0.6;
 const WIDTH = SIDE * 2 + LANE * COMPANIES.length;
 const LENGTH = HEAD + ROW * (LAST_ROW + 1) + FOOT;
 const Z0 = -LENGTH / 2;
 const SURFACE = 0.32;
-const PX = 110;
+const PX = 168;
 export const laneX = (i: number) => (i - (COMPANIES.length - 1) / 2) * LANE;
 // Beyond 20% the traveller stands on the lane's end sign (the header tile).
-const stopZ = (stop: number) => stop > LAST_ROW ? Z0 + HEAD * 0.45 - (stop - TOP) * HEAD * 0.55 : Z0 + HEAD + (LAST_ROW - stop + 0.5) * ROW;
+const stopZ = (stop: number) => stop > LAST_ROW ? Z0 + (HEAD - .24) - (stop - TOP) * HEAD * 0.55 : Z0 + HEAD + (LAST_ROW - stop + 0.5) * ROW;
 const PEG_TOP = 0.37;
 
-function drawIcon(g: CanvasRenderingContext2D, path: string, cx: number, cy: number, size: number, colour: string) {
-  g.save();
-  g.translate(cx - size / 2, cy - size / 2);
-  g.scale(size / 24, size / 24);
-  g.fillStyle = colour;
-  g.fill(new Path2D(path), 'evenodd');
-  g.restore();
-}
-
+// Print the grid as one texture so holes, rules and both price scales share exactly the same stops.
 function boardTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH * PX;
   canvas.height = LENGTH * PX;
   const g = canvas.getContext('2d')!;
-  const X = (x: number) => (x + WIDTH / 2) * PX;
-  const Y = (z: number) => (z - Z0) * PX;
-  g.fillStyle = '#efe5cc';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  // Side columns
-  for (const left of [true, false]) {
-    const x0 = left ? 0 : X(laneX(COMPANIES.length - 1) + LANE / 2);
-    g.fillStyle = '#1e4a37';
-    g.fillRect(x0, 0, SIDE * PX, canvas.height);
-  }
+  const ink = '#222523';
+  const paper = '#f8eed2';
+  const height = LENGTH - FOOT;
+  g.scale(PX, PX);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (let stop = 0; stop <= LAST_ROW; stop++) {
-    const y = Y(stopZ(stop));
-    const label = TRACK[stop];
-    const band = label.includes('%');
-    const slump = isSlump(stop);
-    for (const left of [true, false]) {
-      const cx = left ? SIDE * PX / 2 : canvas.width - SIDE * PX / 2;
-      if (band || slump || label === 'News' || stop === 10) {
-        g.fillStyle = slump ? '#7d1f1a' : band ? '#b8862b' : label === 'News' ? '#2c6a52' : '#2c6a52';
-        g.fillRect(cx - SIDE * PX / 2 + 6, y - ROW * PX / 2 + 3, SIDE * PX - 12, ROW * PX - 6);
-      }
-      g.fillStyle = band ? '#1b1b14' : '#f4ecd6';
-      const text = label === 'News' ? 'MARKET NEWS' : label === 'Bankrupt' ? 'BANKRUPT' : stop === 10 ? 'PAR 100'
-        : slump ? 'SLUMP' : left || !band ? label.toUpperCase() : label + ' · £' + label.replace('%', '');
-      g.font = (text.length > 7 ? '700 21px' : '700 27px') + ' Georgia, serif';
-      g.fillText(text, cx, y + 1);
-    }
-    // Row rule
-    g.strokeStyle = '#00000022';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(SIDE * PX, y + ROW * PX / 2);
-    g.lineTo(canvas.width - SIDE * PX, y + ROW * PX / 2);
-    g.stroke();
+  function type(text: string, x: number, y: number, size: number, width: number, colour = ink) {
+    g.fillStyle = colour;
+    g.font = 'bold ' + size * 100 + 'px Arial, sans-serif';
+    g.save();
+    g.translate(x, y);
+    g.scale(.01, .01);
+    g.fillText(text, 0, 1, width * 100);
+    g.restore();
   }
-  // Separators between price track, news row and the dividend rows
-  for (const stop of [PRICE_TOP, PRICE_TOP + 1]) {
-    g.fillStyle = '#1b1b14';
-    g.fillRect(0, Y(stopZ(stop)) - ROW * PX / 2 - 3, canvas.width, 6);
+  g.fillStyle = '#add193';
+  g.fillRect(0, 0, WIDTH, LENGTH);
+  g.fillStyle = ink;
+  g.fillRect(0, 0, WIDTH, HEAD - .5);
+  type('F L U T T E R', WIDTH / 2, (HEAD - .5) / 2, .81, 5.7, paper);
+  for (const x of [.85, WIDTH - .85]) {
+    type('✦', x, .45, .35, 1, paper);
+    for (const y of [.21, .7]) g.fillRect(x - .49, y, .98, .018);
   }
   COMPANIES.forEach((firm, i) => {
-    const x0 = X(laneX(i) - LANE / 2) + 5;
-    const w = LANE * PX - 10;
+    const x = WIDTH / 2 + laneX(i);
+    const mark = i === 1 ? paper : ink;
     g.fillStyle = firm.colour;
-    g.fillRect(x0, Y(Z0 + HEAD) - 4, w, (LAST_ROW + 1) * ROW * PX + 8);
-    // header and footer
-    g.fillStyle = firm.colour;
-    g.fillRect(x0, 10, w, HEAD * PX - 20);
-    g.fillRect(x0, canvas.height - FOOT * PX + 8, w, FOOT * PX - 16);
-    g.fillStyle = firm.ink;
-    g.font = '700 40px Georgia, serif';
-    g.fillText(firm.letter, X(laneX(i)), 40);
-    drawIcon(g, firm.icon, X(laneX(i)), 82, 44, firm.ink);
-    g.font = '700 34px Georgia, serif';
-    g.fillText(firm.letter, X(laneX(i)), canvas.height - FOOT * PX / 2);
+    g.fillRect(x - .35, HEAD, .7, height - HEAD);
+    g.strokeStyle = ink;
+    g.lineWidth = .018;
+    g.strokeRect(x - .35, HEAD, .7, height - HEAD);
+    type(firm.letter, x, HEAD - .24, .39, .6);
+    type(firm.letter, x, height + FOOT / 2, .4, .6);
     for (let stop = 0; stop <= LAST_ROW; stop++) {
-      const y = Y(stopZ(stop));
-      const cx = X(laneX(i));
-      g.globalAlpha = 0.22;
-      g.fillStyle = '#000';
-      if (stop % 2 === 0 && !isSlump(stop)) g.fillRect(x0, y - ROW * PX / 2, w, ROW * PX);
-      g.globalAlpha = 1;
+      const y = stopZ(stop) - Z0;
       if (isSlump(stop)) {
-        g.fillStyle = '#00000055';
-        g.fillRect(x0, y - ROW * PX / 2, w, ROW * PX);
-        g.strokeStyle = firm.ink;
-        g.fillStyle = firm.ink;
-        g.lineWidth = 5;
-        for (const dx of [-17, 17]) {
-          g.beginPath();
-          g.moveTo(cx + dx, y - 15);
-          g.lineTo(cx + dx, y + 9);
-          g.stroke();
-          g.beginPath();
-          g.moveTo(cx + dx - 9, y + 6);
-          g.lineTo(cx + dx + 9, y + 6);
-          g.lineTo(cx + dx, y + 18);
-          g.closePath();
-          g.fill();
-        }
+        for (const dx of [-.19, .19]) type('↓', x + dx, y - .019, .47, .23, mark);
       } else if (NEWS_STOPS.includes(stop)) {
-        g.fillStyle = firm.ink;
-        g.font = '900 34px Georgia, serif';
-        g.fillText('M', cx, y + 2);
-      } else {
-        g.fillStyle = '#00000099';
+        g.strokeStyle = mark;
+        g.lineWidth = .069;
         g.beginPath();
-        g.arc(cx, y, 7, 0, Math.PI * 2);
-        g.fill();
+        g.arc(x, y, .161, .64, Math.PI * 2 - .64);
+        g.stroke();
       }
+      g.beginPath();
+      g.arc(x, y, .06, 0, Math.PI * 2);
+      g.lineWidth = .015;
+      g.strokeStyle = '#f9eacfbb';
+      g.stroke();
+      g.fillStyle = '#14151a';
+      g.fill();
     }
   });
+  for (let stop = 0; stop <= LAST_ROW; stop++) {
+    const y = stopZ(stop) - Z0;
+    g.fillStyle = ink;
+    g.fillRect(0, y - ROW / 2, WIDTH, [0, 10, 11, NEWS_ROW, NEWS_ROW + 1].includes(stop) ? .036 : .019);
+    for (const left of [true, false]) {
+      const label = stop === NEWS_ROW ? 'CONTINGENCIES' : stop === 10 ? (left ? 'PAR 100' : '100 PAR') : TRACK[stop].toUpperCase();
+      type(label, left ? SIDE / 2 : WIDTH - SIDE / 2, y + .008, label.length > 7 ? .24 : .35, 1.32);
+    }
+  }
+  g.fillRect(0, height, WIDTH, .026);
+  g.strokeStyle = ink;
+  g.lineWidth = .055;
+  g.strokeRect(0, 0, WIDTH, LENGTH);
+  // Fine paper tooth and the board's folding seam.
+  g.fillStyle = '#31261530';
+  g.fillRect(0, LENGTH / 2, WIDTH, .035);
+  g.fillStyle = '#fff9e56b';
+  g.fillRect(0, LENGTH / 2 + .035, WIDTH, .018);
+  const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const grain = Math.random() * 14 - 7;
+    for (let j = 0; j < 3; j++) pixels.data[i + j] += grain;
+  }
+  g.putImageData(pixels, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -166,24 +142,23 @@ function makeDice(scene: THREE.Scene) {
   const size = 0.86;
   const geometry = new THREE.BoxGeometry(size, size, size, 2, 2, 2);
   const numberMats = PIP_FACES.map(value => new THREE.MeshStandardMaterial({ roughness: 0.3, map: faceTexture(g => {
-    g.fillStyle = value === 1 ? '#c0281f' : '#1b1b1b';
+    g.fillStyle = '#231d21';
     for (const [x, y] of PIPS[value]) {
       g.beginPath();
       g.arc(64 + x * 32, 64 + y * 32, value === 1 ? 17 : 12, 0, Math.PI * 2);
       g.fill();
     }
-  }, '#fbf8f0') }));
-  const colourMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.3, map: faceTexture(g => {
-    drawIcon(g, firm.icon, 64, 58, 66, firm.ink);
-    g.fillStyle = firm.ink;
+  }, '#d93838') }));
+  const letterMats = COMPANIES.map(firm => new THREE.MeshStandardMaterial({ roughness: 0.3, map: faceTexture(g => {
+    g.fillStyle = '#fff8de';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '700 22px Georgia, serif';
-    g.fillText(firm.letter, 64, 108);
-  }, firm.colour) }));
+    g.font = 'bold 86px sans-serif';
+    g.fillText(firm.letter, 64, 69);
+  }, '#19191e') }));
   const numberDie = new THREE.Mesh(geometry, numberMats);
-  const colourDie = new THREE.Mesh(geometry, colourMats);
-  for (const die of [numberDie, colourDie]) {
+  const letterDie = new THREE.Mesh(geometry, letterMats);
+  for (const die of [numberDie, letterDie]) {
     die.castShadow = true;
     die.visible = false;
     scene.add(die);
@@ -213,7 +188,7 @@ function makeDice(scene: THREE.Scene) {
       const near = -Z0;
       const side = Math.random() < 0.5 ? -1 : 1;
       throws = [
-        { mesh: colourDie, start: new THREE.Vector3(-3.4 * side, 6.5, near + 4), bend: new THREE.Vector3(-2.6 * side, 0, stopZ(9)),
+        { mesh: letterDie, start: new THREE.Vector3(-3.4 * side, 6.5, near + 4), bend: new THREE.Vector3(-2.6 * side, 0, stopZ(9)),
           end: new THREE.Vector3(-0.9 * side, 0, stopZ(4)), final: finalFor(company), axis: new THREE.Vector3(1, 0.4, -0.5).normalize(),
           spin: Math.PI * (9 + Math.random() * 3), lag: 0 },
         { mesh: numberDie, start: new THREE.Vector3(3.2 * side, 7, near + 4.4), bend: new THREE.Vector3(2.2 * side, 0, stopZ(8)),
@@ -258,19 +233,19 @@ type Peg = { group: THREE.Group; x: number; base: number; segments: Segment[] };
 /** `tv` fixes the camera for a screen nobody touches; it eases in towards the rolled company's lane and back. */
 export function mountBoard(host: HTMLElement, select: (index: number) => void, fallback: () => void, tv = false) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.setAttribute('aria-hidden', 'true');
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); fallback(); });
   host.append(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 200);
-  const target = new THREE.Vector3(0, 0, 0.4);
-  const tilt = 0.98;
+  const target = new THREE.Vector3(0, SURFACE, 0.84);
+  const tilt = 1.24;
   let distance = 24;
   const place = () => camera.position.set(target.x, target.y + Math.sin(tilt) * distance, target.z + Math.cos(tilt) * distance);
   place();
@@ -291,13 +266,13 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   if (tv) controls.enabled = false;
   controls.update();
 
-  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a4a3f, 1.9));
-  const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
+  scene.add(new THREE.HemisphereLight(0xfff8ef, 0x455257, 1.65));
+  const sun = new THREE.DirectionalLight(0xfff5e4, 1.78);
   sun.position.set(-6, 14, 7);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 10, bottom: -10, near: 1, far: 40 });
-  sun.shadow.bias = -0.0008;
+  sun.shadow.bias = -0.0012;
   scene.add(sun);
 
   const material = (colour: THREE.ColorRepresentation, roughness = 0.55, metalness = 0) =>
@@ -311,7 +286,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   for (let i=0; i<256*256; i++) {
     seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
     const grain = (seed / 4294967296 - 0.5) * 29 + ((i + (i >> 8)) % 4 === 0 ? 6 : 0);
-    swatch.data.set([7 + grain,77 + grain,87 + grain,255], i*4);
+    swatch.data.set([24 + grain,70 + grain,69 + grain,255], i*4);
   }
   fabric.putImageData(swatch,0,0);
   const woven = new THREE.CanvasTexture(cloth);
@@ -344,38 +319,6 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   face.receiveShadow = true;
   scene.add(face);
 
-  // Raised slump arrows and brass news tokens
-  const arrowShape = new THREE.Shape();
-  arrowShape.moveTo(-0.05, 0.12).lineTo(0.05, 0.12).lineTo(0.05, -0.02).lineTo(0.11, -0.02).lineTo(0, -0.14).lineTo(-0.11, -0.02).lineTo(-0.05, -0.02).closePath();
-  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.04, bevelEnabled: false });
-  const arrowMat = material(0xb3261e, 0.4);
-  const brass = material(0xc9a046, 0.3, 0.75);
-  const mShape = new THREE.Shape();
-  [[-0.13, -0.11], [-0.13, 0.11], [-0.07, 0.11], [0, 0.02], [0.07, 0.11], [0.13, 0.11], [0.13, -0.11], [0.08, -0.11],
-    [0.08, 0.03], [0, -0.06], [-0.08, 0.03], [-0.08, -0.11]].forEach(([x, y], k) => k ? mShape.lineTo(x, y) : mShape.moveTo(x, y));
-  mShape.closePath();
-  const mGeo = new THREE.ExtrudeGeometry(mShape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
-  COMPANIES.forEach((_, i) => {
-    for (let stop = 0; stop <= LAST_ROW; stop++) {
-      if (isSlump(stop)) {
-        for (const dx of [-0.16, 0.16]) {
-          const arrow = new THREE.Mesh(arrowGeo, arrowMat);
-          arrow.rotation.x = -Math.PI / 2;
-          arrow.position.set(laneX(i) + dx, SURFACE + 0.001, stopZ(stop) + 0.0);
-          arrow.castShadow = true;
-          scene.add(arrow);
-        }
-      }
-      if (NEWS_STOPS.includes(stop)) {
-        const c = new THREE.Mesh(mGeo, brass);
-        c.rotation.x = -Math.PI / 2;
-        c.position.set(laneX(i), SURFACE + 0.03, stopZ(stop));
-        c.castShadow = true;
-        scene.add(c);
-      }
-    }
-  });
-
   // Lane highlight
   const glow = new THREE.Mesh(new THREE.BoxGeometry(LANE * 0.98, 0.02, ROW * (LAST_ROW + 1) + HEAD),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
@@ -383,26 +326,34 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   glow.visible = false;
   scene.add(glow);
 
-  // Pegs: a squat disc-topped price peg and a tall pawn-shaped traveller, different shapes so colour is not needed.
+  // Pegs: a squat disc-topped price peg and a rounded traveller, different shapes so colour is not needed.
   const priceGeo = new THREE.CylinderGeometry(0.14, 0.17, 0.3, 20);
   const priceCap = new THREE.CylinderGeometry(0.2, 0.2, 0.07, 24);
-  const travelGeo = new THREE.ConeGeometry(0.17, 0.62, 20);
-  const travelHead = new THREE.SphereGeometry(0.13, 20, 14);
+  const priceInset = new THREE.CylinderGeometry(.115, .115, .012, 24);
+  const rimInk = material(0x202327);
+  const ivory = material(0xfff2ca);
+  const travelGeo = new THREE.CylinderGeometry(.19, .19, .29, 32);
+  const travelHead = new THREE.SphereGeometry(.19, 32, 16, 0, 2 * Math.PI, 0, Math.PI / 2);
   const pegs: { price: Peg; traveller: Peg }[] = COMPANIES.map((firm, i) => {
     const mat = material(firm.colour, 0.35, 0.05);
-    const trim = material(firm.ink === '#ffffff' ? 0xf7f1e1 : 0x22262b, 0.3);
+    const trim = i === 2 ? rimInk : ivory;
     const price = new THREE.Group();
     const stem = new THREE.Mesh(priceGeo, mat);
     stem.position.y = 0.13;
-    const cap = new THREE.Mesh(priceCap, trim);
+    const cap = new THREE.Mesh(priceCap, rimInk);
     cap.position.y = 0.33;
-    price.add(stem, cap);
+    const inset = new THREE.Mesh(priceInset, ivory);
+    inset.position.y = .365;
+    price.add(stem, cap, inset);
     const traveller = new THREE.Group();
-    const cone = new THREE.Mesh(travelGeo, mat);
-    cone.position.y = 0.31;
-    const head = new THREE.Mesh(travelHead, trim);
-    head.position.y = 0.68;
-    traveller.add(cone, head);
+    const barrel = new THREE.Mesh(travelGeo, mat);
+    barrel.position.y = .155;
+    const head = new THREE.Mesh(travelHead, mat);
+    head.position.y = .3;
+    head.scale.y = .65;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.205, .205, .052, 32), trim);
+    rim.position.y = .035;
+    traveller.add(barrel, head, rim);
     for (const group of [price, traveller]) {
       group.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = true; });
       scene.add(group);
@@ -413,103 +364,69 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     };
   });
 
-  // Piles of unsold certificates at the head of each lane.
-  const certGeo = new THREE.BoxGeometry(0.84, 0.035, 0.58);
-  const CARD_GAP = 0.07;
-  const certMats = COMPANIES.map(firm => {
+  // Deal each company's remaining certificates beside the board. The ribbon, letter and number
+  // belong to the paper itself so they rotate with the table.
+  const paper = material(0xf4ecd6, 0.8);
+  const certGeo = new THREE.BoxGeometry(1.65, .035, 2.2);
+  const piles = COMPANIES.map((firm, i) => {
+    const group = new THREE.Group();
+    group.position.set(i < 3 ? -5.9 : 5.9, 0, (i % 3 - 1) * 2.73);
+    group.rotation.y = [.1, -.06, .08, -.09, .07, -.12][i];
+    scene.add(group);
+    const [first, ...rest] = firm.name.toUpperCase().split(' ');
     const map = faceTexture(g => {
-      g.fillStyle = '#f7f0dc';
-      g.fillRect(14, 14, 100, 100);
-      drawIcon(g, firm.icon, 64, 64, 64, firm.colour === '#f2eee2' ? '#7d725a' : firm.colour);
-    }, firm.colour === '#f2eee2' ? '#9b8f6c' : firm.colour);
-    return [material(0xe9dfc6), material(0xe9dfc6), new THREE.MeshStandardMaterial({ map, roughness: 0.8 }), material(0xe9dfc6), material(0xe9dfc6), material(0xe9dfc6)];
+      g.textAlign = 'center';
+      g.fillStyle = firm.colour;
+      g.strokeStyle = '#3d382e';
+      g.lineWidth = 1;
+      for (const [y, bend] of [[18, -13], [72, 17]]) {
+        g.beginPath();
+        g.moveTo(0, y);
+        g.quadraticCurveTo(64, y + bend, 128, y);
+        g.lineTo(128, y + 15);
+        g.quadraticCurveTo(64, y + bend + 15, 0, y + 15);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = firm.ink;
+      g.font = 'bold 11px sans-serif';
+      g.fillText(first, 64, 23, 110);
+      g.fillText(rest.join(' '), 64, 91, 110);
+      g.fillStyle = '#292824';
+      g.font = 'bold 33px serif';
+      g.fillText(firm.letter, 64, 59);
+      g.font = 'bold 9px sans-serif';
+      g.fillText('CERTIFICATE', 64, 71);
+      g.fillText('100 SHARES', 64, 112);
+    }, '#fff8e7');
+    const front = new THREE.MeshStandardMaterial({ map });
+    return { group, front };
   });
-  const piles: THREE.Group[] = COMPANIES.map((_, i) => {
-    const pile = new THREE.Group();
-    pile.position.set(laneX(i), 0, Z0 - 0.85);
-    pile.userData.index = i;
-    scene.add(pile);
-    return pile;
-  });
-  // A floating count above each pile so you can see at a glance how many certificates are left.
-  const labels = COMPANIES.map((_, i) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 96;
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-    sprite.scale.set(0.9, 0.675, 1);
-    sprite.renderOrder = 5;
-    sprite.position.set(laneX(i), 0.6, Z0 - 0.85);
-    sprite.userData.index = i;
-    scene.add(sprite);
-    return { canvas, texture, sprite };
-  });
-  function label(i: number, count: number, total: number) {
-    const { canvas, texture } = labels[i];
-    const g = canvas.getContext('2d')!;
-    g.clearRect(0, 0, 128, 96);
-    g.fillStyle = count ? '#fffdf6' : '#c9c1ad';
-    g.strokeStyle = '#1d2721';
-    g.lineWidth = 5;
-    g.beginPath();
-    g.roundRect(8, 8, 112, 80, 22);
-    g.fill();
-    g.stroke();
-    g.fillStyle = '#1d2721';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = '800 46px system-ui, sans-serif';
-    g.fillText(count + '/' + total, 64, 50);
-    texture.needsUpdate = true;
-  }
-  function stackPile(i: number, count: number, total: number) {
-    const pile = piles[i];
-    label(i, count, total);
-    labels[i].sprite.position.y = 0.45 + count * CARD_GAP;
-    if (pile.children.length === count) return;
-    pile.clear();
+  function stackPile(i: number, count: number) {
+    const { group, front } = piles[i];
+    if (group.children.length === count) return;
+    group.clear();
     for (let k = 0; k < count; k++) {
-      const card = new THREE.Mesh(certGeo, certMats[i]);
-      card.position.set((k % 2 ? 0.025 : -0.025), 0.02 + k * CARD_GAP, (k % 3 - 1) * 0.02);
-      card.rotation.y = (k % 3 - 1) * 0.06;
-      card.castShadow = true;
+      const card = new THREE.Mesh(certGeo, [paper, paper, front, paper, paper, paper]);
+      card.position.set((k % 2) * .035, .02 + k * .04, (k % 3 - 1) * .04);
+      card.rotation.y = (k % 3 - 1) * .045;
+      card.castShadow = card.receiveShadow = true;
       card.userData.index = i;
-      pile.add(card);
+      group.add(card);
     }
   }
-
-  // Stand-up company signs at the far end of each lane. A sign jumps when the dice pick its company.
-  const standees = COMPANIES.map((firm, i) => {
-    const front = faceTexture(g => {
-      g.fillStyle = '#fffdf4';
-      g.beginPath();
-      g.arc(64, 64, 52, 0, Math.PI * 2);
-      g.fill();
-      drawIcon(g, firm.icon, 64, 64, 64, firm.colour === '#f2eee2' ? '#7d725a' : firm.colour);
-    }, firm.colour === '#f2eee2' ? '#d8cfb4' : firm.colour);
-    const side = material(firm.colour === '#f2eee2' ? 0xd8cfb4 : firm.colour, 0.45);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.07), [side, side, side, side,
-      new THREE.MeshStandardMaterial({ map: front, roughness: 0.5 }), side]);
-    sign.position.y = 0.62;
-    sign.castShadow = true;
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.1, 24), material(0x2b2f2c, 0.5, 0.3));
-    foot.position.y = 0.05;
-    foot.castShadow = true;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 10), material(0x2b2f2c, 0.5, 0.3));
-    post.position.y = 0.16;
-    const group = new THREE.Group();
-    group.add(foot, post, sign);
-    group.position.set(laneX(i), 0, Z0 - 1.75);
-    group.rotation.x = -0.12;
-    group.traverse(o => { o.userData.index = i; });
-    scene.add(group);
-    return group;
-  });
   let jump: { i: number; start: number } | null = null;
 
-  // The market news deck: a stack of cards; the top one lifts off and flips when someone lands on an M.
+  // The yellow dice cup is hollow, with a rolled lip.
+  const cup = new THREE.Mesh(new THREE.LatheGeometry([
+    [.01, 0], [.51, 0], [.68, 1.75], [.7, 1.79], [.68, 1.83], [.61, 1.81], [.45, .09], [.01, .09],
+  ].map(([x, y]) => new THREE.Vector2(x, y)), 48), material(0xffcf27, .35));
+  cup.position.set(-5.82, 0, -5.8);
+  cup.castShadow = cup.receiveShadow = true;
+  scene.add(cup);
+
+  // The market news deck: a stack of cards; the top one lifts off and flips when someone lands on a C.
   const newsFace = faceTexture(g => {
     g.fillStyle = '#1e4a37';
     g.fillRect(10, 10, 108, 108);
@@ -517,20 +434,21 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = '900 64px Georgia, serif';
-    g.fillText('M', 64, 58);
+    g.fillText('C', 64, 58);
     g.font = '700 15px Georgia, serif';
     g.fillText('MARKET NEWS', 64, 102);
   }, '#f2c230');
-  const newsGeo = new THREE.BoxGeometry(0.95, 0.03, 0.68);
-  const paper = material(0xf4ecd6, 0.8);
+  const newsGeo = new THREE.BoxGeometry(1.68, 0.03, 2.25);
   const newsMats = [paper, paper, new THREE.MeshStandardMaterial({ map: newsFace, roughness: 0.6 }), paper, paper, paper];
-  const deckSpot = new THREE.Vector3(WIDTH / 2 - SIDE / 2, SURFACE, Z0 + HEAD / 2 + 0.05);
+  const deck = new THREE.Group();
+  deck.position.set(5.88, 0, -5.55);
+  scene.add(deck);
   for (let k = 0; k < 7; k++) {
     const card = new THREE.Mesh(newsGeo, newsMats);
-    card.position.set(deckSpot.x + (k % 2 ? 0.01 : -0.01), SURFACE + 0.02 + k * 0.032, deckSpot.z);
+    card.position.set(k % 2 ? 0.01 : -0.01, 0.02 + k * 0.032, 0);
     card.rotation.y = (k % 3 - 1) * 0.04;
     card.castShadow = true;
-    scene.add(card);
+    deck.add(card);
   }
   const flyer = new THREE.Mesh(newsGeo, newsMats);
   flyer.visible = false;
@@ -590,7 +508,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     pegs.forEach((peg, i) => {
       slide(peg.price, stopOf(next[i].price), start, 600);
       slide(peg.traveller, next[i].traveller, start, 600);
-      stackPile(i, next[i].supply, next[i].total);
+      stackPile(i, next[i].supply);
     });
     dirty = true;
   }
@@ -622,9 +540,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     moving = dice.frame(now) || moving;
     if (jump) {
       const t = (now - jump.start) / 700;
-      const sign = standees[jump.i];
-      if (t >= 1) { sign.position.y = 0; sign.rotation.y = 0; jump = null; }
-      else if (t >= 0) { sign.position.y = Math.sin(Math.PI * t) * 0.7; sign.rotation.y = t * Math.PI * 2; }
+      const stack = piles[jump.i].group;
+      if (t >= 1) { stack.position.y = 0; jump = null; }
+      else if (t >= 0) { stack.position.y = Math.sin(Math.PI * t) * 0.7; }
       moving = true;
     }
     if (flip !== null) {
@@ -633,7 +551,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       else if (t >= 0) {
         flyer.visible = true;
         const e = 1 - (1 - t) ** 2;
-        flyer.position.set(deckSpot.x - e * 2.2, SURFACE + 0.3 + Math.sin(Math.PI * Math.min(1, t * 1.3)) * 2.4 + e * 1.2, deckSpot.z + e * 4);
+        flyer.position.set(deck.position.x - e * 2.2, SURFACE + 0.3 + Math.sin(Math.PI * Math.min(1, t * 1.3)) * 2.4 + e * 1.2, deck.position.z + e * 4);
         flyer.rotation.set(-e * Math.PI * 1.35, e * 0.6, e * 0.3);
         flyer.scale.setScalar(1 + e * 1.4);
       }
@@ -667,14 +585,17 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
 
   let top = 0.97;
   let bottom = -0.97;
+  let sideInset = 0;
   function fit() {
     if (!host.clientWidth || !host.clientHeight) return;
     renderer.setSize(host.clientWidth, host.clientHeight, false);
     camera.aspect = host.clientWidth / host.clientHeight;
-    camera.updateProjectionMatrix();
-    // The far corners are raised to cover the certificate stacks and their counts.
-    const corners = [[-WIDTH / 2 - 0.3, 1.5, Z0 - 2.2], [WIDTH / 2 + 0.3, 1.5, Z0 - 2.2], [-WIDTH / 2 - 0.4, 0, -Z0 + 0.4], [WIDTH / 2 + 0.4, 0, -Z0 + 0.4]]
-      .map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    // Centre the board in the usable area even when the controls above and below differ in height.
+    const h = host.clientHeight;
+    camera.setViewOffset(host.clientWidth, h, 0, (top + bottom) * h / 4, host.clientWidth, h);
+    const corners = [-1, 1].flatMap(side => [-1, 1].map(end =>
+      new THREE.Vector3(side * (WIDTH / 2 + .38), SURFACE, end * (LENGTH / 2 + .4))));
+    const limit = .97 - 2 * sideInset / host.clientWidth;
     let low = 6;
     let high = 90;
     for (let k = 0; k < 24; k++) {
@@ -684,12 +605,21 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       camera.updateMatrixWorld();
       const fits = corners.every(c => {
         const p = c.clone().project(camera);
-        return Math.abs(p.x) <= 0.97 && p.y <= top && p.y >= bottom;
+        return Math.abs(p.x) <= limit && p.y <= top && p.y >= bottom;
       });
       if (fits) high = distance; else low = distance;
     }
     distance = high;
     place();
+    // Use any space left beside the board for the accessories.
+    camera.updateMatrixWorld();
+    const available = limit / new THREE.Vector3(1, .35, 4).project(camera).x;
+    const scale = THREE.MathUtils.clamp((available - 4.98) / 2.02, 0, 1);
+    for (const item of [cup, deck, ...piles.map(p => p.group)]) {
+      item.visible = scale > .42;
+      item.scale.setScalar(scale);
+      item.position.x = Math.sign(item.position.x) * (4.95 + .95 * scale);
+    }
     controls.target.copy(target);
     controls.minDistance = distance * 0.35;
     controls.maxDistance = distance * 1.5;
@@ -708,7 +638,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const bounds = renderer.domElement.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -(event.clientY - bounds.top) / bounds.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
-    const hit = ray.intersectObjects([...labels.map(l => l.sprite), ...piles, ...standees, face], true)[0];
+    const hit = ray.intersectObjects([...piles.map(p => p.group).filter(group => group.visible), face], true)[0];
     if (!hit) return;
     const pile = hit.object.userData.index;
     if (typeof pile === 'number') return select(pile);
@@ -748,7 +678,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       at = hops(t, roll.slump ? roll.to + SLUMP_DROP : roll.landed ?? roll.to, at);
       if (roll.slump) { slide(t, roll.to, at + 150, 650); at += 800; }
       if (roll.landed !== undefined) {
-        // Landed on an M: shoot up to the market news row.
+        // Landed on a C: shoot up to the market news row.
         t.segments.push({ from: roll.landed, to: NEWS_ROW, start: at + 200, dur: 650, hop: true });
         at += 900;
       }
@@ -777,7 +707,8 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       return { duration: busyUntil - now, newsAt };
     },
     /** Keep the board clear of the HUD: pixels covered at the top and bottom of the canvas. */
-    insets(topPx: number, bottomPx: number) {
+    insets(topPx: number, bottomPx: number, sidePx: number) {
+      sideInset = sidePx;
       const h = host.clientHeight || 1;
       top = 0.97 - 2 * topPx / h;
       bottom = -0.97 + 2 * bottomPx / h;
@@ -790,6 +721,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
       cancelAnimationFrame(frame);
       resize.disconnect();
       controls.dispose();
+      // Sold-out piles no longer have a mesh in the scene.
+      certGeo.dispose();
+      for (const { front } of piles) { front.map?.dispose(); front.dispose(); }
       scene.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
         object.geometry.dispose();

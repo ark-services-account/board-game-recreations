@@ -146,7 +146,7 @@ function sideView(r: Watch) {
     const shares = p.lots.reduce((a, b) => a + b, 0);
     return `<li class="${turn ? 'turn' : ''}${p.online || p.bot ? '' : ' away'}">
       <span class="place">${place}</span>${face(p, index)}
-      <div class="who"><b>${safe(p.name)}</b><small>${money(p.cash)} cash · ${shares} share${shares === 1 ? '' : 's'}</small>
+      <div class="who"><b>${safe(p.name)}</b><small>${money(p.cash)} cash · ${shares} certificate${shares === 1 ? '' : 's'}</small>
         <span class="bar"><i class="seat-${index % 8}" data-w="${Math.min(100, Math.round(p.wealth / target * 100))}"></i></span></div>
       <span class="worth">${money(p.wealth)}</span></li>`;
   }).join('');
