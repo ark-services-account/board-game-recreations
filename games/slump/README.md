@@ -8,7 +8,7 @@ The match is one full-screen page built for phones: drag the 3D board to turn it
 
 ## The tabletop
 
-The illustrated lid, ruled lanes and pieces are drawn in SVG, canvas and Three.js. The flat board uses the same stops and lane letters. Select a company, then use A–F in its trading window to compare prices, supply and dividends without closing it. The estimate uses the current peg positions. The buy button includes the fee. Tap your balance to see the notes and any loose change.
+The illustrated lid, ruled lanes and pieces are drawn in SVG, canvas and Three.js. Both the flat and 3D boards use the same SVG drawing from `src/print.ts`. Each company shows the number of certificates left to buy separately from the number you hold. A red “0 left” means all are held. You can still open that company to sell. Select a company, then use A–F in its trading window to compare prices, supply and dividends without closing it. The estimate uses the current peg positions. The buy button includes the fee. Tap your balance to see the notes and any loose change.
 
 The reference photos show the opening objective and components. They do not establish a printing date or the complete rules. The digital game keeps its 2–8 seats, optional bots, news deck, fee and round limit. New games start with £300 and a £600 target. Saved games keep their settings.
 

@@ -2,113 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { COMPANIES, initialStocks } from './shared.ts';
 import type { Roll, Stock } from './shared.ts';
-import { LAST_ROW, NEWS_ROW, NEWS_STOPS, SLUMP_DROP, TOP, TRACK, isSlump, stopOf } from './track.ts';
+import { LAST_ROW, NEWS_ROW, SLUMP_DROP, TOP, stopOf } from './track.ts';
+import { HEAD, LENGTH, ROW, WIDTH, boardPrint, laneX, stopZ } from './print.ts';
 
-// Board geometry in world units. Lanes run along z; the top of the track is furthest from the camera.
-const LANE = 1;
-const SIDE = 1.5;
-const ROW = 0.47;
-const HEAD = 1.42;
-const FOOT = 0.6;
-const WIDTH = SIDE * 2 + LANE * COMPANIES.length;
-const LENGTH = HEAD + ROW * (LAST_ROW + 1) + FOOT;
 const Z0 = -LENGTH / 2;
-const SURFACE = 0.32;
-const PX = 168;
-export const laneX = (i: number) => (i - (COMPANIES.length - 1) / 2) * LANE;
-// Beyond 20% the traveller stands on the lane's end sign (the header tile).
-const stopZ = (stop: number) => stop > LAST_ROW ? Z0 + (HEAD - .24) - (stop - TOP) * HEAD * 0.55 : Z0 + HEAD + (LAST_ROW - stop + 0.5) * ROW;
-const PEG_TOP = 0.37;
-
-// Print the grid as one texture so holes, rules and both price scales share exactly the same stops.
-function boardTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH * PX;
-  canvas.height = LENGTH * PX;
-  const g = canvas.getContext('2d')!;
-  const ink = '#222523';
-  const paper = '#f8eed2';
-  const height = LENGTH - FOOT;
-  g.scale(PX, PX);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  function type(text: string, x: number, y: number, size: number, width: number, colour = ink) {
-    g.fillStyle = colour;
-    g.font = 'bold ' + size * 100 + 'px Arial, sans-serif';
-    g.save();
-    g.translate(x, y);
-    g.scale(.01, .01);
-    g.fillText(text, 0, 1, width * 100);
-    g.restore();
-  }
-  g.fillStyle = '#add193';
-  g.fillRect(0, 0, WIDTH, LENGTH);
-  g.fillStyle = ink;
-  g.fillRect(0, 0, WIDTH, HEAD - .5);
-  type('F L U T T E R', WIDTH / 2, (HEAD - .5) / 2, .81, 5.7, paper);
-  for (const x of [.85, WIDTH - .85]) {
-    type('✦', x, .45, .35, 1, paper);
-    for (const y of [.21, .7]) g.fillRect(x - .49, y, .98, .018);
-  }
-  COMPANIES.forEach((firm, i) => {
-    const x = WIDTH / 2 + laneX(i);
-    const mark = i === 1 ? paper : ink;
-    g.fillStyle = firm.colour;
-    g.fillRect(x - .35, HEAD, .7, height - HEAD);
-    g.strokeStyle = ink;
-    g.lineWidth = .018;
-    g.strokeRect(x - .35, HEAD, .7, height - HEAD);
-    type(firm.letter, x, HEAD - .24, .39, .6);
-    type(firm.letter, x, height + FOOT / 2, .4, .6);
-    for (let stop = 0; stop <= LAST_ROW; stop++) {
-      const y = stopZ(stop) - Z0;
-      if (isSlump(stop)) {
-        for (const dx of [-.19, .19]) type('↓', x + dx, y - .019, .47, .23, mark);
-      } else if (NEWS_STOPS.includes(stop)) {
-        g.strokeStyle = mark;
-        g.lineWidth = .069;
-        g.beginPath();
-        g.arc(x, y, .161, .64, Math.PI * 2 - .64);
-        g.stroke();
-      }
-      g.beginPath();
-      g.arc(x, y, .06, 0, Math.PI * 2);
-      g.lineWidth = .015;
-      g.strokeStyle = '#f9eacfbb';
-      g.stroke();
-      g.fillStyle = '#14151a';
-      g.fill();
-    }
-  });
-  for (let stop = 0; stop <= LAST_ROW; stop++) {
-    const y = stopZ(stop) - Z0;
-    g.fillStyle = ink;
-    g.fillRect(0, y - ROW / 2, WIDTH, [0, 10, 11, NEWS_ROW, NEWS_ROW + 1].includes(stop) ? .036 : .019);
-    for (const left of [true, false]) {
-      const label = stop === NEWS_ROW ? 'CONTINGENCIES' : stop === 10 ? (left ? 'PAR 100' : '100 PAR') : TRACK[stop].toUpperCase();
-      type(label, left ? SIDE / 2 : WIDTH - SIDE / 2, y + .008, label.length > 7 ? .24 : .35, 1.32);
-    }
-  }
-  g.fillRect(0, height, WIDTH, .026);
-  g.strokeStyle = ink;
-  g.lineWidth = .055;
-  g.strokeRect(0, 0, WIDTH, LENGTH);
-  // Fine paper tooth and the board's folding seam.
-  g.fillStyle = '#31261530';
-  g.fillRect(0, LENGTH / 2, WIDTH, .035);
-  g.fillStyle = '#fff9e56b';
-  g.fillRect(0, LENGTH / 2 + .035, WIDTH, .018);
-  const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const grain = Math.random() * 14 - 7;
-    for (let j = 0; j < 3; j++) pixels.data[i + j] += grain;
-  }
-  g.putImageData(pixels, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
+const SURFACE = .19;
+const PEG_TOP = .37;
+const EDGE = .18;
 
 function faceTexture(draw: (g: CanvasRenderingContext2D) => void, background: string) {
   const canvas = document.createElement('canvas');
@@ -243,9 +143,9 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   host.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 200);
-  const target = new THREE.Vector3(0, SURFACE, 0.84);
-  const tilt = 1.24;
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 200);
+  const target = new THREE.Vector3(0, SURFACE, 0);
+  const tilt = 1.1;
   let distance = 24;
   const place = () => camera.position.set(target.x, target.y + Math.sin(tilt) * distance, target.z + Math.cos(tilt) * distance);
   place();
@@ -297,22 +197,20 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   table.rotation.x = -Math.PI / 2;
   table.receiveShadow = true;
   scene.add(table);
-  const wood = material(0x6b3f22, 0.5);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 0.5, SURFACE - 0.02, LENGTH + 0.5), wood);
-  body.position.y = (SURFACE - 0.02) / 2;
+  // Thin cloth binding around a cream paper margin, flush with the playing surface.
+  const body = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 2 * EDGE, SURFACE - .02, LENGTH + 2 * EDGE), material(0x452c38));
+  body.position.y = (SURFACE - .02) / 2;
   body.castShadow = body.receiveShadow = true;
   scene.add(body);
-  for (const [w, d, x, z] of [[WIDTH + 0.7, 0.3, 0, Z0 - 0.2], [WIDTH + 0.7, 0.3, 0, -Z0 + 0.2],
-    [0.3, LENGTH + 0.1, -WIDTH / 2 - 0.2, 0], [0.3, LENGTH + 0.1, WIDTH / 2 + 0.2, 0]]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), material(0x4a2a15, 0.42));
-    rail.position.set(x, SURFACE + 0.04, z);
-    rail.castShadow = rail.receiveShadow = true;
-    scene.add(rail);
-    const inlay = new THREE.Mesh(new THREE.BoxGeometry(w > d ? w : 0.052,0.018,d > w ? d : 0.052),material(0xffcf65,0.36,0.28));
-    inlay.position.set(x,SURFACE+0.125,z);
-    scene.add(inlay);
-  }
-  const faceMap = boardTexture();
+  const margin = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + .22, .016, LENGTH + .22), material(0xf6edd8));
+  margin.position.y = SURFACE - .012;
+  margin.receiveShadow = true;
+  scene.add(margin);
+
+  const faceMap = new THREE.TextureLoader().load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(boardPrint),
+    () => { dirty = true; }, undefined, fallback);
+  faceMap.colorSpace = THREE.SRGBColorSpace;
+  faceMap.anisotropy = 8;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, LENGTH), new THREE.MeshStandardMaterial({ map: faceMap, roughness: 0.7 }));
   face.rotation.x = -Math.PI / 2;
   face.position.y = SURFACE;
@@ -320,20 +218,20 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
   scene.add(face);
 
   // Lane highlight
-  const glow = new THREE.Mesh(new THREE.BoxGeometry(LANE * 0.98, 0.02, ROW * (LAST_ROW + 1) + HEAD),
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.02, ROW * (LAST_ROW + 1) + HEAD),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false }));
   glow.position.set(0, SURFACE + 0.012, Z0 + (ROW * (LAST_ROW + 1) + HEAD) / 2);
   glow.visible = false;
   scene.add(glow);
 
   // Pegs: a squat disc-topped price peg and a rounded traveller, different shapes so colour is not needed.
-  const priceGeo = new THREE.CylinderGeometry(0.14, 0.17, 0.3, 20);
-  const priceCap = new THREE.CylinderGeometry(0.2, 0.2, 0.07, 24);
+  const priceGeo = new THREE.CylinderGeometry(.225, .225, .3, 32);
+  const priceCap = new THREE.CylinderGeometry(.225, .225, .07, 32);
   const priceInset = new THREE.CylinderGeometry(.115, .115, .012, 24);
   const rimInk = material(0x202327);
   const ivory = material(0xfff2ca);
-  const travelGeo = new THREE.CylinderGeometry(.19, .19, .29, 32);
-  const travelHead = new THREE.SphereGeometry(.19, 32, 16, 0, 2 * Math.PI, 0, Math.PI / 2);
+  const travelGeo = new THREE.CylinderGeometry(.225, .225, .29, 32);
+  const travelHead = new THREE.SphereGeometry(.225, 32, 16, 0, 2 * Math.PI, 0, Math.PI / 2);
   const pegs: { price: Peg; traveller: Peg }[] = COMPANIES.map((firm, i) => {
     const mat = material(firm.colour, 0.35, 0.05);
     const trim = i === 2 ? rimInk : ivory;
@@ -351,7 +249,7 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const head = new THREE.Mesh(travelHead, mat);
     head.position.y = .3;
     head.scale.y = .65;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.205, .205, .052, 32), trim);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.23, .23, .036, 32), trim);
     rim.position.y = .035;
     traveller.add(barrel, head, rim);
     for (const group of [price, traveller]) {
@@ -594,12 +492,16 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     const h = host.clientHeight;
     camera.setViewOffset(host.clientWidth, h, 0, (top + bottom) * h / 4, host.clientWidth, h);
     const corners = [-1, 1].flatMap(side => [-1, 1].map(end =>
-      new THREE.Vector3(side * (WIDTH / 2 + .38), SURFACE, end * (LENGTH / 2 + .4))));
+      new THREE.Vector3(side * (WIDTH / 2 + EDGE), SURFACE, end * (LENGTH / 2 + EDGE))));
     const limit = .97 - 2 * sideInset / host.clientWidth;
     let low = 6;
     let high = 90;
     for (let k = 0; k < 24; k++) {
       distance = (low + high) / 2;
+      // Centre the projected top and bottom edges, accounting for perspective.
+      const half = LENGTH / 2 + EDGE;
+      const d = distance / Math.cos(tilt);
+      target.z = (Math.sqrt(d * d + 4 * half * half) - d) / 2;
       place();
       camera.lookAt(target);
       camera.updateMatrixWorld();
@@ -614,11 +516,12 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     // Use any space left beside the board for the accessories.
     camera.updateMatrixWorld();
     const available = limit / new THREE.Vector3(1, .35, 4).project(camera).x;
-    const scale = THREE.MathUtils.clamp((available - 4.98) / 2.02, 0, 1);
+    const edge = WIDTH / 2 + EDGE + .19;
+    const scale = THREE.MathUtils.clamp((available - edge) / 2.02, 0, 1);
     for (const item of [cup, deck, ...piles.map(p => p.group)]) {
       item.visible = scale > .42;
       item.scale.setScalar(scale);
-      item.position.x = Math.sign(item.position.x) * (4.95 + .95 * scale);
+      item.position.x = Math.sign(item.position.x) * (edge + .98 * scale);
     }
     controls.target.copy(target);
     controls.minDistance = distance * 0.35;
@@ -642,8 +545,8 @@ export function mountBoard(host: HTMLElement, select: (index: number) => void, f
     if (!hit) return;
     const pile = hit.object.userData.index;
     if (typeof pile === 'number') return select(pile);
-    const lane = Math.round(hit.point.x / LANE + (COMPANIES.length - 1) / 2);
-    if (lane >= 0 && lane < COMPANIES.length && Math.abs(hit.point.x - laneX(lane)) <= LANE / 2) select(lane);
+    const lane = Math.round(hit.point.x + (COMPANIES.length - 1) / 2);
+    if (lane >= 0 && lane < COMPANIES.length && Math.abs(hit.point.x - laneX(lane)) <= .5) select(lane);
   });
   frame = requestAnimationFrame(draw);
   apply(stocks, 0);

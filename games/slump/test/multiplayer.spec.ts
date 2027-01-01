@@ -66,6 +66,7 @@ async function match(pages: Page[], contexts: BrowserContext[], base: string, co
       await expect(page.locator('.seat[aria-current="true"]')).toHaveAttribute('data-value', all[0].turn!.player);
     }
     const names = (await page.locator('meta[name="flutter-companies"]').getAttribute('content'))!.split('|');
+    await expect(page.locator('.quotes .remaining')).toHaveText(all[index].stocks.map(stock => stock.supply + ' left'));
     for (const [slot, stock] of all[index].stocks.entries()) {
       await expect(page.getByRole('button', { name: names[slot] + ', £' + stock.price + ', ' + stock.supply + ' of ' + stock.total + ' certificates available', exact: true })).toHaveCount(1);
     }
@@ -211,7 +212,12 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await expect(second.locator('.cell.news .c-mark')).toHaveCount(18);
     await expect(second.locator('.flat-board .labels')).toHaveCount(2);
     await expect(second.locator('.board-title')).toHaveText('FLUTTER');
+    await expect(second.locator('.flat-board circle')).toHaveCount(180);
+    await expect(second.locator('.flat-board .labels').first()).toContainText('CONTINGENCIES');
+    await expect(second.locator('.flat-board .labels').last()).toContainText('BANKRUPT');
     for (const page of pages) {
+      await expect(page.locator('.quotes .remaining').first()).toBeInViewport();
+      await expect(page.locator('.quotes .remaining').last()).toBeInViewport();
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight]);
       expect(size[0]).toBeLessThanOrEqual(size[2]);
       expect(size[1]).toBeLessThanOrEqual(size[3]);
@@ -257,6 +263,7 @@ test('three browsers trade with certificates, restart mid-turn, close two rounds
     await buyOne(actor, /Redcap Railways,/);
     await buyOne(actor, /Redcap Railways,/);
     await expect(actor.getByTestId('cert-count')).toContainText('2 of 4');
+    await expect(actor.locator('.browse .remaining').first()).toHaveText('2 left');
     await actor.waitForTimeout(500);
     await shot(actor, 'certificates-after-buying');
     await dismiss(actor);
@@ -514,6 +521,7 @@ test('the TV screen shows the lobby, the live game and the final podium without 
           await buyOne(phone, /Redcap Railways,/);
           await dismiss(phone);
           await expect(tv.locator('.tv-flash')).toContainText('Ada bought 1 × Redcap Railways');
+          await expect(tv.locator('.tv-stock .remaining').first()).toHaveText((room.stocks[0].supply - 1) + ' left');
           await snap(tv, 'tv-game');
           bought = true;
         }
@@ -565,5 +573,55 @@ test('two independent browser sessions see the same production trade', async ({ 
     expect(final[0].players.find(player => player.id === final[0].turn!.player)?.cash).toBe(490);
   } finally {
     await Promise.all(contexts.map(ctx => ctx.close()));
+  }
+});
+
+test('mobile quotes distinguish shares held from a sold-out company and update when sold back', async ({ browser }) => {
+  test.skip(Boolean(process.env.MARKET_LIVE_URL), 'Local stock test');
+  const directory = mkdtempSync(join(tmpdir(), 'slump-supply-'));
+  const port = await freePort();
+  const base = 'http://127.0.0.1:' + port;
+  const server = spawn(process.execPath, ['src/server.ts'], {
+    env: { ...process.env, NODE_ENV: 'test', HOST: '127.0.0.1', PORT: String(port), DATABASE_PATH: join(directory, 'test.sqlite') },
+    stdio: 'ignore',
+  });
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({
+    ...touchPhone, viewport: { width: 320, height: 568 }, reducedMotion: 'reduce',
+  })));
+  try {
+    await expect.poll(async () => fetch(base + '/healthz').then(r => r.status, () => 0)).toBe(200);
+    const pages = await Promise.all(contexts.map(async context => {
+      await context.addInitScript(() => localStorage.setItem('mf-board', 'flat'));
+      return context.newPage();
+    }));
+    const code = await create(pages[0], base);
+    await joinRoom(pages[1], base, code, 'Ben');
+    await pages[0].getByLabel('Starting cash (£)').fill('500');
+    await pages[0].getByRole('button', { name: 'Save settings' }).click();
+    await pages[0].getByRole('button', { name: 'Start match' }).click();
+    await expect(pages[0].getByTestId('turn-status')).toBeVisible();
+    const room = await state(contexts[0], base, code);
+    const actor = pages[room.turn!.player === room.you ? 0 : 1];
+    await actor.locator('.quotes button').first().tap();
+    for (let count = 2; count >= 0; count--) {
+      await actor.locator('.buy-one').tap();
+      await expect(actor.locator('.browse .remaining').first()).toHaveText(count + ' left');
+    }
+    await expect(actor.locator('.buy-one')).toBeDisabled();
+    await dismiss(actor);
+    await expect(actor.locator('.quote-letter em')).toHaveText('3 held');
+    for (const page of pages) {
+      await expect(page.locator('.quotes .remaining.empty')).toHaveText('0 left');
+      await expect(page.locator('.quotes .remaining.empty')).toBeInViewport({ ratio: 1 });
+    }
+    await actor.locator('.quotes button').first().tap();
+    await actor.locator('.sell-one').tap();
+    await expect(actor.locator('.browse .remaining').first()).toHaveText('1 left');
+    await dismiss(actor);
+    for (const page of pages) await expect(page.locator('.quotes .remaining').first()).toHaveText('1 left');
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    server.kill();
+    rmSync(directory, { recursive: true, force: true });
   }
 });
