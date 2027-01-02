@@ -160,10 +160,17 @@ test('Life cover, style, modules and artwork share a release-specific cache key'
   assert.equal((await fetch(base + path + 'board')).status, 404)
 })
 
-test('Game Room offers eight games and a standalone app with working icons', async () => {
+test('Game Room offers nine games and a standalone app with working icons', async () => {
   const base = address(site)
   const html = await (await fetch(base)).text()
-  assert.equal(html.match(/class="card"/g).length, 8)
+  assert.equal(html.match(/class="card"/g).length, 9)
+  assert.match(html, /href="\/nightshift\/"[^]*?Play Nightshift/)
+  const shift = await (await fetch(base + '/nightshift/')).text()
+  const release = shift.match(/src="(\/nightshift\/assets\/[^/]+\/)game\.mjs"/)[1]
+  for (const file of ['game.mjs', 'battle.mjs', 'art.mjs', 'data.mjs', 'crew.jpg', 'cover.jpg', 'worlds.jpg', 'style.css', 'theme.mp3', '700-normal.woff2', '900-italic.woff2']) {
+    assert.equal((await fetch(base + release + file, { method: 'HEAD' })).status, 200)
+  }
+  assert.equal((await fetch(base + '/nightshift/browser.mjs')).status, 404)
   assert.match(html, /href="\/racing\/"[^]*?Play Really Nasty Horse Racing Game/)
   assert.equal((await fetch(base + '/racing/healthz')).status,200)
   assert.equal((await fetch(base + '/racing/rooms.mjs')).status,404)

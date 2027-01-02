@@ -19,6 +19,7 @@ const mime = {
   svg: 'image/svg+xml',
   png: 'image/png',
   jpg: 'image/jpeg',
+  mp3: 'audio/mpeg',
   webmanifest: 'application/manifest+json',
   js: 'text/javascript',
   mjs: 'text/javascript',
@@ -65,6 +66,18 @@ for (const file of ['build/three.module.js','build/three.core.js','examples/jsm/
   assets.set('/life/three/'+file,readFileSync(new URL('../games/risk/node_modules/three/'+file,import.meta.url)))
 }
 
+const shiftAssets = '/nightshift/assets/' + encodeURIComponent(process.env.BUILD_SHA || 'local') + '/'
+for (const name of ['cover.jpg', 'crew.jpg', 'worlds.jpg', 'theme.mp3', 'style.css', 'game.mjs', 'data.mjs', 'battle.mjs', 'art.mjs']) {
+  assets.set(shiftAssets + name, readFileSync(new URL('./nightshift/' + name, import.meta.url)))
+}
+for (const face of ['900-italic', '700-normal']) {
+  assets.set(shiftAssets + face + '.woff2', readFileSync(new URL('./node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-' + face + '.woff2', import.meta.url)))
+}
+assets.set(shiftAssets + 'license.txt', readFileSync(new URL('./node_modules/@fontsource/barlow-condensed/LICENSE', import.meta.url)))
+assets.set('/nightshift/index.html', readFileSync(new URL('./nightshift/index.html', import.meta.url)))
+for (const page of ['/index.html', '/nightshift/index.html']) {
+  assets.set(page, Buffer.from(assets.get(page).toString().replaceAll('/nightshift/assets/', shiftAssets)))
+}
 const raceAssets='/racing/assets/'+encodeURIComponent(process.env.BUILD_SHA||'local')+'/'
 for(const [family,face] of [['dm-serif-display','400-italic'],['barlow-condensed','700-normal']]){
   const name=family+'-latin-'+face+'.woff2'
@@ -155,6 +168,7 @@ export const site = createServer(async (req, res) => {
     }
     if (await risk(req, res, user?.name || null)) return
     const key = path === '/' ? '/index.html' : path === '/tv' ? '/quiz.html'
+      : path === '/nightshift' || path === '/nightshift/' ? '/nightshift/index.html'
       : path === '/destination-london' || path === london ? london+'index.html'
       : path === '/life' || path === '/life/' ? '/life/index.html'
       : path === '/racing' || path === '/racing/' ? '/racing/index.html'
@@ -163,7 +177,7 @@ export const site = createServer(async (req, res) => {
     if (!assets.has(key) || !['GET', 'HEAD'].includes(req.method))
       return json(res, 404, { error: 'Page unavailable.' })
     res.writeHead(200, {
-      'Content-Type': mime[key.split('.').pop()] + (/\.(png|jpg|woff2)$/.test(key) ? '' : '; charset=utf-8'),
+      'Content-Type': mime[key.split('.').pop()] + (/\.(png|jpg|woff2|mp3)$/.test(key) ? '' : '; charset=utf-8'),
       'Cache-Control': 'no-cache',
     })
     res.end(assets.get(key))
