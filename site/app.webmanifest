@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ARK Game Room",
   "short_name": "Game Room",
-  "description": "Play Nightshift solo or join friends for Destination London, Really Nasty Horse Racing Game, The Game of Life, Risk, Hotel Tycoon, Flutter, Quiz Master and 20 Categories.",
+  "description": "Play Destination London, Really Nasty Horse Racing Game, The Game of Life, Risk, Hotel Tycoon, Flutter, Quiz Master and 20 Categories with friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

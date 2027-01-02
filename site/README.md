@@ -2,10 +2,6 @@
 
 Run from the repository root with Node 24.15+.
 
-Nightshift is a single-player arena shooter at `/nightshift/`. It runs locally in the browser with three pilot slots under `nightshift-v1`. Progress is device-specific. Move with A and D, jump with W, crouch with S and drop with S + W. Aim and fire with the mouse. Q switches weapons, R reloads, E uses a charged ability and Esc pauses. Start on Recruit for a gentler campaign.
-
-The Nightshift story, art and soundtrack are original to this project. The server versions all game assets together and serves Barlow Condensed from the existing Fontsource dependency. Run `node --test site/nightshift.test.mjs` for the simulation and `node --test site/nightshift/browser.mjs` with Playwright Chromium installed for the laptop controls and save flow.
-
 ```sh
 npm ci --prefix games/risk
 npm ci --prefix site
